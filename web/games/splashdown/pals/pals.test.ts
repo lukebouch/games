@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { finish } from '../../../kit/steps.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import type { Player } from '../fight/players.ts';
 import { CROUCH, type Control, DROP, FIRE, IDLE, pack, tidy } from '../fight/messages.ts';
@@ -268,7 +269,7 @@ test('a few kinds are dealt to a match, well apart, differently each time, on gr
   let few = 9;
   for (let s = 1; s < 7; s++) {
     let r = s * 7919;
-    const all = deal(w, () => (r = (r * 16807) % 2147483647) / 2147483647, []);
+    const all = finish(deal(w, () => (r = (r * 16807) % 2147483647) / 2147483647, []));
     few = Math.min(few, all.length);
     assert.ok(all.length <= 6);
     assert.equal(new Set(all.map(o => o.kind)).size, all.length);
@@ -328,8 +329,9 @@ function setup(kinds: readonly number[], people = 1, world: World = flat, dealt 
   const host = (m as unknown as { host(): Host }).host();
   const parts = m.parts as Part[];
   // There is little room on the green, so it may take a few goes to find some for them all.
-  let part = pals(host, [], undefined, kinds);
-  for (let i = 0; i < 40 && part.all.length < kinds.length && !dealt; i++) part = pals(host, [], undefined, kinds);
+  let part = finish(pals(host, [], undefined, kinds));
+  for (let i = 0; i < 40 && part.all.length < kinds.length && !dealt; i++)
+    part = finish(pals(host, [], undefined, kinds));
   parts.splice(
     parts.findIndex(p => 'take' in p),
     1,
@@ -786,7 +788,7 @@ test('none of them waits on the line', () => {
   const w = island();
   for (let s = 1; s < 7; s++) {
     let r = s * 104729;
-    for (const o of deal(w, () => (r = (r * 16807) % 2147483647) / 2147483647, []))
+    for (const o of finish(deal(w, () => (r = (r * 16807) % 2147483647) / 2147483647, [])))
       assert.ok(!inTheWay(o.x, o.y, o.z, 1.5), `a ${KINDS[o.kind].name}`);
   }
 });

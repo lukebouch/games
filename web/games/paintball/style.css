@@ -1,3 +1,5 @@
+@import '../../engine/screen/hud/podium.css';
+
 [data-screen='game'][data-game='paintball'] {
   --bg: #20283a;
   --text: #f4ecd6;
@@ -65,6 +67,7 @@
 }
 .pb-hud {
   --ink: #20283a;
+  --return-at: 39%;
   font-family: var(--display);
   color: #fff;
   pointer-events: none;
@@ -300,7 +303,7 @@
 }
 .pb-big.back {
   font-size: clamp(1.4rem, 7cqh, 4rem);
-  top: 39%;
+  top: var(--return-at);
 }
 .pb-big.warn {
   font-size: clamp(1.4rem, 7cqh, 4rem);
@@ -323,8 +326,14 @@
 .pb-sub b {
   font-weight: 400;
 }
+/* Keep the last line of a name above the countdown, even as the camera changes. */
 .pb-big.back + .pb-sub {
-  top: 30%;
+  top: auto;
+  bottom: calc(100% - var(--return-at) + 0.45rem);
+  padding-inline: 0.3em;
+  font-size: clamp(1rem, min(4.4cqh, 5.4cqw), 2.6rem);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 .pb-sub .pb-badge {
   margin-right: 0.25em;
@@ -333,18 +342,17 @@
 .pb-hud:has(~ .pb-menu:not([hidden]) .pb-match-state) :is(.pb-big, .pb-sub) {
   visibility: hidden;
 }
-.pb-hud.cam .pb-big.back {
-  top: 23%;
+.pb-hud.cam {
+  --return-at: max(7rem, 23%);
 }
-.pb-hud.cam .pb-big.back + .pb-sub {
-  top: 17%;
+@media (min-width: 601px) {
+  .touch:not(.pad) .pb-hud.cam:has(.pb-pick:not([hidden])) {
+    --return-at: max(10.5rem, 23%);
+  }
 }
 @media (max-width: 600px) {
-  .pb-hud.cam .pb-big.back {
-    top: 37%;
-  }
-  .pb-hud.cam .pb-big.back + .pb-sub {
-    top: 33%;
+  .pb-hud.cam {
+    --return-at: 37%;
   }
 }
 .pb-pick {
@@ -470,7 +478,7 @@
   width: max-content;
   max-width: 94%;
   box-sizing: border-box;
-  bottom: calc(3.3% + 7.4rem);
+  bottom: calc(3.3% + 8.5rem);
   background: #20283acc;
   border: 3px solid var(--ink);
   padding: 0.3em 0.8em;
@@ -716,47 +724,104 @@
   }
 }
 .pb-bar {
+  --s: clamp(48px, 8.2cqh, 68px);
   left: 50%;
   bottom: 3.3%;
   translate: -50% 0;
   display: flex;
-  gap: 0.3rem;
-  font-size: clamp(0.75rem, 2.2cqh, 1.1rem);
+  gap: 4px;
+  font-size: max(10.5px, calc(var(--s) * 0.19));
 }
 .pb-bar div {
   position: relative;
-  background: #20283acc;
+  box-sizing: border-box;
+  width: var(--s);
+  height: var(--s);
   border: 3px solid var(--ink);
-  padding: 0.85em 0.5em 0.25em;
-  min-width: 4.6em;
-  text-align: center;
-  white-space: nowrap;
+  background: #20283ab8;
+  text-shadow:
+    0 1px 0 var(--ink),
+    0 0 3px var(--ink),
+    0 0 3px var(--ink);
 }
-.pb-bar .on {
-  border-color: #ffcf3f;
-  background: var(--ink);
+.pb-bar div > i {
+  position: absolute;
+  inset: auto 0 0;
+  box-sizing: border-box;
+  background: #2b9fdc59;
+  border-top: 2px solid #8fdcff;
 }
-.pb-bar .none {
-  opacity: 0.5;
+.pb-bar .lit {
+  border-color: #fff3ac;
+  background: #655128cc;
 }
-.pb-bar b {
-  font-weight: 400;
-  color: #ffcf3f;
-  margin-left: 0.25em;
+.pb-bar .none canvas {
+  opacity: 0.35;
+}
+.pb-bar canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 .pb-bar kbd {
   position: absolute;
-  left: 0.35em;
-  top: 0.1em;
+  left: 0.3em;
+  top: 0.05em;
   font: inherit;
-  font-size: 0.75em;
-  opacity: 0.8;
+  opacity: 0.85;
+}
+.pb-bar :is(small, em) {
+  position: absolute;
+  bottom: 0;
+  font: 700 1em/1.35 var(--body);
+  font-variant-numeric: tabular-nums;
+}
+.pb-bar small {
+  left: 0.28em;
+}
+.pb-bar .low {
+  color: #ff9d8f;
+}
+.pb-bar em {
+  right: 0.28em;
+  color: #ffcf3f;
+}
+.pb-bar .none {
+  border-color: #20283a99;
+  background: #20283a5c;
+}
+.pb-bar .none kbd {
+  opacity: 0.55;
+}
+.pb-bar .on {
+  border-color: #ffcf3f;
+  background: #20283ae6;
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.pb-bar div b {
+  display: none;
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 7px);
+  translate: -50% 0;
+  background: var(--ink);
+  padding: 0.08em 0.55em 0.12em;
+  font-weight: 400;
+  font-size: 1.3em;
+  line-height: 1.3;
+  white-space: nowrap;
+  text-shadow: none;
+}
+.pb-bar .on b {
+  display: block;
 }
 .pb-bar .rank {
   position: absolute;
   left: 50%;
   translate: -50% 0;
-  bottom: calc(100% + 0.45rem);
+  bottom: calc(100% + 2.2rem);
+  font-size: clamp(12px, 2cqh, 16px);
   margin: 0;
   display: flex;
   align-items: center;
@@ -1116,217 +1181,6 @@ body:is(.pad, :not(.touch)) .pb-view {
 body:has(.pb-end:not([hidden])) :is(.pb-touch, .pb-gear) {
   display: none;
 }
-/* ---- the end: the winner's colour over the whole screen, the best three on a podium, and the host's buttons in a bar along the bottom ---- */
-.pb-end {
-  inset: 0;
-  z-index: 5;
-  pointer-events: auto;
-  overflow: auto;
-  font-family: var(--display);
-}
-.pb-end section {
-  min-height: 100%;
-  box-sizing: border-box;
-  padding: clamp(1rem, 4cqh, 2.5rem) 1rem calc(clamp(5rem, 14cqh, 7.5rem) + var(--below, 0px));
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: clamp(0.6rem, 2.5cqh, 1.4rem);
-  text-align: center;
-  background:
-    radial-gradient(#0000 1.5px, #0002 2px) 0 0/9px 9px,
-    linear-gradient(var(--w), color-mix(in srgb, var(--w) 55%, #20283a));
-  animation: pb-end 0.35s ease-out;
-}
-@keyframes pb-end {
-  from {
-    opacity: 0;
-    scale: 1.04;
-  }
-}
-.pb-end header {
-  display: grid;
-  gap: 0.3rem;
-  justify-items: center;
-}
-.pb-end h2 {
-  font: 400 clamp(2.6rem, 13cqh, 8rem)/0.95 var(--display);
-  letter-spacing: 0;
-  text-shadow: 0 0.07em 0 var(--ink);
-  overflow-wrap: anywhere;
-}
-.pb-end .you {
-  font: 800 clamp(0.85rem, 2.4cqh, 1.3rem) var(--body);
-  text-transform: uppercase;
-  letter-spacing: 0.15em;
-  padding: 0.2em 0.8em;
-  background: var(--ink);
-}
-.pb-end .you.won {
-  color: #ffcf3f;
-}
-.pb-end .tally {
-  display: flex;
-  gap: 0.5em;
-  font-size: clamp(1.5rem, 5cqh, 3rem);
-  background: var(--ink);
-  padding: 0 0.5em;
-}
-.pb-end .tally b + b::before {
-  content: '–';
-  color: #fff;
-  margin-right: 0.5em;
-}
-.pb-end .about {
-  font: 600 clamp(0.8rem, 2.2cqh, 1.1rem) var(--body);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  opacity: 0.85;
-}
-.pb-end .steps {
-  flex: 1;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  gap: clamp(0.4rem, 1.5cqw, 1.2rem);
-}
-.pb-end .step {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  width: clamp(7.5rem, 18cqw, 14rem);
-}
-.pb-end .step.away {
-  opacity: 0.55;
-}
-.pb-end .step canvas,
-#stage .pb-end .step canvas {
-  width: min(70%, 15cqh);
-  height: auto;
-  margin-bottom: -0.4rem;
-  filter: drop-shadow(0 6px 0 #0003);
-}
-.pb-end .step div {
-  width: 100%;
-  box-sizing: border-box;
-  border: 5px solid var(--ink);
-  display: grid;
-  align-content: start;
-  gap: 0.1rem;
-  padding: 0.6rem 0.4rem;
-  box-shadow: inset 0 -0.5rem 0 #0002;
-}
-.pb-end .step b {
-  font-size: clamp(1.6rem, 6cqh, 3.4rem);
-  line-height: 1;
-}
-.pb-end .step span {
-  font: 800 1.05rem var(--body);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.pb-end .step small {
-  font: 600 0.9rem var(--body);
-  opacity: 0.85;
-}
-.pb-end .pb-badge {
-  margin-right: 0.3em;
-}
-.pb-end .s1 div {
-  min-height: clamp(5.5rem, 20cqh, 12rem);
-}
-.pb-end .s2 div {
-  min-height: clamp(4.5rem, 14cqh, 8.5rem);
-}
-.pb-end .s3 div {
-  min-height: clamp(3.5rem, 10cqh, 6rem);
-}
-.pb-end .step.me div {
-  outline: 4px solid #ffcf3f;
-  outline-offset: 2px;
-}
-.pb-end ol {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.4rem;
-  max-width: min(64rem, 96%);
-}
-.pb-end li {
-  display: flex;
-  align-items: center;
-  gap: 0.35em;
-  background: var(--ink);
-  padding: 0.25em 0.7em;
-  font: 700 0.95rem var(--body);
-  border-left: 0.4em solid var(--c);
-}
-.pb-end li i {
-  font-style: normal;
-  opacity: 0.6;
-  margin-right: 0.2em;
-}
-.pb-end li b {
-  margin-left: 0.4em;
-  color: #ffcf3f;
-}
-.pb-end li.me {
-  outline: 3px solid #ffcf3f;
-}
-.pb-end li.away {
-  opacity: 0.55;
-}
-/* A match the host ended early has no end screen, and keeps the usual box. */
-[data-phase='ended'][data-game='paintball']:has(.pb-end:not([hidden])) #end {
-  inset: auto 0 var(--below, 0px);
-  translate: none;
-  width: auto;
-  max-width: none;
-  margin: 0;
-  padding: clamp(0.6rem, 2cqh, 0.9rem) 1rem;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  background: #20283af0;
-  color: #f4ecd6;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-}
-[data-game='paintball']:has(.pb-end:not([hidden])) #champ {
-  display: none;
-}
-[data-game='paintball']:has(.pb-end:not([hidden])) #endbtns {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.8rem;
-}
-[data-game='paintball']:has(.pb-end:not([hidden])) #endbtns .go {
-  order: 1;
-}
-[data-game='paintball'] #endbtns[hidden] {
-  display: none;
-}
-/* A short screen keeps only the podium's blocks, above the room's bar where that comes down to the bottom. */
-@container (max-height:480px) {
-  .pb-end .step canvas,
-  #stage .pb-end .step canvas {
-    display: none;
-  }
-  .pb-end :is(.s1, .s2, .s3) div {
-    min-height: 0;
-  }
-  .pb-end .s1 div {
-    padding-block: 1rem;
-  }
-}
-@media (max-height: 500px) {
-  .touch:not(.pad, [data-watching])[data-game='paintball'] {
-    --below: 2.9rem;
-  }
-}
 [data-watching] .pb-ammo,
 [data-watching] .pb-cross {
   display: none;
@@ -1516,36 +1370,39 @@ body:has(.pb-end:not([hidden])) :is(.pb-touch, .pb-gear) {
     position: static;
     translate: none;
   }
+  & .pb-hud:has(.pb-sub:not([hidden])) .pb-bar .rank {
+    visibility: hidden;
+  }
   & .pb-ammo div,
   & .pb-bar kbd,
   & .pb-bar .bucket,
   & .pb-bar .none {
     display: none;
   }
-  & .pb-ammo span {
-    border-radius: 8px;
-    line-height: 36px;
-    font-size: 16px;
+  & .pb-loadout:has(.pb-bar:not([hidden])) .pb-ammo {
+    display: none;
   }
   & .pb-bar {
-    gap: 4px;
-    font-size: 12px;
+    --s: 44px;
     flex-wrap: wrap;
     justify-content: center;
   }
   & .pb-bar div {
     pointer-events: auto;
-    min-width: 44px;
-    min-height: 44px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0 9px;
-    border: 2px solid transparent;
-    border-radius: 9px;
+    touch-action: none;
+    border-width: 2px;
+    border-radius: 8px;
   }
-  & .pb-bar .on {
-    border-color: #ffcf3f;
+  & .pb-bar div > i {
+    border-radius: 0 0 6px 6px;
+  }
+  & .pb-bar div b {
+    border-radius: 6px;
+    bottom: calc(100% + 4px);
+    font-size: 12px;
+  }
+  & .pb-bar .rank {
+    bottom: calc(100% + 24px);
   }
   & .pb-hud:has(.pb-pick:not([hidden])) .pb-bar:not([hidden]) {
     display: flex !important;
@@ -1579,7 +1436,7 @@ body:has(.pb-end:not([hidden])) :is(.pb-touch, .pb-gear) {
   & .pb-pick :is(canvas, small) {
     display: none !important;
   }
-  @container (max-height:440px) {
+  @container (max-height:540px) {
     & .pb-hud:has(.pb-pick:not([hidden])) {
       & .pb-big {
         top: max(102px, 38%);
@@ -1587,6 +1444,7 @@ body:has(.pb-end:not([hidden])) :is(.pb-touch, .pb-gear) {
       }
       & .pb-sub {
         top: max(132px, 49%);
+        bottom: auto;
         font-size: 15px;
       }
     }
@@ -1610,6 +1468,97 @@ body:has(.pb-end:not([hidden])) :is(.pb-touch, .pb-gear) {
     & .pb-view {
       left: auto;
       right: 8px;
+    }
+  }
+  /* Six thumb targets across even at 320px. Drop sits beside crouch, with room for the orders wheel's button
+     on the left. This makes a shallower bank of controls below the crosshair. */
+  @container ((max-width:540px) and (max-height:725px)) or (max-width:350px) {
+    & .pb-touch:is(.shoot, .zoom, .orders, .jump, .melee, .reload, .duck, .drop) {
+      width: 44px;
+      height: 44px;
+      padding: 0;
+      font-size: 11px;
+    }
+    & .pb-touch:is(.shoot, .zoom, .orders, .melee, .duck, .drop) {
+      bottom: 110px;
+    }
+    & .shoot {
+      left: 8px;
+    }
+    & .zoom {
+      left: 58px;
+    }
+    & .pb-touch.orders {
+      left: 108px;
+    }
+    & .stick {
+      bottom: 57px;
+    }
+    & .pb-touch:is(.jump, .reload, .melee) {
+      right: 110px;
+    }
+    & .jump {
+      bottom: 8px;
+    }
+    & .reload {
+      bottom: 59px;
+    }
+    & .drop {
+      right: 60px;
+    }
+    & .duck {
+      right: 10px;
+    }
+    & .fire {
+      width: 80px;
+      bottom: 16px;
+      right: 18px;
+    }
+    & .pb-loadout {
+      bottom: 166px;
+    }
+    & .pb-note {
+      bottom: auto;
+      top: 31%;
+    }
+  }
+  @container (max-width:540px) and (max-height:556px) {
+    /* Keep the rank by the score when it would cross the sights. */
+    & .pb-bar .rank {
+      bottom: calc(100cqh - 266px);
+    }
+    & .pb-hud:has(.pb-pick:not([hidden])) .pb-bar .rank {
+      visibility: hidden;
+    }
+    & .pb-bar .on b {
+      display: none;
+    }
+    & .pb-ask {
+      top: 26%;
+    }
+  }
+  @container (max-width:540px) and (max-height:457px) {
+    /* On its side the bar fits between the hands instead. */
+    & .stick {
+      width: 80px;
+      height: 80px;
+      left: 50px;
+    }
+    & .pb-loadout {
+      bottom: 8px;
+      left: calc(50% - 32px);
+      max-width: calc(100% - 256px);
+    }
+    & .pb-bar .rank {
+      bottom: calc(100% + 8px);
+      font-size: 11px;
+    }
+    & .pb-bar .track {
+      width: 8em;
+    }
+    & .pb-ask {
+      top: 21%;
+      font-size: 12px;
     }
   }
 }
@@ -1667,7 +1616,7 @@ body:has(.pb-end:not([hidden])) :is(.pb-touch, .pb-gear) {
     bottom: calc(3.3% + 3.4rem);
   }
   .pb-hud:has(.pb-bar > :nth-child(5)) .pb-ask {
-    bottom: calc(3.3% + 9.2rem);
+    bottom: calc(3.3% + 11.9rem);
   }
 }
 @container (max-width:900px) {
@@ -1675,7 +1624,7 @@ body:has(.pb-end:not([hidden])) :is(.pb-touch, .pb-gear) {
     bottom: calc(3.3% + 3.4rem);
   }
   .pb-ask {
-    bottom: calc(3.3% + 9.2rem);
+    bottom: calc(3.3% + 11.9rem);
   }
 }
 @media (max-width: 600px) {

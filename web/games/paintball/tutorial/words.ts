@@ -1,7 +1,17 @@
 // Words for the tutorial, which depend on the settings and on what is being played with.
 import { forDevice } from '../../../kit/input/device.ts';
 import type { Lessons } from '../../../shared/client/tutorial.ts';
-import { ATTACK_DEFEND, EXPLORE, type Settings, isElimination, isFlag, isHill, isNight, isTeams } from '../rules.ts';
+import {
+  ATTACK_DEFEND,
+  EXPLORE,
+  FREEZE_TAG,
+  type Settings,
+  isElimination,
+  isFlag,
+  isHill,
+  isNight,
+  isTeams,
+} from '../rules.ts';
 
 /** Picks by the device in use. */
 export const by = <T>(keys: T, pad: T, touch: T) => forDevice({ keys, pad, touch });
@@ -9,7 +19,7 @@ export const by = <T>(keys: T, pad: T, touch: T) => forDevice({ keys, pad, touch
 export const say = (...sentences: string[]) => sentences.filter(Boolean).join(' ');
 
 /** What a match is won by, which decides most of what is said. */
-type Goal = 'splats' | 'hill' | 'flag' | 'elimination' | 'rounds';
+type Goal = 'splats' | 'hill' | 'freeze' | 'flag' | 'elimination' | 'rounds';
 export type Facts = {
   /** With `mode` the one played. */
   s: Settings;
@@ -22,6 +32,7 @@ export type Facts = {
 function goalOf(mode: number): Goal {
   if (mode === ATTACK_DEFEND) return 'rounds';
   if (isElimination(mode)) return 'elimination';
+  if (mode === FREEZE_TAG) return 'freeze';
   if (isFlag(mode)) return 'flag';
   return isHill(mode) ? 'hill' : 'splats';
 }
@@ -83,11 +94,18 @@ export function controls(facts: Facts): { main: Controls; rest: Controls } {
       ['Zoom, throw or place', by('Right-click, or [F]', '[LT]', '[Zoom], which changes with what you hold')],
       [
         'Change item',
-        by(`[1] to [${night ? 4 : 3}], or [Q] for the next one`, '[LB] for the next one', 'Tap it at the bottom'),
+        by(
+          `[1] to [${night ? 4 : 3}], wheel, or [Q] for the next one`,
+          '[LB] for the next one',
+          'Tap it at the bottom',
+        ),
       ],
       ['Change gun', by(`[E] ${when}`, `[LB] ${when}`, `Tap a gun ${when}`)],
       ...only(night, [
-        ['Flashlight', by('[T]. Scroll to make it brighter or dimmer.', '[Up]', 'Tap Light at the bottom')],
+        [
+          'Flashlight',
+          by('[T]. Hold [Alt] and scroll to make it brighter or dimmer.', '[Up]', 'Tap Light at the bottom'),
+        ],
       ]),
       ...only(goal === 'flag', [['Drop or pick up gun', by('[G]', '[Left]', '[Drop]')]]),
       ...only(s.elytra === 1, [['Fly', fly()]]),

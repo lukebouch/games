@@ -33,6 +33,7 @@ import { showWave } from './wave/show.ts';
 import { showAvalanche } from './tempest/avalanche-show.ts';
 import { showTwister } from './tempest/twister-show.ts';
 import { showToys } from './toys/show.ts';
+import { showEvent } from './events/show.ts';
 import type { Mine, Seat, Shown, Spot, Stage } from './parts.ts';
 import { smock } from './models.ts';
 import { chartOf } from './chart.ts';
@@ -78,6 +79,7 @@ const shows = [
   showWildlife,
   showTwist,
   showVisitors,
+  showEvent,
   showDress,
   showTrip,
   showGulls,

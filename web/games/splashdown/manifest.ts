@@ -6,9 +6,9 @@ import { MAPS } from './maps.ts';
 // From the air, drawn with scripts/splashdown-island/pictures.ts. The lobby uses these without building a level.
 const pictures = import.meta.glob<string>('./pictures/*.webp', { eager: true, query: '?url', import: 'default' });
 const about = {
-  island: 'Drop into Boardwalk Park, hop on the train or hunt for golden guns in the Lost Temple.',
-  cinder: 'Glide over the crater lake, ride a geyser up the Hissing Steps or explore the lava tunnels.',
-  parrot: 'Cross the rope bridges, climb Macaw Rock or dive for treasure in the wrecks around the lagoon.',
+  island: 'Ride the Sky Saucer for a prize and watch the fireworks at Boardwalk Park’s carnival.',
+  cinder: 'When the volcano erupts, ride a giant geyser over the roads cut off by lava.',
+  parrot: 'At low tide, cross the sandbars and follow the gold crosses to treasure in hidden caves.',
 };
 const showcase = {
   setting: 'map',

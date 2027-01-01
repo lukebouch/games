@@ -23,9 +23,12 @@ export async function filesIn(dir: string) {
  * of.
  */
 const KNOWN = "new URL('../../dist/', import.meta.url)";
+/** The threads that rooms can run on are started from a file of their own, which is therefore one of the server's too. */
+const THREAD = "new URL('./thread.ts', import.meta.url)";
 
 /** Every file of ours that Node loads to run the server, as its imports say. */
 export async function serverFiles(entry = join(root, 'shared/server/main.ts')) {
+  const thread = join(root, 'shared/server/thread.ts');
   let ids: string[] = [];
   await build({
     configFile: false,
@@ -35,7 +38,13 @@ export async function serverFiles(entry = join(root, 'shared/server/main.ts')) {
     // Node drops only `import type`, so an import that turns out to be types alone still loads its file.
     oxc: { typescript: { onlyRemoveTypeImports: true } },
     ssr: { external: true },
-    build: { ssr: entry, write: false, minify: false, target: 'esnext' },
+    build: {
+      ssr: true,
+      write: false,
+      minify: false,
+      target: 'esnext',
+      rolldownOptions: { input: [entry, thread] },
+    },
     plugins: [
       {
         name: 'server-files',
@@ -49,10 +58,10 @@ export async function serverFiles(entry = join(root, 'shared/server/main.ts')) {
     .map(id => id.split('?')[0])
     .filter(id => id.startsWith(root) && !id.includes('node_modules'))
     .sort();
-  if (!files.includes(entry)) throw new Error('its first file is missing');
+  if (!files.includes(entry) || !files.includes(thread)) throw new Error('its first file is missing');
   for (const f of files) {
     if (/\.[jt]sx?$/.test(f)) {
-      const text = (await readFile(f, 'utf8')).replaceAll(KNOWN, '');
+      const text = (await readFile(f, 'utf8')).replaceAll(KNOWN, '').replaceAll(THREAD, '');
       if (/import\.meta|createRequire|\bimport\((?!\s*['"])/.test(text))
         throw new Error(`${relative(root, f)} may load files its imports don't name`);
     }

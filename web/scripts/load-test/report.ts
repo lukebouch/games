@@ -1,6 +1,7 @@
 // Turns what the server and the players went through into numbers, a verdict, and what to do about it.
 import type { RoomPoint } from '../../shared/monitor.ts';
 import { Histogram, spreadOf, type Spread } from './histogram.ts';
+import { heapFor } from '../../shared/server/pool.ts';
 import { commandOf, type Run } from './options.ts';
 import type { Reading } from './probe.ts';
 import { HEAP, type Logged } from './server.ts';
@@ -8,8 +9,7 @@ import type { Result } from './worker.ts';
 
 /**
  * What a healthy server stays within. Its budget for one tick of every room is 1000 / 60 ms; the admin page warns below
- * 55
- * ticks in a second; games guess others' moves for 0.1 s of missing views before they stop dead (Paintball's
+ * 55 ticks in a second; games guess others' moves for 0.1 s of missing views before they stop dead (Paintball's
  * GUESS_AHEAD).
  */
 export const HEALTHY = {
@@ -25,7 +25,7 @@ export const HEALTHY = {
  * The share of its one thread to plan for, leaving room for bigger moments than were measured; and the memory, in MB,
  * the live container has.
  */
-export const PLAN = { cpu: 70, container: 1536 };
+export const PLAN = { cpu: 70, container: 4096 };
 /** Past these the players' side, or the computer, is what was measured. Shares from 0 to 1. */
 export const GENERATOR = { busy: 0.8, skipped: 0.01, machine: 0.9 };
 
@@ -35,15 +35,19 @@ export type Measured = {
   rooms: number;
   seconds: number;
   server: {
-    /** Of one core: all of its threads, and the one that runs every room. */
+    /**
+     * Of one core: the whole process, the thread with rooms that is busiest (its only one, unless it was given more),
+     * and each thread, the one with the connections first.
+     */
     cpu: number;
     main: number;
+    threads: number[];
     /** MB. `grew` is from the first second measured to the last. */
     rss: number;
     rssPeak: number;
     heapPeak: number;
     grew: number;
-    /** Ticks a second, and the slowest second. */
+    /** Ticks a second of the slowest thread, and the slowest second. */
     rate: number;
     worst: number;
     /** The share of seconds below HEALTHY.second. */
@@ -85,7 +89,7 @@ export type Report = {
   why: string[];
   notes: string[];
   measured: Measured | null;
-  /** The server second by second. */
+  /** The server second by second, or each of its threads with rooms. */
   timeline: Pick<RoomPoint, 'ticks' | 'peakMs'>[];
 };
 
@@ -110,23 +114,37 @@ export type Raw = {
   generator: { cpu: number; rss: number; machine: number };
 };
 /** `readings` may go beyond `from` and `to`. The one before `from` is where counting starts. */
-export function measure({ ready, failed, from, to, readings, trouble, results, generator }: Raw): Measured {
-  const first = readings.findLastIndex(r => r.at <= from);
-  const kept = readings.slice(Math.max(0, first)).filter(r => r.at <= to);
-  if (kept.length < 3) throw new Error('The server said too little about itself to measure it.');
-  const [start] = kept;
-  const end = kept.at(-1)!;
-  const inside = kept.slice(1);
-  const seconds = (end.at - start.at) / 1000;
-  const ticks = inside.flatMap(r => r.ticks);
-  const rates = inside.map((r, i) => (r.ticks.length * 1000) / (r.at - kept[i].at));
+export function measure({ run, ready, failed, from, to, readings, trouble, results, generator }: Raw): Measured {
+  /** Each thread says how it is for itself, the one with the connections (0) first. One that broke may say little. */
+  const byThread = [...new Set(readings.map(r => r.thread))]
+    .sort((a, b) => a - b)
+    .map(thread => {
+      const all = readings.filter(r => r.thread === thread);
+      const first = all.findLastIndex(r => r.at <= from);
+      return all.slice(Math.max(0, first)).filter(r => r.at <= to);
+    })
+    .filter(kept => kept.length >= 3);
+  if (byThread[0]?.[0].thread !== 0 || (run.threads && byThread.length < 2))
+    throw new Error('The server said too little about itself to measure it.');
+  const lasted = (kept: Reading[]) => (kept.at(-1)!.at - kept[0].at) / 1000;
+  const [whole] = byThread;
+  const start = whole[0];
+  const end = whole.at(-1)!;
+  const seconds = lasted(whole);
+  // With threads of their own for them, no rooms are on the first.
+  const withRooms = run.threads ? byThread.slice(1) : byThread;
+  const ticks = withRooms.flatMap(kept => kept.slice(1).flatMap(r => r.ticks));
+  const rates = withRooms.flatMap(kept => kept.slice(1).map((r, i) => (r.ticks.length * 1000) / (r.at - kept[i].at)));
+  const rate = Math.min(...withRooms.map(kept => sum(kept.slice(1).map(r => r.ticks.length)) / lasted(kept)));
+  const busy = (kept: Reading[]) => r1((kept.at(-1)!.main - kept[0].main) / (lasted(kept) * 1e4));
   // Rooms can close, so each is counted from one second to the next.
   const totals = new Map<
     string,
     { down: number; up: number; messages: number; blocked: number; resyncs: number; ms: number; ticks: number }
   >();
-  inside.forEach((r, i) => {
-    const before = new Map(kept[i].rooms.map(o => [o.code, o]));
+  const seen = withRooms.flatMap(kept => kept.slice(1).map((r, i) => [kept[i], r]));
+  for (const [last, r] of seen) {
+    const before = new Map(last.rooms.map(o => [o.code, o]));
     for (const o of r.rooms) {
       const was = before.get(o.code);
       const t = totals.get(o.code) ?? { down: 0, up: 0, messages: 0, blocked: 0, resyncs: 0, ms: 0, ticks: 0 };
@@ -139,7 +157,7 @@ export function measure({ ready, failed, from, to, readings, trouble, results, g
       t.ticks += o.ticks;
       totals.set(o.code, t);
     }
-  });
+  }
   const rooms = [...totals.values()];
   const total = (k: 'down' | 'up' | 'messages' | 'blocked' | 'resyncs') => sum(rooms.map(r => r[k]));
   const usage = results.flatMap(r => r.usage);
@@ -157,18 +175,18 @@ export function measure({ ready, failed, from, to, readings, trouble, results, g
   }
   for (const l of trouble) logged[l.event] = (logged[l.event] ?? 0) + 1 + (l.dropped ?? 0);
   const of = (k: 'drops' | 'returns' | 'leavers' | 'matches') => sum(results.map(r => r[k]));
-  const used = (k: 'cpu' | 'main') => r1((end[k] - start[k]) / (seconds * 1e4));
   return {
     rooms: ready,
     seconds: r1(seconds),
     server: {
-      cpu: used('cpu'),
-      main: used('main'),
+      cpu: r1((end.cpu - start.cpu) / (seconds * 1e4)),
+      main: Math.max(...withRooms.map(busy)),
+      threads: byThread.map(busy),
       rss: r1(end.rss / MB),
-      rssPeak: r1(Math.max(...kept.map(r => r.rss)) / MB),
-      heapPeak: r1(Math.max(...kept.map(r => r.heap)) / MB),
+      rssPeak: r1(Math.max(...whole.map(r => r.rss)) / MB),
+      heapPeak: r1(Math.max(...withRooms.flat().map(r => r.heap)) / MB),
       grew: r1((end.rss - start.rss) / MB),
-      rate: r1(ticks.length / seconds),
+      rate: r1(rate),
       worst: r1(Math.min(...rates)),
       slow: r3(rates.filter(r => r < HEALTHY.second).length / rates.length),
       tick: spreadOf(ticks),
@@ -234,13 +252,21 @@ export function judge(run: Run, m: Measured): Pick<Report, 'verdict' | 'why' | '
   if (g.busy > GENERATOR.busy) limits.push(`a player thread was ${r1(g.busy * 100)}% busy`);
   if (g.skipped > GENERATOR.skipped) limits.push(`players were too late for ${r1(g.skipped * 100)}% of their ticks`);
   if (g.machine > GENERATOR.machine) limits.push(`the whole computer was ${r1(g.machine * 100)}% busy`);
-  if (s.main > PLAN.cpu) notes.push(`Its one thread was ${s.main}% busy. Plan for ${PLAN.cpu}% at most.`);
+  if (s.main > PLAN.cpu)
+    notes.push(
+      `${run.threads ? 'Its busiest thread with rooms' : 'Its one thread'} was ${s.main}% busy. Plan for ${PLAN.cpu}% at most.`,
+    );
+  if (run.threads && s.threads[0] > PLAN.cpu)
+    notes.push(`The thread with the connections was ${s.threads[0]}% busy. More threads for rooms won't help it.`);
   if (s.tick.max! > 100)
     notes.push(`The longest tick took ${s.tick.max} ms. Past 100 ms the server drops the time, and every room jumps.`);
   if (s.rssPeak > PLAN.container * 0.8 && s.rssPeak <= PLAN.container)
     notes.push(`It used ${s.rssPeak} MB at most. The live container has ${PLAN.container} MB.`);
-  if (s.heapPeak > HEAP * 0.8)
-    notes.push(`Its JavaScript heap reached ${s.heapPeak} MB of the ${HEAP} MB it may have.`);
+  const heap = run.threads ? heapFor(run.threads, HEAP) : HEAP;
+  if (s.heapPeak > heap * 0.8)
+    notes.push(
+      `${run.threads ? 'A thread’s' : 'Its'} JavaScript heap reached ${s.heapPeak} MB of the ${heap} MB it may have.`,
+    );
   if (limits.length) {
     const what = `The test itself was short of computer: ${limits.join(', ')}.`;
     const all = [...why, ...seen];
@@ -264,7 +290,7 @@ export function reportOf(raw: Raw): Report {
     ...judge(raw.run, measured),
     measured,
     timeline: raw.readings
-      .filter(r => r.at > raw.from && r.at <= raw.to)
+      .filter(r => r.at > raw.from && r.at <= raw.to && (r.thread || !raw.run.threads))
       .map(r => ({ ticks: r.ticks.length, peakMs: r1(Math.max(0, ...r.ticks)) })),
   };
 }
@@ -285,7 +311,7 @@ const line = (name: string, text: string) => `  ${name.padEnd(15)}${text}`;
 const ms = (s: Spread) => (s.n ? `${s.p50} / ${s.p95} / ${s.p99} / ${s.max} ms` : 'none');
 export function describe({ run, verdict, why, notes, measured: m }: Report): string {
   const out = [
-    `${run.game}: ${run.rooms} rooms of ${run.players}, ${run.scenario}: ${verdict.toUpperCase()}`,
+    `${run.game}: ${run.rooms} rooms of ${run.players}${run.threads ? ` on ${run.threads} threads` : ''}, ${run.scenario}: ${verdict.toUpperCase()}`,
     ...why.map(w => `  ! ${w}`),
     ...notes.map(w => `  - ${w}`),
   ];
@@ -294,7 +320,7 @@ export function describe({ run, verdict, why, notes, measured: m }: Report): str
   out.push(
     line(
       'Server',
-      `${s.main}% of its one thread, ${s.cpu}% of a core in all, ${s.rss} MB (${s.rssPeak} at most, ${s.grew < 0 ? '' : '+'}${s.grew} while measured)`,
+      `${run.threads ? `${s.main}% of the busiest of its ${run.threads} threads with rooms, ${s.threads[0]}% of the one with the connections` : `${s.main}% of its one thread`}, ${s.cpu}% of a core in all, ${s.rss} MB (${s.rssPeak} at most, ${s.grew < 0 ? '' : '+'}${s.grew} while measured)`,
     ),
     line('Ticks', `${s.rate} a second (worst second ${s.worst}), ${ms(s.tick)}, ${r1(s.over * 100)}% over 16.7 ms`),
     line('', `a room's part ${s.roomTick.p50} ms, the dearest room's ${s.roomTick.max}`),
@@ -338,6 +364,7 @@ const rows = (table: string[][]) => {
     )
     .join('\n');
 };
+const sweepOf = ({ run }: Report) => `${run.game} ${run.threads}`;
 /** How far each game got, for a sweep or a comparison. */
 export function compare(reports: Report[]): string {
   const table = [
@@ -345,6 +372,7 @@ export function compare(reports: Report[]): string {
       'game',
       'rooms',
       'players',
+      'workers',
       'thread',
       'MB',
       'ticks/s',
@@ -360,6 +388,7 @@ export function compare(reports: Report[]): string {
       run.game,
       `${run.rooms}`,
       `${run.rooms * run.players}`,
+      `${run.threads}`,
       ...(m
         ? [
             `${m.server.main}%`,
@@ -376,17 +405,17 @@ export function compare(reports: Report[]): string {
   return [
     rows(table),
     '',
-    ...[...new Set(reports.map(r => r.run.game))].map(g => capacity(reports.filter(r => r.run.game === g))),
+    ...[...new Set(reports.map(sweepOf))].map(sweep => capacity(reports.filter(r => sweepOf(r) === sweep))),
   ].join('\n');
 }
-/** One game's runs, fewest rooms first. A guess is only made from what was seen, and says it is one. */
+/** One game's runs on as many threads, fewest rooms first. A guess is only made from what was seen, and says it is one. */
 export function capacity(reports: Report[]): string {
-  const { game, players } = reports[0].run;
+  const { game, players, threads } = reports[0].run;
   const stop = reports.findIndex(r => r.verdict !== 'healthy');
   const good = reports.slice(0, stop < 0 ? undefined : stop);
   const best = good.at(-1);
   const bad = reports[stop];
-  let text = `${game}, ${players} in each room: `;
+  let text = `${game}, ${players} in each room${threads ? `, on ${threads} threads` : ''}: `;
   if (best)
     text += bad
       ? `${best.run.rooms} rooms were healthy and ${bad.run.rooms} ${bad.verdict === 'degraded' ? 'were not' : `was ${bad.verdict}`}.`
@@ -399,5 +428,5 @@ export function capacity(reports: Report[]): string {
   const each = (use(best!) - use(a)) / (best!.run.rooms - a.run.rooms);
   if (each <= 0) return text;
   const most = Math.floor(best!.run.rooms + (PLAN.cpu - use(best!)) / each);
-  return `${text} Each room took about ${r1(each)}% of the server's thread, so ${PLAN.cpu}% is around ${Math.max(0, most)} rooms on this computer: ${most <= best!.run.rooms || most <= (bad?.run.rooms ?? 0) ? 'an estimate' : 'a guess past what was measured, to test'}.`;
+  return `${text} Each room took about ${r1(each)}% of the ${threads ? 'busiest' : "server's"} thread, so ${PLAN.cpu}% is around ${Math.max(0, most)} rooms on this computer: ${most <= best!.run.rooms || most <= (bad?.run.rooms ?? 0) ? 'an estimate' : 'a guess past what was measured, to test'}.`;
 }

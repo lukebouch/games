@@ -47,4 +47,31 @@ export const CAVES = [
     ],
   },
 ];
-export const SEA_CAVES = [];
+// Two tidal grottoes. At full tide only swimmers fit through the flooded necks. At low water the
+// shelves at the mouths lead straight down to both glow-worm chambers (events/keys.ts).
+export const SEA_CAVES = [
+  {
+    seed: 18,
+    keys: [
+      [-179, -1.5, -6, 4, 2.5],
+      [-179, -3, -14, 4.5, 2.5],
+      [-177, -3, -21, 4, 2.5],
+      [-171, -3, -24, 11, 5, 1],
+      [-165, -3, -18, 4, 2.5],
+      [-165, -3, -11, 4, 2.5],
+      [-165, -1.5, -6, 4, 2.5],
+    ],
+  },
+  {
+    seed: 32,
+    keys: [
+      [152, -1.5, -58, 4, 2.5],
+      [154, -3, -66, 4, 2.5],
+      [156, -3, -73, 4, 2.5],
+      [161, -3, -80, 11, 5, 1],
+      [168, -3, -74, 4, 2.5],
+      [168, -3, -66, 4.5, 2.5],
+      [168, -3, -63, 4.5, 2.5],
+    ],
+  },
+];

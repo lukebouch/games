@@ -1,8 +1,11 @@
-import type { WebSocket } from 'ws';
+import type { Line } from './line.ts';
 import type { Traffic } from './traffic.ts';
 
-/** Bytes waiting to go out to a browser beyond which it is sent no views, and beyond which it is let go. */
-const SLOW = 16_384;
+/**
+ * Bytes waiting to go out to a browser beyond which it is sent no views, and beyond which it is let go. A message counts
+ * in full until it is compressed, a moment after it is sent, and then as what is left of it.
+ */
+export const SLOW = 16_384;
 const MOST_BUFFERED = 1 << 20;
 /** How long a connection may stay slow before it is let go. The browser comes back in on a new one. */
 const STUCK_MS = 15_000;
@@ -13,11 +16,11 @@ const STUCK_MS = 15_000;
  * browser is reading it.
  */
 export class Outbox {
-  private ws: WebSocket;
+  private ws: Line;
   private traffic?: Traffic;
   /** When it last became slow, or 0 if it isn't. */
   private stuckSince = 0;
-  constructor(ws: WebSocket, traffic?: Traffic) {
+  constructor(ws: Line, traffic?: Traffic) {
     this.ws = ws;
     this.traffic = traffic;
   }

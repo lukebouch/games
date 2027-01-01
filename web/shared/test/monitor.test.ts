@@ -124,9 +124,8 @@ test('only diagnostic fields reach admins, with bounded recent issues and increm
   assert.deepEqual(first.issues?.[0].detail, { outcome: 'failed' });
   const after = first.issues![0].id;
   assert.equal(monitor.update('ABC', 0, false, after).issues, undefined);
-  traffic.ping(ws);
   sample();
-  traffic.pong(ws);
+  traffic.answered(ws, 1000);
   traffic.resync(ws);
   traffic.resync(ws);
   traffic.resync(ws);

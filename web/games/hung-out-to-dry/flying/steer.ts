@@ -1,5 +1,5 @@
 // How you fly it: the keys, a controller, a finger or the mouse, and what each player has set about them.
-import type * as rules from '../rules.ts';
+import * as rules from '../rules.ts';
 import type { Control } from '../physics.ts';
 import { Mouse } from './mouse.ts';
 import type { Context, Option } from '../../../kit/game.ts';
@@ -49,8 +49,14 @@ const bind = (ctx: Ctx, canvas: HTMLCanvasElement, keys: { invert: () => void; m
       fire: button({
         keys: ['Space'],
         pad: ['X'],
-        mouse: 0,
-        touch: { label: 'Fire a clothespin', text: 'Fire', in: 'hd-pads', cls: 'hd-pad hd-fire' },
+        ...(ctx.settings.mode === rules.RALLY
+          ? {
+              touch: { label: 'Retry from the last gate', text: 'Retry', in: 'hd-pads', cls: 'hd-pad hd-fire' },
+            }
+          : {
+              mouse: 0 as const,
+              touch: { label: 'Fire a clothespin', text: 'Fire', in: 'hd-pads', cls: 'hd-pad hd-fire' },
+            }),
       }),
       roll: button({
         keys: ['KeyQ', 'KeyE'],

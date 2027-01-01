@@ -54,6 +54,14 @@ export const lookOptions = (input: Chosen, balls: string): Option[] => [
   },
   {
     kind: 'switch',
+    label: 'Reverse scroll direction',
+    title: 'Reverse how the mouse wheel and trackpad cycle through items.',
+    hidden: () => device() !== 'keys',
+    get: () => input.prefs.reverseScroll,
+    set: reverseScroll => input.set({ reverseScroll }),
+  },
+  {
+    kind: 'switch',
     label: 'Raw mouse',
     title: 'Ignore the system’s mouse speed and acceleration',
     hidden: () => device() !== 'keys',

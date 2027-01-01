@@ -317,21 +317,6 @@ body.touch:not(.pad) .sd-meters i {
     }
   }
 }
-/* What there is to press at the end stands in one line, and on a phone so does the room's bar, on the same ground, as the postcard runs under it. */
-[data-game='splashdown']:has(.sd-end:not([hidden])) {
-  & #end {
-    gap: 0.8rem;
-  }
-  & #endjournal {
-    margin: 0;
-  }
-}
-@media (max-height: 500px) {
-  [data-game='splashdown'].touch:not(.pad, [data-watching])[data-phase='ended']:has(.sd-end:not([hidden])) #bar {
-    left: 0;
-    background: #20283a;
-  }
-}
 /* Nothing is said over being told to get inside the ring. */
 .sd-hud:has(.sd-big.warn:not([hidden])) .sd-radio {
   visibility: hidden;

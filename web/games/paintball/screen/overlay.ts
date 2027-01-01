@@ -8,8 +8,8 @@ import { clamp } from '../../../kit/math.ts';
 import { colorOf } from '../look.ts';
 import { isGun, reaches, spreadOf, type Body, type Weapon } from '../physics.ts';
 import { isLosing } from '../hud-rounds.ts';
-import type { FlagView, Vec } from '../protocol.ts';
-import { GRENADE, GUNS, RIFLE, SENTRY, SNIPER, TEAM_COLORS, type Item } from '../rules.ts';
+import { AWAY, type FlagView, type Vec } from '../protocol.ts';
+import { FREEZE_TAG, GRENADE, GUNS, RIFLE, SENTRY, SNIPER, TEAM_COLORS, type Item } from '../rules.ts';
 import type { Play } from './play.ts';
 
 // A level shot drops g*t²/2. Divide by distance for the slope to project onto the scope.
@@ -58,6 +58,11 @@ export class Overlay {
     const { match, spectator, flags, hud } = this.play;
     const { hill, phase, round, flags: carried } = match.view;
     const seen = phase !== 'over' && (!round || phase === 'play') && !(match.spectating && !spectator.watching);
+    if (match.view.mode === FREEZE_TAG) {
+      if (seen && this.play.ahead.me && !this.play.map.up) return this.markIce(size);
+      hud.mark(0, null);
+      return;
+    }
     if (hill && seen) {
       const { x, y, z } = match.world.zone;
       const alarm = isLosing(match.view, match.mine);
@@ -69,6 +74,26 @@ export class Overlay {
       if (!f || !seen || this.isUnderEye(f)) hud.mark(i, null);
       else this.markFlag(i, f, size);
     }
+  }
+  /** Just the closest teammate in the field of play. The map has all of them. */
+  private markIce(size: Size) {
+    const { match, mate, hud, ahead } = this.play;
+    const me = ahead.me!;
+    let near = Infinity;
+    let spot: Vec | undefined;
+    for (const p of match.view.players) {
+      if (!p.ice || !mate(p) || p.f & AWAY) continue;
+      if (p.ice.by === match.myId) return hud.mark(0, null);
+      if (p.ice.by) continue;
+      const [x, y, z] = p.ice.p;
+      const d = Math.hypot(x - me.x, y - me.y, z - me.z);
+      if (d < near) {
+        near = d;
+        spot = [x, y + 2.5, z];
+      }
+    }
+    if (!spot) return hud.mark(0, null);
+    this.mark(0, spot, '#77e0fe', 'Thaw ', size);
   }
   /** You know where the one on your own back is, or on theirs whom you watch. */
   private isUnderEye(f: FlagView) {
@@ -119,7 +144,7 @@ export class Overlay {
       myId: match.myId,
       spectating: match.spectating,
       gun: m?.gun ?? RIFLE,
-      item: input.item,
+      item: input.selected,
       scoped: camera.throughScope,
       wide: camera.rifling,
       yardStep: camera.sniping ? eyes.across(DROP_PER_100_YARDS, h) : 0,

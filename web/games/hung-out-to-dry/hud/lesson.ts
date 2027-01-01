@@ -8,6 +8,10 @@ import { numberIn, preference } from '../../../kit/input/store.ts';
  */
 export const flown = preference('hung-out-to-dry:flown', 0, numberIn(0, 99));
 export const LEARNING = 3;
+export const RACE = {
+  name: 'Fly through the gates in order.',
+  tip: 'Follow the gold marker. Most gates wins.',
+};
 /** The second sentence is held together, so that a narrow phone breaks between the two. */
 export const RULE = {
   name: 'Fill your clothesline. ' + 'Fly it through the hoop.'.replaceAll(' ', '\xa0'),

@@ -17,10 +17,10 @@ import { poseMovers } from './field/movers.ts';
 import { nextPaint } from './field/next-paint.ts';
 import { type Frame, Outlook } from './field/outlook.ts';
 import { show } from './field/parts.ts';
-import { fieldRenderer } from './field/renderer.ts';
+import { drawHands, fieldRenderer } from './field/renderer.ts';
 import { Rendition } from './field/rendition.ts';
 import { type Ring, RingWall } from './field/ring-wall.ts';
-import { SIGHT, Sight } from './field/sight.ts';
+import { fieldCamera, Sight } from './field/sight.ts';
 import { Site } from './field/site.ts';
 import { Splatter } from './field/splatter.ts';
 import { retint } from './field/tones.ts';
@@ -50,12 +50,14 @@ type FieldOptions = {
   hands?: number;
   /** Leaves wet patches that dry, in place of paint. */
   watery?: boolean;
+  /** Keep thin scenery distinct from the ground even from hundreds of metres up. */
+  longSight?: boolean;
   /** Where a world's daylight worked out ahead is, if it has any. */
   daylight?(w: World): string | undefined;
 };
 
 export class Field {
-  readonly cam = new PerspectiveCamera(74, 16 / 9, 0.06, SIGHT);
+  readonly cam: PerspectiveCamera;
   readonly turnBlur = new TurnBlur();
   /** Everything that moves. */
   readonly things: Boxes;
@@ -99,12 +101,13 @@ export class Field {
   /** Throws if there is no WebGL to draw with. */
   constructor(
     canvas: HTMLCanvasElement,
-    { name, lighting = 'Auto', sides = [], hands = 160, watery = false, daylight }: FieldOptions,
+    { name, lighting = 'Auto', sides = [], hands = 160, watery = false, longSight = false, daylight }: FieldOptions,
   ) {
     this.chosen = lighting;
     this.daylightOf = daylight;
-    const { scene, near, cam, outlook } = this;
+    const { scene, near, outlook } = this;
     const gl = (this.gl = fieldRenderer(canvas, name, {
+      longSight,
       lost: () => {
         if (!this.gone) this.lost = true;
         return !this.gone;
@@ -114,10 +117,11 @@ export class Field {
         this.lights.redrawShadows();
       },
     }));
+    const cam = (this.cam = fieldCamera(longSight, gl.capabilities.reversedDepthBuffer));
     const lights = (this.lights = new FieldLights(gl, outlook));
     const air = (this.air = new Air(gl, scene, outlook));
     const dive = (this.dive = new Dive(outlook, lights, air));
-    this.sight = new Sight(cam, outlook, air);
+    this.sight = new Sight(cam, outlook, air, longSight);
     this.ultra = new UltraHost(gl, lights.sun);
     // Things that are drawn go in order of when they were made, where nothing else decides it.
     const waters = (this.waters = new Waters(air.sky));
@@ -384,6 +388,11 @@ export class Field {
     this.waters.move(y, flow, this.site.parts);
   }
 
+  /** Lowers the entire sea by a uniform offset, leaving ponds and rivers at their own levels. */
+  tide(offset: number) {
+    this.waters.tide(offset);
+  }
+
   /**
    * The sky and the air as they are now, in a world with heavens of its own, and how much of the paint out in the open
    * the rain has washed out, 0 to 1. Everything drawn from now on goes by it.
@@ -571,7 +580,7 @@ export class Field {
     const eye = this.cam.position;
     const time = seen.drift.value;
     seen.eye.value.copy(eye);
-    poseMovers(site.parts.moving, f, eye, this.waters.flow, (x, y, z, r) => this.inView(x, y, z, r));
+    poseMovers(site.parts.moving, f, eye, this.waters.moving, (x, y, z, r) => this.inView(x, y, z, r));
     wildlife.begin();
     smoke.begin();
     const lively = !f.low && !f.calm && !f.scoped && outlook.bareEyes;
@@ -709,12 +718,7 @@ export class Field {
     if (!focus) this.paint.sent();
     if (!showHands) return;
     this.readyHands(dt, true);
-    // Map hands into [0, 0.05] depth instead of calling clearDepth(), avoiding a mid-frame TBDR tile flush while
-    // beating all world geometry (> 6.3 cm).
-    const ctx = gl.getContext();
-    ctx.depthRange(0.0, 0.05);
-    gl.render(this.near, this.nearCam);
-    ctx.depthRange(0.0, 1.0);
+    drawHands(gl, this.near, this.nearCam);
   }
 
   private drawMirrors() {
@@ -744,6 +748,10 @@ export class Field {
   /** The time decorations go by, which stands still for anyone saving their battery or who asked for less motion. */
   get clock() {
     return seen.drift.value;
+  }
+
+  hideClouds(hidden: boolean) {
+    for (const m of this.site.parts.clouds) m.layers.set(hidden ? 1 : 0);
   }
 
   /** The map pictures push the fog back to see the whole field. */

@@ -47,7 +47,7 @@ export type Body = Moving;
 export const newBody: (x: number, y: number, z: number, side?: number) => Body = body;
 /** One tick on foot, on a ladder or in the air, at the pace of the gun they carry. */
 export const step = (w: World, b: Body, k: Control, gun: Gun = RIFLE, wings = false, tick?: number) =>
-  walk(w, b, k, specOf(gun).pace, wings, tick, true);
+  walk(w, b, k, specOf(gun).pace, wings, tick);
 
 /**
  * The gun they came in with. `down` is where it lies while they have put it down, and `slosh` is ticks until their bucket
@@ -145,7 +145,7 @@ export function stepAndTrigger(
   brush = false,
 ): boolean {
   if (drops && k.b & DROP) putDown(w, b, m);
-  walk(w, b, k, paceOf(m), wings, tick, true);
+  walk(w, b, k, paceOf(m), wings, tick);
   // Their own base hands them a new gun, full, and the one they put down is gone.
   if (m.down && b.side >= 0 && baseAt(w, b.x, b.y, b.z)?.side === b.side) {
     delete m.down;

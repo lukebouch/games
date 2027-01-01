@@ -54,7 +54,7 @@ export function water(
     const still = part === 'far' || (fast && !clear);
     addWaves(shader, still);
     if (fast) addPlainLight(shader);
-    else addFullLight(shader, !!reflection);
+    else addFullLight(shader, !!reflection, clear && sea.on);
     if (sea.on) addSea(shader, fast, part);
   };
   return material;
@@ -75,7 +75,7 @@ varying vec3 vChannel;`,
       '#include <begin_vertex>',
       `#include <begin_vertex>
 ${still ? '' : 'transformed.y += swell(position.xz) * channel.w;'}
-vWater = vec4(transformed, shallows);
+vWater = vec4(transformed + modelMatrix[3].xyz, shallows);
 vChannel = channel.xyz;`,
     );
 }
@@ -89,23 +89,24 @@ const MIRROR_PARS = `
 uniform sampler2D mirror;
 uniform mat4 mirrorProjection;
 uniform bool reflectWater;`;
-const MIRROR = `
+const mirror = (clear: boolean) => `
 if (reflectWater && vision < .5) {
   vec4 projected = mirrorProjection * vec4(vWater.xyz, 1.0);
   vec2 screen = 0.5 + 0.5 * projected.xy / projected.w;
   vec2 ripple = (mat3(viewMatrix) * vec3(up.x, 0.0, up.z)).xy;
   screen += vec2(ripple.x, wave * 0.1 + ripple.y) * vec2(0.027, 0.058) * (1.0 - shore) * (0.3 + 0.7 * fine);
   vec3 reflected = texture2D(mirror, clamp(screen, 0.001, 0.999)).rgb;
-  outgoingLight = mirrorWater(outgoingLight, reflected, g2, shore, day);
+  vec3 shown = mirrorWater(outgoingLight, reflected, g2, shore, day);
+  outgoingLight = ${clear ? 'mix(shown, outgoingLight, offshore(vWater.xyz))' : 'shown'};
   outgoingLight += vec3(0.35, 0.46, 0.5) * foam;
 }`;
-function addFullLight(shader: Shader, mirrored: boolean) {
+function addFullLight(shader: Shader, mirrored: boolean, clear: boolean) {
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', '#include <common>\n' + WATER_PARS + (mirrored ? MIRROR_PARS : ''))
     .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n' + WATER_LIGHT)
     .replace(
       '#include <opaque_fragment>',
-      `${mirrored ? MIRROR : ''}
+      `${mirrored ? mirror(clear) : ''}
 ${WATER_FINISH}
 #include <opaque_fragment>`,
     );
@@ -182,6 +183,13 @@ function addClearness(shader: Shader, fast: boolean) {
 float solid = mix(.12, .46, smoothstep(.3, 10., seaDepth));
 solid = mix(solid, 1., min(1., g2 * 1.25));
 ${fast ? '' : 'solid = max(solid, clamp(foam * 1.2 + dot(outgoingLight - diffuseColor.rgb * 1.5, vec3(.5)), 0., 1.));'}
+// At the fence the opaque sea takes over from the bed and mirror. Blend the
+// two composites, keeping the water clear around a swimmer at the boundary.
+float edge = offshore(vWater.xyz) * smoothstep(12., 36., length(vWater.xyz - seaEye));
+if (edge > 0.) {
+  solid = mix(solid, 1., edge);
+  outgoingLight = mix(outgoingLight, seaBeyond(outgoingLight, vWater.xyz, g2), edge / solid);
+}
 diffuseColor.a = solid;
 #include <opaque_fragment>`,
   );

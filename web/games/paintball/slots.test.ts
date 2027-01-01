@@ -1,8 +1,8 @@
 // How the controls take what is carried, by a page that is only as much of one as they ask for.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GRENADE, MACHINE, PISTOL } from './rules.ts';
-import { MELEE, itemOf } from './protocol.ts';
+import { GRENADE, MACHINE, PISTOL, RIFLE, SENTRY, THERMAL } from './rules.ts';
+import { FIRE, MELEE, USE, itemOf } from './protocol.ts';
 
 /** A page and a mouse it has caught, with a controller that is held by `pad`. */
 const canvas = Object.assign(new EventTarget(), { setPointerCapture() {} });
@@ -81,6 +81,70 @@ function controls() {
     },
   };
 }
+test('the wheel visits every visible slot, including empty ones, without using missing gear', t => {
+  const { input, done } = controls();
+  input.choosing = false;
+  input.own(MACHINE);
+  input.carry(2, 0);
+  let at = 1000;
+  const wheel = (n: number, altKey = false) => {
+    page.dispatchEvent(
+      event('wheel', { deltaX: 0, deltaY: n * 100, wheelDeltaY: -120 * n, deltaMode: 0, altKey }, (at += 12)),
+    );
+    input.tick(1 / 60);
+    return input.selected;
+  };
+  const click = () => {
+    page.dispatchEvent(event('mousedown', { button: 0 }));
+    page.dispatchEvent(event('mouseup', { button: 0 }));
+    const bits = input.tick(1 / 60).b;
+    input.tick(1 / 60);
+    return bits & (FIRE | USE | MELEE);
+  };
+  assert.equal(wheel(1), GRENADE);
+  assert.equal(wheel(1), SENTRY);
+  input.carry(2, 0);
+  assert.equal(input.selected, SENTRY);
+  assert.equal(input.placing, false);
+  assert.equal(click(), 0);
+  input.carry(0, 1);
+  assert.equal(input.placing, true);
+  assert.equal(click(), USE);
+  assert.equal(wheel(-1), GRENADE);
+  assert.equal(click(), 0);
+  assert.equal(wheel(2), 'bucket');
+  assert.equal(click(), MELEE);
+  assert.equal(wheel(1), MACHINE);
+  input.night = true;
+  assert.equal(wheel(-1), 'light');
+  assert.equal(input.light, false);
+  assert.equal(click(), 0);
+  assert.equal(input.light, true);
+  assert.equal(wheel(-2), THERMAL);
+  t.after(() => input.set({ reverseScroll: false }));
+  input.set({ reverseScroll: true });
+  assert.equal(wheel(1), SENTRY);
+  assert.equal(wheel(-1), THERMAL);
+  assert.equal(wheel(-3, true), THERMAL);
+  assert.equal(input.light, false);
+  input.openMenu();
+  assert.equal(wheel(1), THERMAL);
+  done();
+});
+
+test('scrolling over the gun cards changes the choice without closing them', t => {
+  const { input, done } = controls();
+  input.own(MACHINE);
+  input.openPick();
+  page.dispatchEvent(event('wheel', { deltaX: 0, deltaY: 100, deltaMode: 0 }, 1000));
+  assert.equal(input.gun, RIFLE);
+  assert.equal(input.picking, true);
+  t.after(() => input.set({ reverseScroll: false }));
+  input.set({ reverseScroll: true });
+  page.dispatchEvent(event('wheel', { deltaX: 0, deltaY: 100, deltaMode: 0 }, 1012));
+  assert.equal(input.gun, MACHINE);
+  done();
+});
 test('a controller opens and closes the map with its View button, once a press', () => {
   const { input, done } = controls();
   const was = input.prefs.map;

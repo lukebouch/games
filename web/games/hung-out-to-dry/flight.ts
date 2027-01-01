@@ -1,5 +1,6 @@
 // The game on screen. Fetched with three.js the first time it is opened, so nothing else may import it.
 import * as rules from './rules.ts';
+import { gate } from './rally.ts';
 import * as land from './land.ts';
 import * as physics from './physics.ts';
 import * as sounds from './sound/sounds.ts';
@@ -11,9 +12,9 @@ import { Hud } from './hud/hud.ts';
 import { HIDE, Pour, Whisks } from './line/airborne.ts';
 import { Colors } from './line/colors.ts';
 import { Pins } from './line/pins.ts';
-import { build, type Built } from './scene/island.ts';
 import { Moments } from './marks/moments.ts';
-import { World } from './scene/scene.ts';
+import { finished } from './scene/ready.ts';
+import type { World } from './scene/scene.ts';
 import { Ears } from './sound/ears.ts';
 import { Engine } from './sound/engine.ts';
 import { Passing } from './sound/passing.ts';
@@ -28,11 +29,11 @@ import { clamp } from '../../kit/math.ts';
 import { isRobot, robotName } from '../../kit/robots.ts';
 import { el } from '../../kit/ui/dom.ts';
 
+export { drop, prepare } from './scene/ready.ts';
+
 type Ctx = Context<rules.Settings, rules.Input>;
 type Say = (words: string | null, part?: number) => void;
 const WASHING = 'Hanging out the washing…';
-/** How long the island is made for at a time, in milliseconds, before the page has a turn. */
-const SLICE = 24;
 /** The last seconds of a match, which are counted. */
 const COUNTED = 10;
 /** Seconds before the start at which your engine is heard to catch, and is running. */
@@ -42,33 +43,12 @@ const RUNS = 1.35;
 const STEPS = 64;
 const step = (v: number) => Math.round(v * STEPS) / STEPS;
 
-/** The island, a slice at a time, so the page stays alive. Null if the game was left meanwhile. */
-async function raise(signal: AbortSignal, say: Say): Promise<Built | null> {
-  const building = build();
-  let began = performance.now();
-  for (;;) {
-    const { done, value } = building.next();
-    if (done) return signal.aborted ? null : value;
-    if (performance.now() - began <= SLICE) continue;
-    say(WASHING, value);
-    await new Promise(resolve => setTimeout(resolve));
-    began = performance.now();
-    if (signal.aborted) return null;
-  }
-}
-
 export async function flight(ctx: Ctx, say: Say): Promise<Screen<rules.View, rules.Own> | null> {
-  const canvas = document.createElement('canvas');
-  canvas.tabIndex = -1;
-  canvas.setAttribute('aria-label', 'Planes over an island');
-  const world = new World(canvas, on => say(on ? 'The graphics stopped. Waiting for them to come back…' : null));
-  ctx.signal.addEventListener('abort', () => world.dispose());
-  say(WASHING);
+  const lost = (is: boolean) => say(is ? 'The graphics stopped. Waiting for them to come back…' : null);
+  const getting = finished(ctx.signal, at => say(WASHING, at), lost);
   sounds.rehearse();
-  const island = await raise(ctx.signal, say);
-  if (!island) return null;
-  world.setLand(island);
-  return new Flight(ctx, world, canvas, () => say(null));
+  const world = await getting;
+  return world && new Flight(ctx, world, () => say(null));
 }
 
 class Flight implements Screen<rules.View, rules.Own> {
@@ -100,8 +80,9 @@ class Flight implements Screen<rules.View, rules.Own> {
   /** Our engine has been heard to start. */
   private started = false;
 
-  constructor(ctx: Ctx, world: World, canvas: HTMLCanvasElement, shown: () => void) {
+  constructor(ctx: Ctx, world: World, shown: () => void) {
     const { myId, signal, spectating } = ctx;
+    const { canvas } = world;
     this.ctx = ctx;
     this.world = world;
     this.shown = shown;
@@ -216,12 +197,14 @@ class Flight implements Screen<rules.View, rules.Own> {
   tick() {
     const { sky, pilot, steer } = this;
     const { controls, fired } = steer.read();
-    if (fired && !pilot.own.pins && pilot.own.me) this.speaker.tell(sounds.empty);
+    if (fired && !sky.shown?.rally && !pilot.own.pins && pilot.own.me) this.speaker.tell(sounds.empty);
     if (this.ctx.spectating) {
       this.choose();
       return;
     }
     if (sky.shown?.phase !== 'play') return;
+    // Holding Retry through the countdown must not send a second request on takeoff.
+    if (sky.shown.rally) controls.fire = fired;
     const sent = sky.tick({ ...controls, x: step(controls.x), y: step(controls.y) });
     this.ctx.send({ ...sent, at: Math.round(sky.moment * 100) });
     this.whisks.settle(sky.shown.players);
@@ -325,7 +308,14 @@ class Flight implements Screen<rules.View, rules.Own> {
     world.washing.trail(p.id, plane, kinds, { hide, fast, worn: whisks.dress }, dt);
     whisks.draw(p.id, plane, kinds, spin);
   }
-  private paintHoop({ hoop }: rules.View, now: number, dt: number) {
+  private paintHoop({ hoop, rally }: rules.View, now: number, dt: number) {
+    if (rally) {
+      const score = this.plane(this.viewer.watched)?.score ?? 0;
+      const at = gate(score);
+      this.world.hoops.put({ at, next: gate(score + 1), left: rules.STAY, wanted: true, racing: true }, now, dt);
+      if (!replaying()) this.moments.lather(at, 5, dt);
+      return;
+    }
     const at = land.spots()[hoop.at];
     const leaving = hoop.left < rules.WARN;
     const wanted = (this.plane(this.viewer.watched)?.kinds.length ?? 0) > 0;

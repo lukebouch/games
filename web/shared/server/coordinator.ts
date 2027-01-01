@@ -17,7 +17,7 @@ const CLAIM_WITHIN_MS = 2000;
 const GOODBYE_WITHIN_MS = 1000;
 
 /** Who keeps the room codes. `replaced` is that a newer run of this server has taken its place. */
-export type Directory = {
+export type Codes = {
   claim(code: string): Promise<'ok' | 'taken' | 'replaced'>;
   /** For a room that is open already. */
   adopt(code: string): void;
@@ -34,7 +34,7 @@ type Options = {
 };
 type State = 'starting' | 'up' | 'away' | 'replaced' | 'stopped';
 
-export class Coordinator implements Directory {
+export class Coordinator implements Codes {
   state: State = 'starting';
   private options: Options;
   private boot = randomUUID();

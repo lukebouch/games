@@ -8,11 +8,12 @@ import { pylonsOf } from './rides/lines.ts';
 import { Field, furnish } from './toys/toy.ts';
 
 /**
- * What each of those parts has that no other does: the toys, the wild animals, those to ride, the great wave, the
+ * What each of those parts has that no other does: the island event, the toys, the wild animals, those to ride, the great wave, the
  * people who live there, what grows wild, the twister, the avalanche, the balloons, what there is to play and sit on,
  * what is buried, and the small animals that take to people.
  */
 const CHANCE = [
+  'signature',
   'toys',
   'herds',
   'only',

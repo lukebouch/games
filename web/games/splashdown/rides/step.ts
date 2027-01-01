@@ -5,6 +5,7 @@ import { CROUCH, EYE, GRAVITY, GROUND_ACCEL, HALF, RUN } from '../fight/numbers.
 import { cast, type World } from '../../../engine/world.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import { opening } from '../canopy.ts';
+import { carryOn, type Flight } from '../events/midway.ts';
 import { ease, limit } from '../exact.ts';
 import type { Jumper, Way } from '../jumper.ts';
 import { seaAt } from '../sea/surface.ts';
@@ -35,6 +36,7 @@ import {
  * ticks it has had them.
  */
 export type Rail =
+  | Flight
   /**
    * Hanging from a zip line, `u` of the way along at `v` metres a second. x, y and z are how far they have yet to swing
    * in under it.
@@ -418,6 +420,15 @@ export const ridden: Way = (w, body, gun, control, tick) => {
 /** One more control of what already has them, or null if there is no such ride. */
 function carriedOn(w: World, all: Rides, body: Jumper, gun: Weapon, control: Control, now?: number) {
   const rail = body.rail!;
+  if (rail.on === 'fair') {
+    carryOn(body, rail, now);
+    if (pressed(body, control)) {
+      if (!cast(w, body.x, body.y + 0.1, body.z, 0, -1, 0, DROP)) glide(body, control);
+      else fling(body, -1);
+      body.vy = 3;
+    }
+    return trigger(gun, control, STEADY);
+  }
   if (rail.on === 'car') {
     return now !== undefined && all.cables[rail.n] ? inCar(all, body, gun, control, rail, now) : null;
   }

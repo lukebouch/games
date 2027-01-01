@@ -1,6 +1,7 @@
 // Puffs of smoke, steam and dust.
 import { lerp } from '../../../kit/math.ts';
 import type { Boxes } from '../../../kit/three/boxes.ts';
+import type { Spot } from '../parts.ts';
 import { CREAM } from './models.ts';
 import { DAY } from './scene.ts';
 
@@ -58,7 +59,7 @@ export class Puffs {
       for (let axis = 0; axis < 3; axis++) all[o + axis] += all[o + VX + axis] * dt;
     }
   }
-  draw(boxes: Boxes) {
+  draw(boxes: Boxes, eye: Spot) {
     const { all } = this;
     boxes.light = DAY;
     for (let i = 0; i < MOST; i++) {
@@ -66,7 +67,11 @@ export class Puffs {
       const life = all[o + LIFE];
       if (!life) continue;
       const u = all[o + AGE] / life;
-      const s = all[o + ACROSS] * lerp(1, all[o + GROW], Math.sqrt(u)) * Math.min(1, (1 - u) * 3);
+      const width = all[o + ACROSS] * lerp(1, all[o + GROW], Math.sqrt(u)) * Math.min(1, (1 - u) * 3);
+      // Steam stays visible around a geyser without covering the view from inside it.
+      const d2 = (all[o] - eye.x) ** 2 + (all[o + 1] - eye.y) ** 2 + (all[o + 2] - eye.z) ** 2;
+      if (d2 < 1) continue;
+      const s = Math.min(width, 0.025 * (d2 - 1));
       boxes.rig
         .reset()
         .move(all[o], all[o + 1], all[o + 2])

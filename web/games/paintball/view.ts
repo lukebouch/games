@@ -42,6 +42,7 @@ function playerView(m: PaintballMatch, p: Player, suffix: string): PlayerView {
     score: m.score.of(p),
     splats: p.splats,
     outs: p.outs,
+    ...(p.ice && { ice: { p: sent(p.ice), left: p.back, warm: p.ice.warm, by: p.ice.by } }),
     f: bitsOf(p),
     life: p.life,
     ...(p.rank > 1 ? { rank: p.rank } : {}),
@@ -113,6 +114,7 @@ export function ownOf(p: Player, isChoosing: boolean): Own {
 function statusOf(p: Player) {
   if (p.away) return 'Away';
   if (p.alive) return 'Alive';
+  if (p.ice) return 'Frozen';
   return p.back ? 'Respawning' : 'Out';
 }
 export function statsOf(m: PaintballMatch): MatchStats {
@@ -136,6 +138,7 @@ export function statsOf(m: PaintballMatch): MatchStats {
         ...(m.teams && { Team: TEAM_NAMES[p.team] }),
         Status: statusOf(p),
         ...(m.flags && { Captures: p.caps }),
+        ...(m.freezeTag && { Rescues: p.saves }),
         ...(isHill(m.settings.mode) && { 'Hill seconds': m.scoreOf(p) }),
         ...(m.exploring ? { Gun: specOf(p.weapon.gun).name } : { Splats: p.splats, Outs: p.outs, Rank: p.rank }),
       },

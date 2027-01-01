@@ -26,6 +26,7 @@ import type { Assignment } from './orders.ts';
 import { camp, KINDS, open, overlook, trespass, weigh, type Kind } from './plan.ts';
 import { looseOf } from './physics.ts';
 import { bright, FIRE, holding, LIGHT, RELOAD, MELEE, USE, ZOOM } from './protocol.ts';
+import { rescueFor } from './freeze.ts';
 import { flagErrand, Muster, type Role } from './raid.ts';
 import * as G from './rules.ts';
 import { plain, visible } from './sight.ts';
@@ -116,10 +117,14 @@ export class Robot extends Fighter<Player, Kind> {
     this.seeToPoint();
     if (this.looking) {
       if (m.teams) this.takeUp(p);
-      if (m.flags || m.ring) this.seeTo(p);
+      if (m.flags || m.ring || m.freezeTag) this.seeTo(p);
     }
     const fights = !!m.find(this.foe)?.alive;
     const k = this.move(p);
+    if (m.freezeTag && !this.job && m.players.some(o => o.ice?.by === p.id)) {
+      k.side = 0;
+      k.fwd = 0;
+    }
     return tidy({
       ...k,
       b:
@@ -642,12 +647,16 @@ export class Robot extends Fighter<Player, Kind> {
     this.feet?.stop();
     this.loiter = 0;
   }
-  /** Looks to the ring, and then to the flags. */
+  /** Looks to the ring, frozen teammates or the flags. */
   private seeTo(p: Player) {
     const { crew } = this;
     const { m } = crew;
     const was = this.errand;
     this.errand = m.ring && crew.ground ? this.intoRing(p) : null;
+    if (m.freezeTag && !this.job) {
+      const ice = rescueFor(m, p);
+      if (ice) this.errand = { what: 'thaw', to: ice };
+    }
     // Told to do something else, only a flag they have themselves matters.
     const isFree = !this.job || m.flags?.list[1 - p.team].by === p.id;
     if (!this.errand && m.flags && isFree) {

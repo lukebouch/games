@@ -59,11 +59,11 @@ function frond(k: Kit, small: boolean, p: Plant, seed: number, h: number) {
   const bend = 0.5 * (p.r(1) - 0.5);
   const flow = seed * 1.7 + 0.5 * (p.r(3) - 0.5);
   const sway: Sway = { blades, bend, flow };
-  for (let i = 0; i < 2; i++)
-    k.deco(0.13, p.h / 2 + 0.2, 0.13, STEM, p.x + bend * (i - 0.2), p.g - 0.1 + (i * p.h) / 2, p.z, {
-      rz: ((i ? -1 : 1) * bend * 0.4) / p.h,
-      ry: p.r(2),
-    });
+  // The stem follows the same line as the roots of the blades, right to the crown.
+  const length = Math.hypot(p.h, bend) + 0.2;
+  k.deco(0.13, length, 0.13, STEM, p.x + bend / 2, p.g + (p.h - length) / 2, p.z, {
+    rz: -Math.atan2(bend, p.h),
+  });
   for (let i = 0; i < blades; i++) {
     blade(k, sway, i, p, h);
   }
@@ -76,7 +76,7 @@ function frond(k: Kit, small: boolean, p: Plant, seed: number, h: number) {
       0.26,
       pick(KELP, p.r(i + 40)),
       p.x + bend + 0.55 * Math.cos(angle),
-      p.g + p.h - 0.05 + i * 0.07,
+      p.g + p.h - 0.13 + i * 0.045,
       p.z + 0.55 * Math.sin(angle),
       { ry: -angle, rz: -0.15 },
     );
@@ -170,7 +170,7 @@ piece(
       // Robots see no farther into it than people do.
       for (const p of plants) {
         k.veil(1.2, p.h * 0.94, 1.2, KELP[0], p.x, p.g, p.z, { hide: true });
-        for (let i = 0; i < 3; i++) stick(k, p.x, p.g + 0.25, p.z, i * 2.1 + p.x, 1.1, 0.55, 0.13, '#5b5a2c');
+        for (let i = 0; i < 3; i++) stick(k, p.x, p.g + 0.25, p.z, i * 2.1 + p.x, Math.PI - 1, 0.55, 0.13, '#5b5a2c');
       }
       k.moving(
         {

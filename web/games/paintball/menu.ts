@@ -27,8 +27,8 @@ const SLOSH_CONTROL: ControlList = {
 };
 /** Goes after whatever does the zooming. */
 const GUN_CONTROLS = [
-  ['Hotbar', '1 to 4, or Q'],
-  ['Change gun', 'E in your base'],
+  ['Hotbar', 'Wheel, 1 to 4, or Q'],
+  ['Change gun', 'E in your base, then wheel or number'],
 ];
 /** For whoever has robots on their side. */
 const ORDER_CONTROLS: ControlList = {
@@ -46,6 +46,7 @@ const BRUSH_CONTROLS: ControlList = {
 const AFTER_DARK: ControlList = {
   keys: [
     ['Flashlight', 'T'],
+    ['Brightness', 'Alt + wheel'],
     ['Thermal', '4, then zoom'],
   ],
   pad: [

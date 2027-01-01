@@ -11,7 +11,7 @@ export const optionsFor = ({ input, night, field, struggle, benchmark, match }: 
   ...lookOptions(input, 'paintballs'),
   {
     kind: 'switch',
-    label: 'Scroll up for a brighter light',
+    label: 'Alt + scroll up for a brighter light',
     hidden: () => !night || device() !== 'keys',
     get: () => input.prefs.wheelUp,
     set: wheelUp => input.set({ wheelUp }),

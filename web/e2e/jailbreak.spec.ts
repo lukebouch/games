@@ -88,6 +88,24 @@ test('JailBreak: a controller can trade and move things', async ({ visit }) => {
   ).toBe(false);
 });
 
+test('JailBreak keeps the first and last inventory slots tappable on a narrow phone', async ({ visit }) => {
+  const g = await visit('Mabel', { hasTouch: true, isMobile: true, viewport: { width: 320, height: 568 } });
+  await play(g);
+  const hot = g.page.locator('.ld-hotbar .ld-slot');
+  for (const slot of [hot.first(), hot.last()]) await expect(slot).toBeInViewport({ ratio: 1 });
+  await hot.last().tap();
+  await told(g, () => sent(g).at(-1).slot === 8, 'picked the last slot');
+  await g.page.locator('.ld-pads > *').filter({ hasText: 'Bag' }).tap();
+  const bag = panel(g);
+  await expect(bag).toBeVisible();
+  expect(await bag.evaluate(e => e.scrollWidth - e.clientWidth)).toBe(0);
+  await bag.locator('[data-focus=slot0]').tap();
+  await bag.locator('[data-focus=slot35]').tap();
+  await told(g, () => g.last!.own.inv[35], 'moved the hoe to the far corner');
+  await bag.locator('.ld-close').tap();
+  await expect(bag).toBeHidden();
+});
+
 for (const viewport of [
   { width: 844, height: 390 },
   { width: 390, height: 844 },
@@ -183,3 +201,30 @@ for (const viewport of [
     await expect(panel(g)).toBeHidden();
     expect(await colors(g.page.locator('#stage'))).toBeGreaterThan(8);
   });
+
+test('JailBreak leaves the sight and Trader prompt above the hotbar in a short window', async ({ visit }) => {
+  const g = await visit('Mabel', { viewport: { width: 667, height: 240 } });
+  await play(g);
+  const parts = g.page.locator('#bar, #hint, .ld-click, .ld-hotbar, .ld-hud, .ld-cross, .ld-aim, .ld-toast, .ld-held');
+  const covered = () =>
+    parts.evaluateAll(elements => {
+      const boxes = elements
+        .filter(e => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }))
+        .map(e => ({ rect: e.getBoundingClientRect(), name: e.id || e.className }));
+      const found: string[] = [];
+      for (const [i, { rect: a, name }] of boxes.entries()) {
+        if (a.top < 0 || a.bottom > innerHeight) found.push(name);
+        for (const { rect: b, name: other } of boxes.slice(i + 1))
+          if (a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top)
+            found.push(name + ' over ' + other);
+      }
+      return found;
+    });
+  await expect(g.page.locator('.ld-click')).toBeVisible({ timeout: 12_000 });
+  await expect.poll(covered).toEqual([]);
+  await toTrader(g);
+  const prompt = g.page.locator('.ld-aim');
+  await expect(prompt).toContainText('Trader');
+  await expect(prompt).toBeInViewport({ ratio: 1 });
+  await expect.poll(covered).toEqual([]);
+});

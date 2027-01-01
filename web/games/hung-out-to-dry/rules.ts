@@ -11,6 +11,7 @@ export const SETTINGS = {
     options: [
       [0, 'Free for all'],
       [1, 'Two teams'],
+      [2, 'Fjord Rally'],
     ],
   },
   minutes: {
@@ -55,8 +56,9 @@ export const INFO: GameInfo = {
   tagline: 'Biplanes fight over the laundry.',
   about:
     'Your biplane trails a clothesline. Fill it with laundry and fly it through the hoop. ' +
-    'Cut other people’s lines with your wing, and catch what falls. Whoever delivers the most wins.',
+    'Cut other people’s lines with your wing, and catch what falls. Whoever delivers the most wins. Or race through the gates in Fjord Rally.',
 };
+export const RALLY = 2;
 export const MOST = 8;
 export const SOLO = -1;
 export const RED = 0;
@@ -69,18 +71,23 @@ export const colorOf = (p: { color: number; team: number }) =>
 /** Whether they could cut each other's lines. */
 export const rivals = (a: Side, b: Side) => a.id !== b.id && (a.team === SOLO || a.team !== b.team);
 type Side = { id: number; team: number };
+/** Race times are seconds on the same clock as View.time. */
+export type Rally = { since: number; last: number; best: number };
+type Score = { id: number; score: number; rally?: Rally };
+/** Ties on points in a rally go to the first across that gate. Other matches share the place. */
+export const earlier = (p: Score) => -(p.rally?.last ?? 0);
+
 /** Who won, in words, by what each team has delivered, if there are any, and each player. */
-export function headline(
-  teams: readonly number[],
-  players: readonly { id: number; score: number }[],
-  name: (id: number) => string,
-) {
-  if (![...teams, ...players.map(p => p.score)].some(n => n)) return 'Nobody delivered anything!';
+export function headline(teams: readonly number[], players: readonly Score[], name: (id: number) => string) {
+  if (players[0]?.rally) {
+    if (players.length === 1) return players[0].score + (players[0].score === 1 ? ' gate' : ' gates');
+    if (!players.some(p => p.score)) return 'No gates passed!';
+  } else if (![...teams, ...players.map(p => p.score)].some(n => n)) return 'Nobody delivered anything!';
   if (teams.length)
     return teams[0] === teams[1] ? 'Red and Blue tie!' : `${TEAM_NAMES[+(teams[1] > teams[0])]} team wins!`;
   if (players.length === 1) return `${players[0].score} delivered`;
   return outcome(
-    leaders(players, p => p.score).map(p => name(p.id)),
+    leaders(players, p => p.score, earlier).map(p => name(p.id)),
     { win: a => (a === 'You' ? 'You win!' : `${a} wins!`) },
   );
 }
@@ -137,6 +144,7 @@ export type Plane = {
   color: number;
   team: number;
   score: number;
+  rally?: Rally;
   kinds: string;
   f: number;
   life: number;
@@ -153,11 +161,13 @@ export type Event =
   | { e: 'take' | 'catch'; id: number; p: Vec }
   | { e: 'cut'; by: number; on: number; n: number; p: Vec; pin: boolean }
   | { e: 'crash'; id: number; n: number; p: Vec }
+  | { e: 'gate'; id: number; score: number; lap: number; p: Vec }
   | { e: 'bank'; id: number; n: number; p: Vec }
   | { e: 'pin'; id: number; p: Vec; v: Vec }
   | { e: 'scrape' | 'splash'; id: number; p: Vec }
   | { e: 'warn' | 'move' };
 export type View = {
+  rally?: true;
   time: number;
   clock: number;
   phase: Phase;

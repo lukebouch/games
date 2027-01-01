@@ -5,6 +5,7 @@ import type { ClientMsg, Person, Relay, RoomView, VoiceLink } from '../protocol.
 import type { Hearing } from './game.ts';
 import { recentCall } from './memory.ts';
 import { gainOf } from './volume.ts';
+import { Sending, lossOf, sparing } from './sending.ts';
 import { Speech, gainOfDb } from './speech.ts';
 import { setVoiceLevel, voiceLevel } from './voices.ts';
 import { report, reportError } from './report.ts';
@@ -109,6 +110,8 @@ class Peer {
   heard = -1;
   /** Took too long or fell apart, and hasn't worked since. */
   lost = false;
+  /** What they are sent, if we have a microphone. */
+  private sending?: Sending;
   private queue = Promise.resolve();
   private out: RTCIceCandidateInit[] = [];
   private timer = 0;
@@ -139,8 +142,11 @@ class Peer {
     const { pc, audio } = this;
     const track = mic?.getAudioTracks()[0];
     audio.autoplay = true;
-    if (track) pc.addTrack(track, mic!);
-    else if (offers) pc.addTransceiver('audio', { direction: 'recvonly' });
+    if (track) {
+      this.sending = new Sending(pc.addTrack(track, mic!), e => {
+        if (pc.connectionState !== 'closed') reportError('voice sending', e);
+      });
+    } else if (offers) pc.addTransceiver('audio', { direction: 'recvonly' });
     pc.ontrack = e => {
       audio.srcObject = new MediaStream([e.track]);
       this.unplug();
@@ -168,6 +174,10 @@ class Peer {
   }
   get connected() {
     return this.pc.connectionState === 'connected';
+  }
+  /** Called often, and at once when unmuted. Until they are connected nothing is held back. */
+  mute(muted: boolean, now: number) {
+    if (!muted || this.connected) this.sending?.keep(muted, now);
   }
   /** From the next try on: a connection that works is left alone. */
   relayed(relay: Relay) {
@@ -230,7 +240,7 @@ class Peer {
   hear(n: Note) {
     this.then(async () => {
       if (n.sdp && (n.sdp.type === 'offer') !== this.offers) {
-        await this.pc.setRemoteDescription(n.sdp);
+        await this.agree(n.sdp);
         if (!this.offers) {
           await this.pc.setLocalDescription();
           this.flush({ sdp: this.pc.localDescription!.toJSON() });
@@ -243,6 +253,16 @@ class Peer {
         await this.pc.addIceCandidate(c).catch(() => {});
       }
     });
+  }
+  /** Takes their description, just as it came if the browser won't have it with our request in it. */
+  private async agree(sdp: RTCSessionDescriptionInit) {
+    const spare = sparing(sdp);
+    try {
+      await this.pc.setRemoteDescription(spare);
+    } catch (e) {
+      if (spare === sdp) throw e;
+      await this.pc.setRemoteDescription(sdp);
+    }
   }
   /** Took too long or fell apart. */
   gaveUp() {
@@ -269,8 +289,11 @@ class Peer {
   }
   /** What was counted when it was last measured. */
   private counted = { got: 0, lost: 0 };
-  /** How it goes, for an admin to see. */
-  async measure(id: number, level: number): Promise<VoiceLink> {
+  private hushed = false;
+  /** How it goes, for an admin to see. Nothing had to arrive from someone who is muted, or was when last measured. */
+  async measure(id: number, level: number, muted: boolean): Promise<VoiceLink> {
+    const excused = muted || this.hushed;
+    this.hushed = muted;
     const off: VoiceLink = [id, this.lost ? 2 : 0, '??', -1, 0, 0, level];
     if (!this.connected) return off;
     try {
@@ -292,8 +315,8 @@ class Peer {
         1,
         way(pair?.localCandidateId) + way(pair?.remoteCandidateId),
         typeof rtt === 'number' ? Math.min(60_000, Math.round(rtt * 1000)) : -1,
-        got + lost ? Math.round((lost / (got + lost)) * 1000) / 10 : 0,
-        got ? 1 : 0,
+        lossOf(got, lost),
+        got || excused ? 1 : 0,
         level,
       ];
     } catch {
@@ -475,6 +498,7 @@ export class Voice {
     if (!this.mic) return this.ports.changed();
     this.remember();
     for (const t of this.mic.getAudioTracks()) t.enabled = !this.muted;
+    for (const p of this.peers.values()) p.mute(this.muted, performance.now() / 1000);
     this.say();
     this.ports.changed();
   }
@@ -671,6 +695,7 @@ export class Voice {
       }
     }
     for (const p of this.peers.values()) {
+      p.mute(this.muted, now);
       if (p.connected) {
         if (p.level() > LOUD) p.heard = now;
         continue;
@@ -692,13 +717,18 @@ export class Voice {
     const { call, meter, mixer, loudest } = this;
     this.loudest = 0;
     const peers = [...this.peers];
-    const names = new Map(this.others().map(p => [p.id, p.name]));
+    const others = new Map(this.others().map(p => [p.id, p]));
     const speech = this.speech.report();
     const blocked = (p: Peer) => p.connected && !!p.audio.srcObject && p.audio.paused;
     const held = peers.some(([, p]) => blocked(p)) || mixer?.state === 'suspended';
     // One whose meter isn't running says nothing.
     const silent = !!this.mic && !this.muted && meter?.ctx.state === 'running' && loudest < DEAD_QUIET;
-    const links = await Promise.all(peers.map(([id, p]) => p.measure(id, voiceLevel(names.get(id) ?? ''))));
+    const links = await Promise.all(
+      peers.map(([id, p]) => {
+        const { name = '', muted = false } = others.get(id) ?? {};
+        return p.measure(id, voiceLevel(name), muted);
+      }),
+    );
     if (call !== this.call) return;
     this.ports.send({ t: 'voice', call, mic: !!this.mic, silent, held, relay: !!this.relay, speech, links });
   }

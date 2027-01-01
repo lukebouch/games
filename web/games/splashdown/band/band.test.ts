@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { finish } from '../../../kit/steps.ts';
 import { isRobot } from '../../../kit/robots.ts';
 import { seeded } from '../../../kit/math.ts';
 import { Rig } from '../../../kit/three/rig.ts';
@@ -19,12 +20,12 @@ import type { Part } from '../parts.ts';
 import * as R from '../rules.ts';
 import { NONE } from '../twists/days.ts';
 import { landOf, walks } from '../wildlife/land.ts';
-import type { wildlife } from '../wildlife/wildlife.ts';
+import type { Wildlife } from '../wildlife/wildlife.ts';
 import { MADE, PLAYS, POSES, SET, SITS, bands, turnOf, type One } from './company.ts';
 import { KINDS } from './kinds.ts';
 import { deal, make, sits, type Left, type Sit } from './places.ts';
 import { newPosed, playing, rest } from './poses.ts';
-import type { band } from './server.ts';
+import type { Band } from './server.ts';
 
 const world = island();
 /** Works out every control again as their browser would, from the same body, and checks that it comes to the same. */
@@ -70,7 +71,7 @@ function setup(people = 1, more: Partial<ReturnType<typeof R.defaults>> = {}, se
     }
   };
   const body = (id = 1) => m.find(id)!.body as Jumper;
-  const part = m.parts.find((p): p is ReturnType<typeof band> => 'sits' in p)!;
+  const part = m.parts.find((p): p is Band => 'sits' in p)!;
   const put = (id: number, x: number, y: number, z: number) => {
     const b = body(id);
     delete b.aboard;
@@ -100,7 +101,7 @@ test('every match leaves its instruments somewhere else, all of them on the floo
   for (let n = 1; n <= 10; n++) {
     const rnd = seeded(n * 77);
     const made = make(world, rnd);
-    const all = deal(world, rnd);
+    const all = finish(deal(world, rnd));
     seen.add(JSON.stringify(all));
     assert.ok(all.length >= 8 && all.length < 30 && new Set(all.map(q => q.kind)).size > 5, `${all.length}`);
     assert.ok(made.made.length > 2 && made.made.length < 9);
@@ -115,7 +116,7 @@ test('every match leaves its instruments somewhere else, all of them on the floo
   assert.equal(bandsOf, 10);
 });
 test('whoever plays the alphorn that is part of the island sits behind it, with their mouth to it and both hands on it', () => {
-  const q = deal(world, seeded(7)).find(q => q.look < 0)!;
+  const q = finish(deal(world, seeded(7))).find(q => q.look < 0)!;
   const p = newPosed();
   const at = { x: 0, y: 0, z: 0 };
   const r = new Rig(() => {});
@@ -396,8 +397,7 @@ test('who plays with whom goes by who can hear whom, and those who take the tune
 });
 test('animals come to listen to whoever plays, and don’t mind somebody sitting by', () => {
   // Not every match has cows, so this takes the first that does.
-  const herdsOf = (s: ReturnType<typeof setup>) =>
-    s.m.parts.find((p): p is ReturnType<typeof wildlife> => 'herds' in p)!.herds;
+  const herdsOf = (s: ReturnType<typeof setup>) => s.m.parts.find((p): p is Wildlife => 'herds' in p)!.herds;
   const cowsOf = (s: ReturnType<typeof setup>) => herdsOf(s).all.filter(a => a.k.name === 'cow');
   let s = setup(2);
   for (let seed = 1; seed <= 10 && !cowsOf(s).length; seed++) s = setup(2, {}, seed);

@@ -1,7 +1,7 @@
 // Looks a map over for places nobody can get to or away from, for the tests and whoever makes one.
 import { fits } from '../body.ts';
 import { EDGE, HALF, STEP_UP } from '../numbers.ts';
-import { lieAt, overlaps, type World } from '../world.ts';
+import { lieAt, overlaps, type Ladder, type World } from '../world.ts';
 import { buildNav } from './build.ts';
 import { flood } from './flood.ts';
 import { gridStart, LADDER, nodeAt, type Nav } from './graph.ts';
@@ -46,7 +46,7 @@ export function check(
   const areas = new Map<string, Area>();
   let nodes = 0;
   let reached = 0;
-  for (let node = 0; node < n.x.length; node++) {
+  for (let node = 0; node < n.count; node++) {
     if (leapt[node] && !home[node]) stuck.push(node);
     if (n.off[node]) continue;
     nodes++;
@@ -57,9 +57,12 @@ export function check(
     area.reached += reach[node];
     area.fraction = area.reached / area.n;
   }
-  const climbed = new Set<number>();
-  for (let e = 0; e < n.to.length; e++) {
-    if (n.kind[e] === LADDER && reach[n.to[e]]) climbed.add(n.via[e]);
+  const climbed = new Set<Ladder | null>();
+  for (let node = 0; node < n.count; node++) {
+    const c = n.columnOf(node);
+    for (let e = n.first(node); e < n.end(node); e++) {
+      if (n.kind(e) === LADDER && reach[n.to(c, e)]) climbed.add(n.ladder(e));
+    }
   }
   return {
     nodes,
@@ -67,7 +70,7 @@ export function check(
     fraction: nodes ? reached / nodes : 0,
     unreachable: patches(n, lost, min),
     traps: patches(n, stuck, 1),
-    ladders: [...world.ladders.keys()].filter(i => !climbed.has(i)),
+    ladders: [...world.ladders.keys()].filter(i => !climbed.has(world.ladders[i])),
     spawns,
     areas: [...areas.values()],
   };
@@ -93,8 +96,8 @@ function checkSpawns(n: Nav) {
 
 function areaOf(n: Nav, node: number, areas: Map<string, Area>): Area {
   const level = levelOf(n, node);
-  const x = Math.floor(n.x[node] / AREA) * AREA;
-  const z = Math.floor(n.z[node] / AREA) * AREA;
+  const x = Math.floor(n.x(node) / AREA) * AREA;
+  const z = Math.floor(n.z(node) / AREA) * AREA;
   const key = `${level} ${x} ${z}`;
   let area = areas.get(key);
   if (!area) areas.set(key, (area = { level, x, z, n: 0, reached: 0, fraction: 0 }));
@@ -102,7 +105,7 @@ function areaOf(n: Nav, node: number, areas: Map<string, Area>): Area {
 }
 /** Whether a place is under the ground, on it or above it. */
 export function levelOf(n: Nav, node: number): 'under' | 'ground' | 'up' {
-  const up = n.y[node] - lieAt(n.world, n.x[node], n.z[node]);
+  const up = n.y(node) - lieAt(n.world, n.x(node), n.z(node));
   if (up < -1.3) return 'under';
   return up > 1.3 ? 'up' : 'ground';
 }
@@ -113,17 +116,17 @@ function patches(n: Nav, nodes: number[], min: number): Patch[] {
   const out: Patch[] = [];
   for (const start of nodes) {
     if (!left.delete(start)) continue;
-    const p: Patch = { x: 0, y: n.y[start], z: 0, n: 0, x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity };
+    const p: Patch = { x: 0, y: n.y(start), z: 0, n: 0, x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity };
     const queue = [start];
     while (queue.length) {
       const node = queue.pop()!;
       p.n++;
-      p.x0 = Math.min(p.x0, n.x[node]);
-      p.x1 = Math.max(p.x1, n.x[node]);
-      p.z0 = Math.min(p.z0, n.z[node]);
-      p.z1 = Math.max(p.z1, n.z[node]);
+      p.x0 = Math.min(p.x0, n.x(node));
+      p.x1 = Math.max(p.x1, n.x(node));
+      p.z0 = Math.min(p.z0, n.z(node));
+      p.z1 = Math.max(p.z1, n.z(node));
       for (const next of besides(n, node)) {
-        if (left.has(next) && Math.abs(n.y[next] - n.y[node]) <= STEP_UP) {
+        if (left.has(next) && Math.abs(n.y(next) - n.y(node)) <= STEP_UP) {
           left.delete(next);
           queue.push(next);
         }
@@ -137,8 +140,8 @@ function patches(n: Nav, nodes: number[], min: number): Patch[] {
 }
 /** Every node in the four columns next to one's own. */
 function* besides(n: Nav, node: number) {
-  const i = Math.round((n.x[node] - gridStart(n.nx, n.cell)) / n.cell);
-  const k = Math.round((n.z[node] - gridStart(n.nz, n.cell)) / n.cell);
+  const i = Math.round((n.x(node) - gridStart(n.nx, n.cell)) / n.cell);
+  const k = Math.round((n.z(node) - gridStart(n.nz, n.cell)) / n.cell);
   for (const [di, dk] of [
     [1, 0],
     [-1, 0],

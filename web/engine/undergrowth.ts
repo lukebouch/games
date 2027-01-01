@@ -443,6 +443,16 @@ export class Undergrowth {
   }
   private layFloors() {
     const { boxes, terrain, w, d } = this.w;
+    for (const [x, y, z, radius] of this.w.mown ?? []) {
+      // A tuft can start anywhere in its metre of ground and lean over the next one.
+      const r = radius + 0.75;
+      for (let k = Math.max(0, Math.floor(z + d / 2 - r)); k < Math.min(d, z + d / 2 + r); k++) {
+        for (let i = Math.max(0, Math.floor(x + w / 2 - r)); i < Math.min(w, x + w / 2 + r); i++) {
+          if (Math.abs(terrain.h[k * w + i] - y) > 0.45) continue;
+          if ((i + 0.5 - w / 2 - x) ** 2 + (k + 0.5 - d / 2 - z) ** 2 <= r * r) this.laid[k * w + i] = 1;
+        }
+      }
+    }
     for (const b of boxes) {
       const turned = b.rx || b.ry || b.rz;
       if (b.veil || turned || b.x1 - b.x0 <= 0.9 || b.z1 - b.z0 <= 0.9) continue;
@@ -471,11 +481,13 @@ export class Undergrowth {
 {
   vec4 at = instanceMatrix * vec4(transformed, 1.0);
   float up = max(0.0, at.y - foot), far = distance(instanceMatrix[3].xz, cameraPosition.xz);
-  at.y = foot + up * (1.0 - smoothstep(growFar * 0.72, growFar, far));
+  // Sink the last few centimetres. Flattening a whole patch onto the ground makes it flicker.
+  float fade = smoothstep(growFar * 0.72, growFar, far);
+  at.y = mix(at.y, foot - 0.04, fade);
   float wave = dot(at.xz, vec2(0.23, 0.11)) - drift * 1.8;
   at.xz += vec2(0.115, 0.047) * (sin(wave) + 0.36 * sin(wave * 1.65 + drift)) * min(1.0, up * 1.6) * min(1.0, drift) * breeze;
   mvPosition = viewMatrix * at;
-  gl_Position = projectionMatrix * mvPosition;
+  gl_Position = far < growFar ? projectionMatrix * mvPosition : vec4(2.0, 2.0, 2.0, 1.0);
 }`,
         );
     };

@@ -27,6 +27,8 @@ deliver(game, match, id, data): void   // what the room does with an input: pars
 - `rules.ts` must export `INFO` and load without the DOM: the build runs it to make the manifest.
 - Take `a` and `seq` off a control before `inbox.push`: controls are spread into views.
 
+If a match takes long to get on screen, `ahead` in the server half deals what the browser needs to know of the next match while the room waits, and `prepare` in the client half gets ready for it. The server half's own `prepare` is given the same, to lay the match out a little at a time, so that starting it doesn't hold up the other rooms on its thread. Splashdown does both. See `ServerGame.ahead`.
+
 Own is what `viewFor` returns, for spectators too. A heartbeat (`{}` or nothing) counts as news, so a game like that gives its own `Parse`.
 
 A view whose patches would be mostly overhead can travel in another shape: give both halves the same `wire: { pack, unpack }` (`Wire` in shared/protocol.ts). The room sends `pack(view)`, the screen is handed `unpack` of what the browser rebuilt, and nothing else sees the difference. Paintball's `wire` in protocol.ts puts every player's place in one list, so that a view where everyone moved is one patch. The contract holds `unpack` to giving back exactly what was packed.
@@ -182,6 +184,10 @@ class Tallies<T>(zero): Map<number, T>   of(id): T              // totals, made 
 - Latest and Tallies are Maps, so a seat changing hands can move what is filed under it (jailbreak's `moved`).
 - `events`: `add` for what physics makes, `must` for what a browser can't miss.
 - `const up = phase.tick()` comes first in `tick`. A view is `tidy({ ...body, ...control })` for each.
+
+### `kit/spare.ts`
+
+`spare.left` is how many milliseconds of this tick are left for slow work, shared by every room on a thread. Do such work in slices, take no longer than that, and call `spend(ms)` with what it took. `engine/nav/guide.ts` is the example.
 
 ### `kit/audio`
 

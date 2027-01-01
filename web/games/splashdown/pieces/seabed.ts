@@ -94,14 +94,17 @@ function fringe(k: Kit, { i, x, y, z, side, wide, high, deep, angle }: Stone, ch
  * stone laid over it leans with the bow.
  */
 function bow(k: Kit, { w, h, legWide, depth, thick, chance }: Arch, count: number, stones: [number, number, number][]) {
+  // The first rise is steeper than the rest. Carry each foot up into the next stone.
+  const rise = Math.sin(Math.PI / (count - 1)) ** 0.75 * (h - thick / 2);
   for (let i = 0; i < count; i++) {
+    const foot = i === 0 || i === count - 1;
     const angle = (Math.PI * i) / (count - 1);
     const up = Math.sin(angle) ** 0.75;
     const x = Math.cos(angle) * (w / 2 - legWide / 2) * (1 - 0.06 * up);
-    const y = up * (h - thick / 2);
+    const y = foot ? (rise - thick / 2) / 2 : up * (h - thick / 2);
     const side = Math.abs(Math.cos(angle));
     const stout = thick + (legWide - thick) * side;
-    const tall = i === 0 || i === count - 1 ? 1.4 : Math.min(2.6, ((Math.PI * h) / count) * (0.55 + 0.6 * side));
+    const tall = foot ? rise + thick / 2 : Math.min(2.8, ((Math.PI * h) / count) * (0.55 + 0.6 * side));
     const deep = depth * (0.82 + 0.3 * side) * (0.9 + 0.2 * chance(i));
     const z = (chance(i + 20) - 0.5) * 0.6;
     const step = (w * 1.45) / count;
@@ -180,7 +183,7 @@ function footGrowth(
     const x = side * (w / 2 + 0.8);
     const z = side * depth * 0.3;
     stag(k, spot(x, k.surface(x, z, 'point'), z, 0.9, 6 + side), {}, 5);
-    tuft(k, spot(x * 0.96, k.surface(x * 0.96, -z, 'point'), -z * 1.8, 1, 9 + side), BRIGHT.weed);
+    tuft(k, spot(x * 0.96, k.surface(x * 0.96, -z * 1.8, 'point'), -z * 1.8, 1, 9 + side), BRIGHT.weed);
     starfish(
       k,
       x * 1.05,
@@ -199,7 +202,7 @@ function hangingWeed(k: Kit, { w, h, depth, thick, chance }: Arch) {
     const length = (0.5 + 1.1 * chance(i + 70)) * Math.min(1, h / 6);
     k.deco(
       0.18,
-      length,
+      length + 0.3,
       0.06,
       BRIGHT.weed[i % 2],
       (i - 4) * w * 0.05,
@@ -301,12 +304,19 @@ function brokenRib(k: Kit, side: number, out: number, x: number, scale: number, 
 function backbone(k: Kit, whale: Whale) {
   const { l, scale, neck, ribsFrom } = whale;
   const joint = 0.95 * scale;
+  const spine: number[] = [];
+  let previous: [number, number, number] | undefined;
   for (let x = -l / 2 + 0.2, i = 0; x < neck; x += joint * (0.62 + 0.38 * clamp((x + l / 2) / (l * 0.3), 0, 1)), i++) {
     const { y, s } = along(whale, x);
+    if (x >= ribsFrom) spine.push(x);
     const low = x < ribsFrom - 1;
     const ground = low ? k.surface(x, 0, 'point') : 0;
     const off = low ? 0.25 * Math.sin(i * 1.3) : 0;
     const next = along(whale, x + 0.5).y - along(whale, x - 0.5).y;
+    // The vertebrae taper faster than their spacing, especially where the tail rises off the sand.
+    const centre: [number, number, number] = [x, (low ? ground - 0.1 : y) + s * 0.45, off];
+    if (previous) bone(k, previous, centre, 0.32 * s, BONE[1]);
+    previous = centre;
     if (low) k.deco(s * 0.95, s, s, BONE[i % 2], x, ground - 0.1, off, { ry: 0.25 * Math.sin(i * 2) });
     else k.off(s * 0.86, s * 0.9, s, BONE[i % 2], x, y, 0);
     k.deco(s * 0.3, s * 0.85, s * 0.18, BONE[1], x - 0.08, ground + y * (low ? 0 : 1) + s * 0.75, off, {
@@ -314,6 +324,7 @@ function backbone(k: Kit, whale: Whale) {
     });
     if (s > 0.4) k.deco(s * 0.35, s * 0.18, s * 2.1, BONE[2], x, ground + y * (low ? 0 : 1) + s * 0.35, off);
   }
+  return spine;
 }
 
 /** Ribs: out from the spine, down, and in under to the sand. One has come away on each side. */
@@ -448,16 +459,18 @@ function settlers(k: Kit, { l, chance }: Whale) {
 }
 
 /** Red worms on the bones, as only whales have. */
-function boneWorms(k: Kit, whale: Whale) {
-  const { neck, ribsFrom, chance } = whale;
+function boneWorms(k: Kit, whale: Whale, spine: readonly number[]) {
+  const { chance } = whale;
   for (let i = 0; i < 7; i++) {
-    const x = ribsFrom + (neck - ribsFrom) * chance(i + 90);
-    const { y, s } = along(whale, x);
-    k.deco(0.05, 0.4, 0.05, '#ff5a5f', x, y + s * 0.9, 0.2 * (chance(i + 97) - 0.5), {
+    const joint = spine[Math.floor(((i + 0.5) * spine.length) / 7)];
+    const { y, s } = along(whale, joint);
+    const x = joint + 0.5 * s * (chance(i + 90) - 0.5);
+    const z = 0.2 * (chance(i + 97) - 0.5);
+    k.deco(0.05, 0.4, 0.05, '#ff5a5f', x, y + s * 0.88, z, {
       breeze: [0, 1],
       rz: 0.4 * (chance(i + 104) - 0.5),
     });
-    k.deco(0.13, 0.16, 0.13, '#ff8d86', x, y + s * 0.9 + 0.34, 0.2 * (chance(i + 97) - 0.5), { breeze: 1 });
+    k.deco(0.13, 0.16, 0.13, '#ff8d86', x, y + s * 0.88 + 0.34, z, { breeze: 1 });
   }
 }
 
@@ -473,7 +486,7 @@ piece('Nature and rock', 'ground', 'Whale fall', { l: num(20, 10, 30, 1) }, (k, 
   const spine = 0.16 * l + 0.35;
   const ribsFrom = -l * 0.24;
   const whale: Whale = { l, scale, skull, neck, ribsFrom, spine, chance };
-  backbone(k, whale);
+  const joints = backbone(k, whale);
   ribs(k, whale);
   // The skull: a room open before and behind, the long upper jaw held out over the way in, and the lower one lying open
   // on the sand.
@@ -485,9 +498,9 @@ piece('Nature and rock', 'ground', 'Whale fall', { l: num(20, 10, 30, 1) }, (k, 
   jaws(k, whale, head);
   skullTop(k, whale, head);
   settlers(k, whale);
-  boneWorms(k, whale);
+  boneWorms(k, whale, joints);
   home(k, 'bones', l, spine, l * 0.3);
-  k.mark('loot', 0, 0.05, 1.2);
+  k.mark('loot', -0.9, k.surface(-0.9, 1.2, 'point'), 1.2);
 });
 
 const CRUST = ['#3d3743', '#4b4350', '#312c39', '#5a4f58'];
@@ -593,7 +606,7 @@ function crackedBed(k: Kit, chance: (n: number) => number) {
     const x = -0.8 + Math.cos(angle) * far;
     const z = Math.sin(angle) * far;
     if (Math.hypot(x - 2, z) > 1.4)
-      k.deco(0.8, 0.05, 0.07, HOT, x, k.surface(x, z, 'point') + 0.05, z, { ry: -angle + 0.5, glow: true });
+      k.deco(0.8, 0.06, 0.07, HOT, x, k.surface(x, z, 'point') - 0.01, z, { ry: -angle + 0.5, glow: true });
   }
 }
 

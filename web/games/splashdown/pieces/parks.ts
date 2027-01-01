@@ -96,15 +96,13 @@ piece(
         const t = h / n;
         const a = 5.2 - i * 0.35 + 1.5 * hash(i, s + 5, 7);
         const lean = i * i * 0.16;
-        k.off(
-          a,
-          t + (i ? 0 : 2),
-          4.6 - i * 0.3,
-          ROCK[(i + (s > 0 ? 1 : 0)) % 5],
-          s * (w / 2 + a / 2 - lean),
-          i * t - (i ? 0 : 2),
-          0,
-        );
+        const x = s * (w / 2 + a / 2 - lean);
+        const c = ROCK[(i + (s > 0 ? 1 : 0)) % 5];
+        if (i) k.off(a, t, 4.6 - i * 0.3, c, x, i * t, 0);
+        else {
+          const y = Math.min(-2, k.surface(x, 0, 'point'));
+          k.footing(a, t - y, 4.6, c, x, y, 0);
+        }
       }
     }
     const l = w + 6.5;

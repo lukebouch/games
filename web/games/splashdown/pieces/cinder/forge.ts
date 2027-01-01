@@ -34,7 +34,7 @@ function ring(k: Kit) {
     const long = (TAU * RING.r) / RING.n;
     const c = pick(BASALT, hash(i, 7, 601));
     const f = { rz: -a };
-    k.deco(long + 0.36, 2.5, 2.4, c, x, y - 1.25, RING.z, f);
+    k.deco(long + 0.36, 2.5, i % 2 ? 2.34 : 2.4, c, x, y - 1.25, RING.z, f);
     // What can be bumped into and hit, inside the stone that is seen.
     k.off(2.1, 2.1, 2.2, c, x, y - 1.05, RING.z);
     const [ix, iy] = [Math.sin(a) * (RING.r - 1.32), RING.y + Math.cos(a) * (RING.r - 1.32)];
@@ -57,7 +57,7 @@ function ring(k: Kit) {
             [-0.35, 0.8],
           ]) {
         const [bx, by] = [x + Math.sin(a) * u + Math.cos(a) * 0.36, y + Math.cos(a) * u - Math.sin(a) * 0.36];
-        k.deco(l, 0.24, 0.08, FLAME, bx, by - 0.12, z, { rz: 0.6 - a, glow: true });
+        k.deco(l, 0.24, 0.12, FLAME, bx, by - 0.12, z, { rz: 0.6 - a, glow: true });
       }
     }
   }
@@ -206,6 +206,7 @@ function court(k: Kit) {
 
 /** The smithy of giants. 28 m by 20, open to the south, and level ground all round. */
 piece('Landmarks', 'ground', 'Skyforge', {}, k => {
+  k.tint(-14, -10, 14, 10, BASALT[0]);
   for (let i = 0; i < 26; i++) {
     const [x, z] = [-12 + 24 * hash(i, 1, 621), -8 + 16 * hash(i, 1, 622)];
     k.deco(1.6 + hash(i, 1, 623), 0.04, 1.4, pick(PALE, hash(i, 1, 624)), x, 0, z);

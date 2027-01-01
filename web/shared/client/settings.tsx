@@ -10,7 +10,7 @@ import type { Manifest } from './game.ts';
 import { picks, roomPicks } from './memory.ts';
 import { $ } from './page.ts';
 import type { Session } from './session.ts';
-import { Showcase } from './showcase.tsx';
+import { Showcase, usePreview } from './showcase.tsx';
 
 /** A click on the dim around a dialog closes it. */
 export const outside = (e: PointerEvent) => {
@@ -175,6 +175,7 @@ export function GameSettings({
   closed: () => void;
 }) {
   const { info, first, showcase } = g;
+  const preview = usePreview({ s, room }, g, flush);
   const host = mayChange({ s, room });
   const n = headcount(room);
   // Redrawn only on a real change, so a choice doesn't flicker back while it is on its way to the server. Preact skips
@@ -208,7 +209,7 @@ export function GameSettings({
         <h2 id="ruleshead">{first?.ask ?? 'Settings'}</h2>
         {!host && <p>Only {hostName(room)} can change these.</p>}
         {first && <First s={s} room={room} g={g} />}
-        {showcase && <Showcase s={s} room={room} g={g} open={open} flush={flush} />}
+        {showcase && <Showcase s={s} room={room} g={g} open={open} preview={preview} />}
         {chosen && <h3>{chosen} settings</h3>}
         <div id="settings" class="fields" role="group" aria-label="Game settings">
           {fields}
@@ -218,8 +219,11 @@ export function GameSettings({
         {host && (
           <button
             id="reset"
-            disabled={Object.entries(info.settings).every(([k, v]) => room.settings[k] === v.value)}
+            disabled={
+              preview.want === null && Object.entries(info.settings).every(([k, v]) => room.settings[k] === v.value)
+            }
             onClick={() => {
+              preview.discard();
               picks(info).set({});
               s.send({ t: 'reset' });
             }}

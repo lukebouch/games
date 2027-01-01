@@ -47,7 +47,7 @@ function ring(k: Kit) {
     const [x, y] = [Math.cos(a) * 12, UP + Math.sin(a) * 12];
     if (y < DECK + 1) continue;
     for (const s of both) {
-      for (const t of [0, TAU / 8]) k.deco(1.5, 1.5, 0.14, DARK, x, y - 0.75, s * 3, { rz: t });
+      for (const t of [0, TAU / 8]) k.deco(1.5, 1.5, t ? 0.1 : 0.16, DARK, x, y - 0.75, s * 3, { rz: t });
       const w = 0.25 + (Math.abs(8 - i) / 8) * 0.8;
       k.deco(w, 1, 0.24, PEARL, x, y - 0.5, s * 3, { glow: true, rz: a });
     }
@@ -68,7 +68,7 @@ function plinth(k: Kit) {
     for (const x of [-18, 18]) {
       k.off(1.4, 2.6, 1.4, STONE[2], x, DECK, s * 6);
       k.deco(1.7, 0.4, 1.7, DARK, x, DECK + 2.6, s * 6);
-      k.deco(0.8, 0.8, 0.8, PEARL, x, DECK + 3.1, s * 6, { glow: true, ry: 0.78 });
+      k.deco(0.8, 0.8, 0.8, PEARL, x, DECK + 3, s * 6, { glow: true, ry: 0.78 });
       k.lamps.push({ x, y: DECK + 3.4, z: s * 6, i: 4, night: true });
     }
     k.stairs(s * 20.9, 0, 0, 4, 4, s > 0 ? 'w' : 'e', STONE[2]);
@@ -89,7 +89,7 @@ function court(k: Kit) {
       k.deco(1.9, 0.4, 1.9, DARK, x, g, z);
       if (h > 4) k.deco(2, 0.5, 2, STONE[2], x, g + h, z);
       else k.deco(1.3, 0.3, 1.1, MOSS[i % 3], x, g + h - 0.05, z);
-      if (h < 2.4) k.off(3.4, 1.1, 1.2, STONE[1], x + 2.8, k.surface(x + 2.8, z + s * 1.6), z + s * 1.6);
+      if (h < 2.4) k.footing(3.4, 1.1, 1.2, STONE[1], x + 2.8, k.surface(x + 2.8, z + s * 1.6, 'point'), z + s * 1.6);
     }
   }
 }
@@ -108,8 +108,7 @@ piece('Landmarks', 'ground', 'Moon gate', {}, k => {
     const [x, y] = [Math.cos(a) * IN, UP + Math.sin(a) * IN];
     if (y < 17) continue;
     const l = 1 + 3 * hash(i, 4, 21);
-    k.deco(0.5, l, 0.3, MOSS[i % 3], x, y - l, (hash(i, 5, 21) - 0.5) * 4, { breeze: [0.3, 0.05] });
+    k.deco(0.5, l + 0.7, 0.3, MOSS[i % 3], x, y - l, (hash(i, 5, 21) - 0.5) * 4, { breeze: [0.3, 0.05] });
   }
-  k.lamp(12, DECK + 5.4, 0.4, 4);
-  k.lamp(-12, DECK + 5.4, 0.4, 4);
+  for (const s of both) k.lamp(s * 11.6, DECK + 6.2, 0.8, 4);
 });

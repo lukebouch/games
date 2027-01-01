@@ -1,11 +1,12 @@
 // Who is on the island for the day, where they have set up, and the island with them on it. The server deals it, and
 // browsers work out all the rest from what they are told.
 import { shuffle } from '../../../kit/math.ts';
+import { finish } from '../../../kit/steps.ts';
 import { Kit, spin } from '../../../engine/kit.ts';
 import { indexWorld, type Bounds, type Mechanism, type World } from '../../../engine/world.ts';
 import type { Kind } from '../gear.ts';
 import { GROUNDS, WIDE, type Ground } from './grounds.ts';
-import { over, type More } from './over.ts';
+import { overInSteps, type More } from './over.ts';
 import type { Visitor } from './models/parts.ts';
 import { VISITORS } from './visitors.ts';
 
@@ -135,10 +136,13 @@ export function plot(w: World, v: Visitor, turn: number, colour: string): World 
   });
 }
 /** The island with visitors on it. `w` itself is left as it is. */
-export function withTown(w: World, town: Town | undefined): World {
+export const withTown = (w: World, town: Town | undefined): World => finish(withTownInSteps(w, town));
+/** The same, a little at a time. */
+export function* withTownInSteps(w: World, town: Town | undefined): Generator<void, World> {
   const all = parties(town).map(p => standing(p.visitor, p.turn, p.ground.x, p.ground.y, p.ground.z));
   if (!all.length) return w;
-  return over(w, {
+  yield;
+  return yield* overInSteps(w, {
     boxes: all.flatMap(m => m.boxes),
     ladders: all.flatMap(m => m.ladders),
     flags: all.flatMap(m => m.flags),

@@ -1,77 +1,102 @@
 // What a match lets the parts of the island do (parts.ts Host).
 import { TICK } from '../../shared/protocol.ts';
+import { Phases } from '../../kit/match/phase.ts';
+import { COUNTDOWN, ticks } from './fight/numbers.ts';
 import { inRing } from './fight/ring.ts';
 import type { Splashdown } from './match.ts';
 import type { Host } from './parts.ts';
+import type { Phase } from './fight/messages.ts';
 
-export const hostOf = (m: Splashdown): Host => ({
-  world: m.land,
-  teams: m.teams,
-  ring: m.ring,
-  rnd: m.rnd,
-  find: id => m.find(id),
+/** How every match begins. */
+export const countdown = () => new Phases<Phase>('ready', ticks(COUNTDOWN));
+/**
+ * What stands in for a match until there is one, as it is before its first tick. Whatever asks it who is playing, or
+ * anything else that is only settled at the start, would get a wrong answer, so it gets none: it throws.
+ */
+export const nobodyYet = (): Splashdown =>
+  new Proxy({ ticks: 0, phase: countdown() } as Partial<Splashdown> as Splashdown, {
+    get(it, key) {
+      if (Object.hasOwn(it, key)) return Reflect.get(it, key);
+      throw new Error(`Asked for ${String(key)} before there was a match`);
+    },
+    set(_, key) {
+      throw new Error(`Set ${String(key)} before there was a match`);
+    },
+  });
+/** `match` gives the one going on there, which may come only once everything is laid out (ready.ts). */
+export const hostOf = (
+  match: () => Splashdown,
+  { world, land, teams, ring, rnd }: Pick<Splashdown, 'world' | 'land' | 'teams' | 'ring' | 'rnd'>,
+): Host => ({
+  world: land,
+  teams,
+  ring,
+  rnd,
+  find: id => match().find(id),
   get players() {
-    return m.players;
+    return match().players;
   },
   get ticks() {
-    return m.ticks;
+    return match().ticks;
   },
   get played() {
-    return m.phase.is('play') ? m.phase.t * TICK : 0;
+    return match().phase.is('play') ? match().phase.t * TICK : 0;
   },
   get left() {
-    return m.phase.left * TICK;
+    return match().phase.left * TICK;
   },
   get lying() {
-    return m.finds.dropped;
+    return match().finds.dropped;
   },
   get over() {
-    return m.phase.is('over');
+    return match().phase.is('over');
   },
   get sight() {
-    return m.sight;
+    return match().sight;
   },
   get guide() {
-    return m.crew?.guide ?? null;
+    return match().crew?.guide ?? null;
   },
-  inside: (x, z, seconds) => inRing(m.ring, m.phase.left * TICK - seconds, x, z),
-  lay: (kind, at, n) => m.finds.lay(kind, at, n),
-  wants: (p, { kind, n }) => m.finds.wants(p, { kind, n: n ?? m.finds.loaded(kind) }),
-  disarm: p => m.finds.disarm(p),
+  inside: (x, z, seconds) => inRing(ring, match().phase.left * TICK - seconds, x, z),
+  lay: (kind, at, n) => match().finds.lay(kind, at, n),
+  wants: (p, { kind, n }) => match().finds.wants(p, { kind, n: n ?? match().finds.loaded(kind) }),
+  disarm: p => match().finds.disarm(p),
   wash: (wet, rough) => {
-    m.barrage.wash(wet, rough);
-    for (const q of m.having('soaked')) q.soaked(rough);
+    match().barrage.wash(wet, rough);
+    for (const q of match().having('soaked')) q.soaked(rough);
   },
   surge: top => {
-    m.world.surge = m.land.surge = top;
+    world.surge = land.surge = top;
   },
   nature: to => {
-    Object.assign(m.world, to);
-    Object.assign(m.land, to);
+    Object.assign(world, to);
+    Object.assign(land, to);
   },
-  drown: p => m.lose(p, 'sea'),
-  giveUp: p => m.falls.sink(p, true),
-  helpUp: (p, by) => m.falls.helpUp(p, by),
-  fights: p => !!m.crew?.about(p)?.foe,
-  hid: (p, from, o) => m.hides(o, p) || m.veils(from.x, from.y, from.z, o.body.x, o.body.y + 1.2, o.body.z),
-  finds: () => m.finds.lying(),
+  drown: p => match().lose(p, 'sea'),
+  giveUp: p => match().falls.sink(p, true),
+  helpUp: (p, by) => match().falls.helpUp(p, by),
+  fights: p => !!match().crew?.about(p)?.foe,
+  hid: (p, from, o) => match().hides(o, p) || match().veils(from.x, from.y, from.z, o.body.x, o.body.y + 1.2, o.body.z),
+  finds: () => match().finds.lying(),
   sweep: covered =>
-    [...m.finds.lying()]
+    [...match().finds.lying()]
       .filter(f => covered(...f.p))
       .map(f => {
         f.take();
         return { kind: f.kind, n: f.n, p: f.p };
       }),
   reached: p => [
-    ...m.having('reach').flatMap(q => q.reach(p) ?? []),
-    ...[...m.finds.takes(p, true)].map(({ p: [x, y, z] }) => ({ x, y, z })),
+    ...match()
+      .having('reach')
+      .flatMap(q => q.reach(p) ?? []),
+    ...[...match().finds.takes(p, true)].map(({ p: [x, y, z] }) => ({ x, y, z })),
   ],
   loud: (p, far) => {
-    m.crew?.hear(p, far);
+    match().crew?.hear(p, far);
   },
   did: (p, what, which) => {
-    m.diary.did(p, what, which);
-    for (const q of m.having('did')) q.did(p, what, which);
+    match().diary.did(p, what, which);
+    for (const q of match().having('did')) q.did(p, what, which);
   },
-  squirt: (by, x, y, z, yaw, pitch, gun) => m.barrage.squirt(by, { x, y, z }, { yaw, pitch }, gun),
+  squirt: (by, x, y, z, yaw, pitch, gun) => match().barrage.squirt(by, { x, y, z }, { yaw, pitch }, gun),
 });

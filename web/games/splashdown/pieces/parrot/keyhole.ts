@@ -31,6 +31,7 @@ piece(
     /** Where the path is: half a metre at a time. */
     const path = (x: number) => Math.round(2 * 3 * (1 - smooth(0.15, 1, Math.abs(x) / half))) / 2;
     const roof = 1.5;
+    const start = k.boxes.length;
     sculpt(k, [-half, -sea - deep, -8, half, 9, 8], [1, 1, 1], (x, y, z) => {
       const u = Math.abs(x) / half;
       const down = -y / sea;
@@ -53,6 +54,7 @@ piece(
       if (y > path(x) - 1) return side < 2.1 ? '#e0bb7c!' : GREEN[Math.floor(Math.abs(x) / 3) % 3];
       return ROCK[((Math.floor(y / 2) % 5) + 5) % 5];
     });
+    const rock = k.boxes.slice(start);
     // The path in half metres over the blocks.
     for (let x = -half + 0.5; x < half; x++)
       k.box(1, 0.5, 4, Math.floor(x) & 1 ? '#e0bb7c' : '#d5ac69', x, path(x) - 0.5, 0);
@@ -60,16 +62,12 @@ piece(
       const x = (hash(i, 1, 31) - 0.5) * l * 0.9;
       const s = i % 2 ? 1 : -1;
       const h = 1.5 + 4 * hash(i, 2, 31);
-      k.deco(
-        0.6,
-        h,
-        0.4,
-        GREEN[i % 3],
-        x,
-        path(x) - 0.4 - h,
-        s * (lerp(3.6, 6.4, smooth(0.25, 1, Math.abs(x) / half)) + 0.6),
-        { breeze: [0.25, 0.03] },
+      const y = path(x) - 0.4;
+      const edge = Math.max(
+        ...rock.filter(b => b.x0 <= x && x < b.x1 && b.y0 < y && b.y1 >= y).map(b => (s > 0 ? b.z1 : -b.z0)),
       );
+      if (!Number.isFinite(edge)) continue;
+      k.deco(0.6, h, 0.4, GREEN[i % 3], x, y - h, s * (edge + 0.1), { breeze: [0.25, 0.03] });
     }
     if (!hut) return;
     // A roof over the middle, where a lamp is lit for ships.
@@ -77,6 +75,7 @@ piece(
     for (const i of both) for (const j of both) k.off(0.35, 2.7, 0.35, '#8c5a35', i * 2.4, y, j * 1.9);
     for (const [i, w] of [6.4, 4.8, 3.2, 1.6].entries())
       k.off(w, 0.5, w * 0.86, i % 2 ? '#c9a24e' : '#d9b863', 0, y + 2.6 + i * 0.45, 0);
+    k.deco(0.12, 0.3, 0.12, '#8c5a35', 0, y + 2.4, 0);
     for (const t of [0, TAU / 8]) k.deco(0.7, 0.7, 0.7, '#ffe2a0', 0, y + 1.75, 0, { ry: t, glow: true });
     k.lamps.push({ x: 0, y: y + 1.9, z: 0, i: 7 });
   },

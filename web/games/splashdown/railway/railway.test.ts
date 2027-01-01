@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { finish } from '../../../kit/steps.ts';
 import * as K from '../fight/messages.ts';
 import * as P from '../fight/guns.ts';
 import type { Player } from '../fight/players.ts';
@@ -132,7 +133,7 @@ test('nothing that the island deals out lies or stands where the train goes', ()
     const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
     const { made } = make(world, rnd);
     for (const [, x, y, z] of made) assert.ok(!inTheWay(x, y, z, 1), `something to sit on at ${x}, ${z}`);
-    for (const q of deal(world, rnd)) assert.ok(!inTheWay(q.x, q.y, q.z, 0.3), `a ${q.kind} at ${q.x}, ${q.z}`);
+    for (const q of finish(deal(world, rnd))) assert.ok(!inTheWay(q.x, q.y, q.z, 0.3), `a ${q.kind} at ${q.x}, ${q.z}`);
   }
 });
 

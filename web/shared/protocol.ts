@@ -3,6 +3,8 @@ import type { Cue } from './music.ts';
 
 /** Bump for incompatible wire or game changes (see README). Unversioned peers always mean v1. */
 export const PROTOCOL = 4;
+/** Where a WebSocket is compressed, if the server still has it to spare. At /ws none is. */
+export const SMALL = '/ws?small';
 export const compatible = (version: unknown = 1) => version === PROTOCOL;
 
 export const TICK = 1 / 60;

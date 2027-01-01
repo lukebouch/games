@@ -4,7 +4,7 @@ import './touch.ts'; // says whether a finger is used, before any game has loade
 import { render, type ComponentChild } from 'preact';
 import { onKey } from '../../kit/input/guard.ts';
 import { same, text } from '../../kit/ui/dom.ts';
-import { ROOM_SETTINGS, TICK, liveOf, type RoomView, type Setting, type Settings } from '../protocol.ts';
+import { ROOM_SETTINGS, SMALL, TICK, liveOf, type RoomView, type Setting, type Settings } from '../protocol.ts';
 import * as A from './audio.ts';
 import { Ahead } from './ahead.ts';
 import { Restarting, Update, refresh, reloadNow } from './update.tsx';
@@ -54,7 +54,7 @@ catchAll();
 const now = () => performance.now() / 1000;
 const s = new Session(
   {
-    open: () => new WebSocket(location.origin.replace(/^http/, 'ws') + '/ws'),
+    open: small => new WebSocket(location.origin.replace(/^http/, 'ws') + (small ? SMALL : '/ws')),
     now,
     later: (run, ms) => void setTimeout(run, ms),
     tokens,
@@ -62,6 +62,7 @@ const s = new Session(
     roomSettings: roomPicks.get,
     clock: { reset: A.resetClock, sample: A.clockSample },
     updating: swapping,
+    lasting: () => play.lasting && !play.loading,
   },
   {
     changed: draw,

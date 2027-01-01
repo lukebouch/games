@@ -3,6 +3,7 @@ import { C, hash } from '../../../../engine/kit.ts';
 import { both } from '../../../../engine/pieces/parts.ts';
 import { num } from '../../../../engine/pieces/piece.ts';
 import { piece } from '../piece.ts';
+import { support } from '../supports.ts';
 import { BEAM, board, LOG, PALE, PLANK, RIVER } from './logs.ts';
 
 /**
@@ -53,6 +54,7 @@ piece('Landmarks', 'ground', 'Mine mouth', { l: num(16, 10, 28, 2) }, (k, { l })
     for (const side of both) k.off(0.5, 3, 0.6, BEAM, side * 2, 0, e);
     k.off(5.2, 0.55, 0.7, BEAM, 0, 3, e);
   }
+  for (const side of both) k.deco(0.22, 1.4, 0.24, BEAM, side * 2, 3.45, 0.57);
   board(k, 'OLD MINE', 0, 3.7, 0.72, 0.16);
   k.hang(0, 3, 0.4, 0.4);
 });
@@ -120,10 +122,10 @@ piece(
       }
       // Bow and stern close in by steps.
       for (let i = 0; i < 4; i++)
-        k.off(0.9, 2.7 + i * 0.35, 5.6 - i * 1.4, i % 2 ? DEEP : HULL, side * (12.4 + i * 0.85), 0, 0);
+        support(k, 0.9, 2.7 + i * 0.35, 5.6 - i * 1.4, i % 2 ? DEEP : HULL, side * (12.4 + i * 0.85), 0);
       k.box(l, 0.3, 6, DECK, x, 2.7, 0);
       for (const t of both) k.off(l - 2.4, 0.8, 0.16, PALE, x + side * 1.1, 3, t * 2.9);
-      k.lamp(x, 2.4, 0, 4);
+      k.lamp(x, 2.5, 0, 4);
     }
     // Both ends of the breach have a way up from the sand to the deck.
     k.stairs(-0.4, 0, 1.6, 1.8, 6, 'w', DECK, 0.5, 0.35);
@@ -132,9 +134,9 @@ piece(
     k.deco(4.5, 0.7, 4.1, '#7fc4dc', 9.2, 4.2, 0);
     k.off(5, 0.3, 4.6, RUST, 9.2, 5.6, 0);
     k.off(1.6, 4.4, 1.6, '#c2432f', -8, 3, 0);
-    k.deco(1.7, 0.7, 1.7, C.ink, -8, 6.7, 0);
+    k.deco(1.7, 0.74, 1.7, C.ink, -8, 6.7, 0);
     k.deco(1.72, 0.4, 1.72, PALE, -8, 5.9, 0);
-    k.deco(0.24, 7, 0.24, BEAM, -4.4, 3, 0, { rz: 0.2 });
+    k.deco(0.24, 7, 0.24, BEAM, -4.4, 2.9, 0, { rz: 0.2 });
     k.off(1.2, 1, 1.2, C.wood, 4.2, 3, 1.5);
     k.off(1.3, 1.3, 1.3, C.wood, -9.5, 0, 1.2);
     k.off(1.2, 1.1, 1.2, C.wood, 9.6, 0, -1.2);

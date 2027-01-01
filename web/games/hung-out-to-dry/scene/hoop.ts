@@ -175,6 +175,8 @@ type Now = {
   left: number;
   /** Whether whoever is watched has anything to bring. */
   wanted: boolean;
+  /** A course has a preview even though its gates stay still. */
+  racing?: boolean;
 };
 export class Hoops {
   private trash: { dispose(): void }[] = [];
@@ -234,14 +236,14 @@ export class Hoops {
     this.beam.position.set(at.x, at.y + BEAM / 2 + R + 2, at.z);
   }
   /** The rim itself: it spins into place, rings, and frets before it goes. */
-  private arrive({ at, next, left }: Now, now: number) {
+  private arrive({ at, next, left, racing }: Now, now: number) {
     const [rim] = this.groups;
     const calm = still();
     const late = next ? clamp(1 - left / FIDGETS, 0, 1) : 0;
-    const fret = next ? 0.25 + 0.75 * late * late : 0;
+    const fret = next && !racing ? 0.25 + 0.75 * late * late : 0;
     this.glow.value = this.keen * (1 - 0.5 * late);
     this.place(rim, at, now);
-    const coming = this.since < ARRIVES && !calm;
+    const coming = !racing && this.since < ARRIVES && !calm;
     const size = coming ? spring((this.since / ARRIVES) * 1.1) : 1;
     if (coming) rim.rotation.y += (1 - this.since / ARRIVES) ** 2.2 * TAU * 1.5;
     const rung = calm ? this.rung * 0.25 : this.rung;

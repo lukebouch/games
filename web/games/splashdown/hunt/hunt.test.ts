@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { finish } from '../../../kit/steps.ts';
 import { dice } from '../../../kit/testing/match.ts';
 import { Rig } from '../../../kit/three/rig.ts';
 import { TICK } from '../../../shared/protocol.ts';
@@ -84,7 +85,7 @@ function match({
     },
     lay: (kind: string, at: readonly number[]) => laid.push({ kind, at }),
   };
-  const part = hunt(h as unknown as Host, world, [{ x: seed, z: 0, room: 1 }], folk, only);
+  const part = finish(hunt(h as unknown as Host, world, [{ x: seed, z: 0, room: 1 }], folk, only));
   const told = () => part.view() as Told;
   const own = (id = 1) => part.own!(id) as Mine;
   return {

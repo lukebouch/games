@@ -113,7 +113,7 @@ export function boom(k: Kit, a: P3, b: P3, r: number, s: number, n: number, c: s
     const v = (q + 1) / n;
     const col = q % 2 ? c2 : c;
     for (const i of both) {
-      for (const j of both) beam(k, at(u, i, j), at(v, i, j), 0.14, 0.14, col);
+      for (const j of both) beam(k, at(u, i, j), at(v, i, j), 0.14, 0.14, col, 0);
     }
     for (const j of both) beam(k, at(u, q % 2 ? 1 : -1, j), at(v, q % 2 ? -1 : 1, j), 0.08, 0.08, col);
     for (const i of both) beam(k, at(u, i, q % 2 ? 1 : -1), at(v, i, q % 2 ? -1 : 1), 0.08, 0.08, col);

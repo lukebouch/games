@@ -1,6 +1,6 @@
 // A sawmill.
 import { C, hash } from '../../../../engine/kit.ts';
-import { both } from '../../../../engine/pieces/parts.ts';
+import { beam, both } from '../../../../engine/pieces/parts.ts';
 import { colour } from '../../../../engine/pieces/piece.ts';
 import { piece } from '../piece.ts';
 import { IRON, OLD } from './stone.ts';
@@ -15,10 +15,13 @@ piece('Landmarks', 'ground', 'Sawmill', { roof: colour('#8a4a35') }, (k, { roof 
   const P = '#8c6440';
   const P2 = '#a97c4e';
   const CUT = '#e0b880';
+  // Sawdust under the roof and down the chute.
+  k.tint(-9, -5, 5, 5, '#bf9561');
+  k.tint(5, -1, 11, 1, '#bf9561');
   for (const x of [-8, -4, 0, 4]) {
     for (const z of [-4.6, 4.6]) {
       k.off(0.45, 6, 0.45, P, x, 0, z);
-      k.deco(0.2, 1.6, 0.2, P, x + 0.5, 2, z, { rz: -0.75 });
+      beam(k, [x, 2.05, z], [x + (x < -2 ? 1 : -1), 3, z], 0.2, P);
     }
   }
   k.slab([-8.3, -4.9, 4.3, 4.9], 3.2, P2, [[-7.6, 1.6, -6.2, 4.4]], 0.25);
@@ -32,9 +35,14 @@ piece('Landmarks', 'ground', 'Sawmill', { roof: colour('#8a4a35') }, (k, { roof 
     }
   }
   // The chute the planks slide down, and a way up.
-  for (let i = 0; i < 7; i++) k.box(0.95, 0.35, 2.2, P2, 4.75 + i * 0.95, 2.75 - i * 0.42, 0);
-  for (const side of both) k.deco(6.8, 0.16, 0.14, P, 7.6, 1.8, side * 1.1, { rz: -0.415 });
-  for (const x of [6.5, 8.5]) k.off(0.3, 3 - (x - 4.3) * 0.44 - 0.5, 1.6, P, x, 0, 0);
+  for (let i = 0; i < 7; i++) {
+    const x = 4.75 + i * 0.95;
+    const top = 3.1 - i * 0.425;
+    const foot = i === 6 ? 0 : top - 0.35;
+    k.box(0.95, top - foot, 2.2, P2, x, foot, 0);
+    if (i === 2 || i === 4) k.off(0.3, foot, 1.6, P, x, 0, 0);
+  }
+  for (const s of both) beam(k, [4.3, 3.1, s * 1.1], [10.9, 0.15, s * 1.1], 0.16, P);
   // The saw and its bench, with a log halfway through.
   k.off(6.6, 0.95, 1.1, P, -2.4, 0, -1.4);
   k.deco(6.8, 0.1, 1.3, IRON, -2.4, 0.93, -1.4);
@@ -51,7 +59,7 @@ piece('Landmarks', 'ground', 'Sawmill', { roof: colour('#8a4a35') }, (k, { roof 
   });
   k.off(1.6, 1.7, 1.4, '#a8331f', 2.4, 0, -3.6);
   k.deco(0.3, 2, 0.3, IRON, 2.7, 1.7, -3.8);
-  k.deco(0.3, 0.06, 0.3, C.ink, 2.7, 3.72, -3.8);
+  k.deco(0.3, 0.06, 0.3, C.ink, 2.7, 3.7, -3.8);
   k.deco(0.9, 0.9, 0.2, '#f2c14a', 2, 0.4, -2.86);
   for (const [x, z, w, h, d] of [
     [1.6, 2.6, 2.2, 0.5, 2],
@@ -92,6 +100,6 @@ piece('Landmarks', 'ground', 'Sawmill', { roof: colour('#8a4a35') }, (k, { roof 
     k.deco(4.2, 0.7, 0.7, '#8a5f3f', 11.6, 3.6, 8.4);
     for (const side of both) k.deco(0.05, 0.6, 0.6, CUT, 11.6 + side * 2.11, 3.65, 8.4);
   });
-  k.hang(-2, 3, 0, 0.4);
+  k.hang(-2, 2.95, 0, 0.4);
   k.lamps.push({ x: -2, y: 5.2, z: 0, i: 4, night: true });
 });

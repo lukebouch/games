@@ -253,7 +253,10 @@ test('the host can make someone else the host, and it moves on when the host goe
   await told(a, () => a.room!.host === b.id, 'Bea is host');
   await expect(a.page.locator('#notice')).toHaveText('Bea is the host now.');
   await expect(b.page.locator('#notice')).toHaveText('You are the host now.');
-  await expect(card(a, 'Boom Party')).toBeDisabled();
+  await card(a, 'Night Shift').click();
+  await expect(card(a, 'Night Shift')).toHaveAttribute('aria-pressed', 'true');
+  await expect(card(b, 'Night Shift')).toContainText('1 vote');
+  expect(b.room!.phase).toBe('pick'); // Ann can suggest a game, but only Bea can pick it.
   await pick(b, 'Boom Party');
   await start(b, [a, b]);
   await expect(a.page.locator('#endmatch')).toBeHidden();

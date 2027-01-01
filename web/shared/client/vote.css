@@ -1,0 +1,48 @@
+#votehint {
+  margin: -0.75rem 0 1.3rem;
+  font-size: 0.95rem;
+  color: var(--sub);
+  text-wrap: pretty;
+}
+.cover .caption {
+  align-self: stretch;
+}
+.cover .caption small {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+.cover .ballot {
+  margin: 0 0 0 auto;
+  display: inline-flex;
+  gap: 0.32rem;
+  align-items: center;
+  font-size: 0.85rem;
+  color: var(--text);
+  font-weight: 700;
+}
+.ballot .icon {
+  width: 1.08rem;
+  height: 1.08rem;
+}
+.cover[aria-pressed='true'] {
+  border-color: var(--text);
+  box-shadow: 0 0 0 2px var(--text);
+}
+.cover[aria-pressed='true'] .ballot .icon {
+  color: light-dark(#bf3147, #ff8494);
+  fill: currentColor;
+}
+.cover .voters {
+  display: flex;
+  margin: 0 0 0 0.18rem;
+}
+.voters i {
+  width: 0.95rem;
+  height: 0.95rem;
+  margin-left: -0.25rem;
+  border-radius: 50%;
+  border: 2px solid var(--card);
+  box-shadow: inset 0 0 0 1px #0002;
+}

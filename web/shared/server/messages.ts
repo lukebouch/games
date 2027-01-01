@@ -102,6 +102,7 @@ const KINDS = [
   kind('tv', { protocol: raw, key: word.transform(s => s.slice(0, 64)), tv: code, code }),
   kind('cast', { tv: code }),
   kind('lobbyMessage', { text: z.string().max(MAX_LOBBY_MESSAGE) }),
+  kind('vote', { game: z.string() }),
   kind('pick', { game: raw, settings: raw }), // the room checks these, against the game's own lists
   kind('unlock', { code: word.transform(gameCodeOf) }),
   kind('set', { key: raw, value: raw }),

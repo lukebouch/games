@@ -89,12 +89,12 @@ export function overlook(g: Guide, may: ((x: number, z: number) => boolean) | nu
   const { nav } = g;
   const w = nav.world;
   const { zone } = w;
-  const far = (node: number) => Math.hypot(nav.x[node] - zone.x, nav.z[node] - zone.z);
-  const looks = (node: number) => sees(w, nav.x[node], nav.y[node] + 1.5, nav.z[node], zone.x, zone.y + 1, zone.z);
+  const far = (node: number) => Math.hypot(nav.x(node) - zone.x, nav.z(node) - zone.z);
+  const looks = (node: number) => sees(w, nav.x(node), nav.y(node) + 1.5, nav.z(node), zone.x, zone.y + 1, zone.z);
   let round = rounds.get(g);
   if (!round) {
     const isRound = (node: number) =>
-      far(node) > 3 && far(node) < 20 && !inZone(zone, nav.x[node], nav.y[node], nav.z[node]);
+      far(node) > 3 && far(node) < 20 && !inZone(zone, nav.x(node), nav.y(node), nav.z(node));
     round = { all: [...g.ground, ...g.up].filter(isRound), sentry: null };
     rounds.set(g, round);
   }
@@ -108,9 +108,9 @@ export function overlook(g: Guide, may: ((x: number, z: number) => boolean) | nu
   }
   // Few places on some maps will do for a sentry, so they are all found once.
   round.sentry ??= round.all.flatMap(node => {
-    const isNear = far(node) > 4.5 && far(node) < 13 && Math.abs(nav.y[node] - zone.y) < 0.5 * far(node);
+    const isNear = far(node) > 4.5 && far(node) < 13 && Math.abs(nav.y(node) - zone.y) < 0.5 * far(node);
     if (!isNear || !looks(node)) return [];
-    const b = { ...newBody(nav.x[node], nav.y[node], nav.z[node]), ground: true };
+    const b = { ...newBody(nav.x(node), nav.y(node), nav.z(node)), ground: true };
     const at = placeFor(w, b, Math.atan2(b.x - zone.x, b.z - zone.z));
     return at ? [{ node, x: at.x, z: at.z }] : [];
   });

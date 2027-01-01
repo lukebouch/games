@@ -1,9 +1,11 @@
 // The time and how everyone stands, on a cloth hung from the corner, and at the end the whole result on a larger one.
 import * as rules from '../rules.ts';
+import { GATES, lapTime } from '../rally.ts';
 import { Rope } from './ink.ts';
 import { mmss, nth } from '../../../kit/format.ts';
 import type { Context } from '../../../kit/game.ts';
 import { placeOf, ranked } from '../../../kit/match/standings.ts';
+import { text } from '../../../kit/ui/dom.ts';
 import { mount } from '../../../kit/ui/mount.ts';
 import { Scores, h, type Column } from '../../../kit/ui/parts.ts';
 
@@ -25,7 +27,7 @@ const Hung = ({ w }: { w: number }) =>
 
 /** The most rows there is room for. Whoever leads is always there, and so are you. */
 function shown(all: rules.Plane[], myId: number, most: number) {
-  const table = ranked(all, p => p.score);
+  const table = ranked(all, p => p.score, rules.earlier);
   const me = table.findIndex(p => p.id === myId);
   if (table.length <= most || (me < most && most > 2) || me < 0) return table.slice(0, most);
   // Of two, you and whoever you are after.
@@ -126,6 +128,47 @@ export function board(into: HTMLElement, ctx: Context<rules.Settings, rules.Inpu
   };
 }
 
+/** Each pilot has their own gate, clock and best time, even on the big screen. */
+export function raceCard(into: HTMLElement, signal: AbortSignal) {
+  let timer: HTMLElement | null = null;
+  const box = mount<{ lap: number; through: number; best: string }>(
+    into,
+    signal,
+    ({ lap, through, best }) => [
+      h(Hung, { w: 19 }),
+      h(
+        'div',
+        { class: 'hd-cloth' },
+        h('p', null, h('b', null, `Lap ${lap}`), h('span', null, `Gate ${through + 1}/${GATES.length}`)),
+        h(
+          'div',
+          { class: 'hd-course', 'aria-hidden': 'true' },
+          GATES.map((_, i) => h('i', { key: i, class: i < through ? 'passed' : i === through ? 'next' : '' })),
+        ),
+        h('time', {
+          ref: (el: HTMLElement | null) => {
+            timer = el;
+          },
+        }),
+        best && h('small', null, 'Best ', best),
+      ),
+    ],
+    { cls: 'hd-race' },
+  );
+  return {
+    show(view: rules.View, pilot?: rules.Plane) {
+      if (!pilot?.rally || view.phase !== 'play') return box.show(null);
+      const { since, best } = pilot.rally;
+      box.show({
+        lap: Math.floor(pilot.score / GATES.length) + 1,
+        through: pilot.score % GATES.length,
+        best: best ? lapTime(best) : '',
+      });
+      if (timer) text(timer, lapTime(Math.max(0, view.time - since)));
+    },
+  };
+}
+
 type Final = {
   id: number;
   place: number;
@@ -135,6 +178,7 @@ type Final = {
   team: number;
   best: number;
   cuts: number;
+  rally?: rules.Rally;
 };
 type Sheet = {
   head: string;
@@ -166,6 +210,14 @@ function columns({ teams, rows, deeds }: Sheet): Column<Final>[] {
     { cls: 'place', cell: r => (places ? nth(r.place) : null) },
     { name: true, cell: r => [h(Mark, r), h('span', null, r.name)] },
   ];
+  if (rows[0]?.rally) {
+    return [
+      ...all,
+      { head: 'Laps', cls: 'best', cell: r => Math.floor(r.score / GATES.length) },
+      { head: 'Best lap', cell: r => (r.rally?.best ? lapTime(r.rally.best) : '–') },
+      { head: 'Gates', cls: 'score', cell: r => r.score },
+    ];
+  }
   // Alone there is nobody to cut.
   if (deeds && rows.length > 1) all.push({ head: 'Cuts', cell: r => r.cuts || '–' });
   if (deeds) all.push({ head: 'Best trip', cls: 'best', cell: r => r.best || '–' });
@@ -181,16 +233,17 @@ function finals({ players, teams, deeds }: rules.View, who: Who): Final[] {
         p => -p.team,
         p => p.score,
       )
-    : ranked(players, p => p.score);
+    : ranked(players, p => p.score, rules.earlier);
   return all.map((p): Final => ({
     id: p.id,
     color: p.color,
     score: p.score,
     team: p.team,
     name: who(p.id),
-    place: placeOf(players, p, q => q.score),
+    place: placeOf(players, p, q => q.score, rules.earlier),
     best: 0,
     cuts: 0,
+    rally: p.rally,
     ...deeds?.find(d => d.id === p.id),
   }));
 }
@@ -211,7 +264,7 @@ export function result({ myId, signal, stage }: Context<rules.Settings, rules.In
           shown.teams.length > 0 && teamsOf(shown),
           h(
             'div',
-            { class: 'hd-table' },
+            { class: shown.rows[0]?.rally ? 'hd-table hd-times' : 'hd-table' },
             Scores({ rows: shown.rows, id: r => r.id, me: r => r.id === myId, columns: columns(shown) }),
           ),
         ),

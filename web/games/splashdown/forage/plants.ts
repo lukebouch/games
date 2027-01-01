@@ -265,6 +265,21 @@ export const numberOf = (id: Id) => PLANTS.findIndex(p => p.id === id);
 export const PUFFBALL = numberOf('puffball');
 export const NAMELESS = numberOf('nameless');
 
+/** How wide a shadow each has under it, in metres. Nothing under water or on a trunk has any. */
+export const SHADOW: Partial<Record<Id, number>> = {
+  pepper: 1.15,
+  lantern: 0.9,
+  clock: 0.9,
+  garlic: 1,
+  puffball: 0.95,
+  bean: 0.8,
+  jack: 0.95,
+  ice: 0.9,
+  goosegrass: 0.85,
+  rosehip: 1.7,
+  nameless: 0.8,
+};
+
 /** What the nameless berry may do, one of them each match and the same for everybody. */
 export const ODD: readonly Effect[] = [HEAD, HICCUP, RAINBOW, HOP, LIGHT, HONK, SLIP, GLOW];
 /**

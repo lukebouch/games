@@ -22,7 +22,11 @@ export const bulbs = (k: Kit, x0: number, x1: number, y: number, z: number, gap 
 export function marquee(k: Kit, text: string, x: number, y: number, z: number, size: number, c: string, s = 1) {
   const w = (4 * text.length + 2) * size;
   const h = 7.4 * size;
-  k.deco(w + 0.3, h + 0.3, 0.16, GOLD, x, y - 0.15, z);
+  // Frame the sign. A solid sheet of gold behind it shines through the paint from across the bay.
+  for (const side of [-1, 1]) {
+    k.deco(0.15, h, 0.16, GOLD, x + side * (w / 2 + 0.075), y, z);
+    k.deco(w + 0.3, 0.15, 0.16, GOLD, x, side < 0 ? y - 0.15 : y + h, z);
+  }
   k.deco(w, h, 0.22, c, x, y, z);
   word(k, text, x, y + 3.7 * size, z + s * 0.13, size, '#fff4cf', s, glow);
   bulbs(k, x - w / 2, x + w / 2, y + h + 0.03, z + s * 0.12, 0.7);

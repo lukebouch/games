@@ -14,6 +14,8 @@ export type Part<T> = {
   ready(run: (it: T) => void): () => void;
   /** It, once loaded. */
   now: T | null;
+  /** Whether its files are on their way, for what else could be fetched to wait its turn. */
+  coming: boolean;
   /** Only brings its files closer, for later. */
   prefetch(): void;
 };
@@ -21,15 +23,19 @@ export type Part<T> = {
 export function part<T>(path: string, get: () => Promise<T>): Part<T> {
   // A browser remembers for good that an import failed, but not that a fetch did. So the files are fetched first, and
   // the import finds them in its cache.
-  const files = () =>
-    Promise.all(
+  const files = async () => {
+    p.coming = true;
+    await Promise.all(
       (chunks[path] ?? []).map(async f => {
         const r = await fetch(new URL(f, document.baseURI), { signal: AbortSignal.timeout(90_000) });
         if (r.status === 404) throw new Outdated(`${f} is gone`);
         if (!r.ok) throw new Error(`${f}: ${r.status}`);
         await r.arrayBuffer();
       }),
-    );
+    ).finally(() => {
+      p.coming = false;
+    });
+  };
   let loading: Promise<T> | null = null;
   let fetching: Promise<unknown> | null = null;
   const waiting = new Set<(it: T) => void>();
@@ -58,6 +64,7 @@ export function part<T>(path: string, get: () => Promise<T>): Part<T> {
     }));
   const p: Part<T> = Object.assign(load, {
     now: null as T | null,
+    coming: false,
     ready: (run: (it: T) => void) => {
       waiting.add(run);
       return () => void waiting.delete(run);

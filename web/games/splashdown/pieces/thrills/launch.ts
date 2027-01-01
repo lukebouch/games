@@ -9,8 +9,8 @@ import { beam, CREAM, disc, hoop, INK, mast, pennant, SUN } from './timber.ts';
 function star(k: Kit, ax: Axis, x: number, y: number, z: number, r: number, c = SUN) {
   for (let i = 0; i < 3; i++) {
     const a = (i * Math.PI) / 3 + Math.PI / 6;
-    if (ax === 'x') k.deco(0.05, 0.62 * r, 1.9 * r, c, x, y - 0.31 * r, z, { rx: a });
-    else k.deco(1.9 * r, 0.62 * r, 0.05, c, x, y - 0.31 * r, z, { rz: a });
+    if (ax === 'x') k.deco(0.05 + i * 0.01, 0.62 * r, 1.9 * r, c, x, y - 0.31 * r, z, { rx: a });
+    else k.deco(1.9 * r, 0.62 * r, 0.05 + i * 0.01, c, x, y - 0.31 * r, z, { rz: a });
   }
 }
 
@@ -53,7 +53,8 @@ piece(
       hoop(k, 'x', 1.14, 0.4, RED, w, a0, 1.95, 6);
       hoop(k, 'x', 0.92, 0.46, SUN, w, a0, 1.95, 6);
       hoop(k, 'x', 0.8, 0.5, NAVY, w, a0, 1.95, 6);
-      for (let i = 0; i < 4; i++) k.deco(0.56, 0.17, 1.66, CREAM, w, a0 - 0.085, 1.95, { rx: (i * Math.PI) / 4 });
+      for (let i = 0; i < 4; i++)
+        k.deco(0.56 - i * 0.01, 0.17, 1.66, CREAM, w, a0 - 0.085, 1.95, { rx: (i * Math.PI) / 4 });
       k.deco(0.7, 0.5, 0.5, SUN, w, a0 - 0.25, 1.95, { rx: Math.PI / 4 });
       k.deco(0.78, 0.26, 0.26, RED, w, a0 - 0.13, 1.95);
       // What the barrel turns on.
@@ -79,7 +80,7 @@ piece(
       // A way in between two striped poles, with a sign over it.
       mast(k, side * 1.05, 0, -2.75, 3.5);
       pennant(k, side * 1.05, 3.1, -2.75, side, 0, side > 0 ? SUN : RED, 0.62);
-      beam(k, [side * 0.98, 1.05, -2.7], [side * 0.98, 1.95, -1], 0.08, 0.1, SUN);
+      beam(k, [side * 1.05, 1.05, -2.7], [side * 0.98, 1.95, -1], 0.08, 0.1, SUN);
       k.deco(0.1, 1, 0.1, SUN, side * 0.98, 1, -1);
       // Shot for it, though it hardly needs any.
       for (const [i, j, y0] of [

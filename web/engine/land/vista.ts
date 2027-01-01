@@ -2,6 +2,7 @@
 // along the fence, sixteen at the horizon.
 import { rgb } from '../../kit/three/color.ts';
 import type { Baked, Motion, Moving } from '../bake/model.ts';
+import { during } from '../../kit/steps.ts';
 import { farOf } from '../far/far.ts';
 import type { Far } from '../far/sheet.ts';
 import { C, spin } from '../kit.ts';
@@ -61,7 +62,16 @@ export function* vistaOf(w: World, bound = Infinity): Generator<number, Vista> {
   if (!country) return { parts: [], moving: [], water: null };
   const { ground, features } = country;
   const quick = bound < Infinity;
-  const key = JSON.stringify([w.w, w.d, w.sun, w.backdrop.ground, ground, features, quick ? bound : 0]);
+  const key = JSON.stringify([
+    w.w,
+    w.d,
+    w.sun,
+    w.backdrop.ground,
+    ground,
+    features,
+    country.openSea,
+    quick ? bound : 0,
+  ]);
   const had = kept.find(k => k.key === key);
   if (had) return had.vista;
 
@@ -93,11 +103,8 @@ export function* vistaOf(w: World, bound = Infinity): Generator<number, Vista> {
   plantTrees(set);
   yield 0.9;
   const moving = drawBuildings(set);
-  const vista: Vista = {
-    ...sheets.done(),
-    moving,
-    ...(ground.far ? { far: farOf(ground, w.sun) } : {}),
-  };
+  const far = ground.far && (yield* during(0.95, farOf(ground, w.sun)));
+  const vista: Vista = { ...sheets.done(), moving, ...(far ? { far } : {}) };
   kept.push({ key, vista });
   if (kept.length > KEEP) kept.shift();
   return vista;

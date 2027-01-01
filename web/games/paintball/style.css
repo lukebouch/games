@@ -67,6 +67,7 @@
 }
 .pb-hud {
   --ink: #20283a;
+  --return-at: 39%;
   font-family: var(--display);
   color: #fff;
   pointer-events: none;
@@ -302,7 +303,7 @@
 }
 .pb-big.back {
   font-size: clamp(1.4rem, 7cqh, 4rem);
-  top: 39%;
+  top: var(--return-at);
 }
 .pb-big.warn {
   font-size: clamp(1.4rem, 7cqh, 4rem);
@@ -325,8 +326,14 @@
 .pb-sub b {
   font-weight: 400;
 }
+/* Keep the last line of a name above the countdown, even as the camera changes. */
 .pb-big.back + .pb-sub {
-  top: 30%;
+  top: auto;
+  bottom: calc(100% - var(--return-at) + 0.45rem);
+  padding-inline: 0.3em;
+  font-size: clamp(1rem, min(4.4cqh, 5.4cqw), 2.6rem);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 .pb-sub .pb-badge {
   margin-right: 0.25em;
@@ -335,18 +342,17 @@
 .pb-hud:has(~ .pb-menu:not([hidden]) .pb-match-state) :is(.pb-big, .pb-sub) {
   visibility: hidden;
 }
-.pb-hud.cam .pb-big.back {
-  top: 23%;
+.pb-hud.cam {
+  --return-at: max(7rem, 23%);
 }
-.pb-hud.cam .pb-big.back + .pb-sub {
-  top: 17%;
+@media (min-width: 601px) {
+  .touch:not(.pad) .pb-hud.cam:has(.pb-pick:not([hidden])) {
+    --return-at: max(10.5rem, 23%);
+  }
 }
 @media (max-width: 600px) {
-  .pb-hud.cam .pb-big.back {
-    top: 37%;
-  }
-  .pb-hud.cam .pb-big.back + .pb-sub {
-    top: 33%;
+  .pb-hud.cam {
+    --return-at: 37%;
   }
 }
 .pb-pick {
@@ -1430,7 +1436,7 @@ body:has(.pb-end:not([hidden])) :is(.pb-touch, .pb-gear) {
   & .pb-pick :is(canvas, small) {
     display: none !important;
   }
-  @container (max-height:440px) {
+  @container (max-height:540px) {
     & .pb-hud:has(.pb-pick:not([hidden])) {
       & .pb-big {
         top: max(102px, 38%);
@@ -1438,6 +1444,7 @@ body:has(.pb-end:not([hidden])) :is(.pb-touch, .pb-gear) {
       }
       & .pb-sub {
         top: max(132px, 49%);
+        bottom: auto;
         font-size: 15px;
       }
     }
@@ -1461,6 +1468,97 @@ body:has(.pb-end:not([hidden])) :is(.pb-touch, .pb-gear) {
     & .pb-view {
       left: auto;
       right: 8px;
+    }
+  }
+  /* Six thumb targets across even at 320px. Drop sits beside crouch, with room for the orders wheel's button
+     on the left. This makes a shallower bank of controls below the crosshair. */
+  @container ((max-width:540px) and (max-height:725px)) or (max-width:350px) {
+    & .pb-touch:is(.shoot, .zoom, .orders, .jump, .melee, .reload, .duck, .drop) {
+      width: 44px;
+      height: 44px;
+      padding: 0;
+      font-size: 11px;
+    }
+    & .pb-touch:is(.shoot, .zoom, .orders, .melee, .duck, .drop) {
+      bottom: 110px;
+    }
+    & .shoot {
+      left: 8px;
+    }
+    & .zoom {
+      left: 58px;
+    }
+    & .pb-touch.orders {
+      left: 108px;
+    }
+    & .stick {
+      bottom: 57px;
+    }
+    & .pb-touch:is(.jump, .reload, .melee) {
+      right: 110px;
+    }
+    & .jump {
+      bottom: 8px;
+    }
+    & .reload {
+      bottom: 59px;
+    }
+    & .drop {
+      right: 60px;
+    }
+    & .duck {
+      right: 10px;
+    }
+    & .fire {
+      width: 80px;
+      bottom: 16px;
+      right: 18px;
+    }
+    & .pb-loadout {
+      bottom: 166px;
+    }
+    & .pb-note {
+      bottom: auto;
+      top: 31%;
+    }
+  }
+  @container (max-width:540px) and (max-height:556px) {
+    /* Keep the rank by the score when it would cross the sights. */
+    & .pb-bar .rank {
+      bottom: calc(100cqh - 266px);
+    }
+    & .pb-hud:has(.pb-pick:not([hidden])) .pb-bar .rank {
+      visibility: hidden;
+    }
+    & .pb-bar .on b {
+      display: none;
+    }
+    & .pb-ask {
+      top: 26%;
+    }
+  }
+  @container (max-width:540px) and (max-height:457px) {
+    /* On its side the bar fits between the hands instead. */
+    & .stick {
+      width: 80px;
+      height: 80px;
+      left: 50px;
+    }
+    & .pb-loadout {
+      bottom: 8px;
+      left: calc(50% - 32px);
+      max-width: calc(100% - 256px);
+    }
+    & .pb-bar .rank {
+      bottom: calc(100% + 8px);
+      font-size: 11px;
+    }
+    & .pb-bar .track {
+      width: 8em;
+    }
+    & .pb-ask {
+      top: 21%;
+      font-size: 12px;
     }
   }
 }

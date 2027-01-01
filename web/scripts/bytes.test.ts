@@ -4,7 +4,7 @@ import { constants, createDeflateRaw } from 'node:zlib';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { firstLoad, fromHtml, staticImports } from './bytes/load.ts';
+import { firstLoad, fromHtml, importMap, staticImports } from './bytes/load.ts';
 import { deflater, fieldBytes, patchBytes, percentile, sum, utf8 } from './bytes/wire.ts';
 import { Tracker, apply } from '../shared/delta.ts';
 
@@ -153,6 +153,11 @@ test('first load follows the page head and static imports, never import()', () =
     staticImports('import{a as b}from"./x-1.js";import"./y-2.js";const c=()=>import("./z-3.js")', 'assets/index-a.js'),
     ['assets/x-1.js', 'assets/y-2.js'],
   );
+  const map = importMap('<script type="importmap">{"imports":{"./assets/x.js":"./assets/x-1.js"}}</script>');
+  assert.deepEqual(staticImports('import{a as b}from"./x.js";import"./y-2.js"', 'assets/index-a.js', map), [
+    'assets/x-1.js',
+    'assets/y-2.js',
+  ]);
 });
 
 test('of files a game fetches only one of, first load counts the one and lists each', () => {

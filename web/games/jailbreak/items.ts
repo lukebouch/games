@@ -57,9 +57,11 @@ export function add(inv: Slot[], id: ItemId, n: number) {
   }
   return n;
 }
+/** A trial purchase or harvest may fill a stack as well as an empty slot. */
+export const copyBag = (inv: readonly Slot[]) => inv.map((x): Slot => (x ? [...x] : null));
 /** Whether all of these would go in together. */
 export function fits(inv: readonly Slot[], ...things: [ItemId, number][]) {
-  const copy = inv.map((x): Slot => (x ? [...x] : null));
+  const copy = copyBag(inv);
   return things.every(([id, n]) => add(copy, id, n) === 0);
 }
 /** Takes things out, if there are enough. */

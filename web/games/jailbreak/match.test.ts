@@ -179,6 +179,50 @@ test('keycard doors only open for someone with the card', () => {
   give(1, 'kc1', 1);
   assert.equal(walk(), 'No Guards room');
 });
+test('paying the last stack of iron frees a slot in a full bag', () => {
+  const { go, at, press } = setup(1);
+  go();
+  const angry = NPCS[npc('angry')];
+  const s = at(1);
+  Object.assign(s, { x: angry.x, y: angry.y + 2 });
+  s.inv = s.inv.map(() => [item('wheat'), 64]);
+  s.inv[11] = [item('iron'), 10];
+  press(1, { deal: shopDeal(npc('angry'), offer('angry', 'sword')) });
+  assert.deepEqual(s.inv[11], [item('sword'), 1]);
+  assert.equal(count(s.inv, 'iron'), 0);
+  assert.equal(count(s.inv, 'wheat'), (s.inv.length - 1) * 64);
+});
+
+test('a trade that still needs a slot keeps all the iron, without rearranging the bag', () => {
+  const { go, at, press } = setup(1);
+  go();
+  const angry = NPCS[npc('angry')];
+  const s = at(1);
+  Object.assign(s, { x: angry.x, y: angry.y + 2 });
+  s.inv = s.inv.map(() => [item('wheat'), 64]);
+  s.inv[5] = [item('iron'), 11];
+  const before = structuredClone(s.inv);
+  press(1, { deal: shopDeal(npc('angry'), offer('angry', 'sword')) });
+  assert.deepEqual(s.inv, before);
+});
+
+test('a full bag can accept another burger in a stack but a rejected purchase keeps the money', () => {
+  const { go, at, press } = setup(1);
+  go();
+  const bob = NPCS[npc('food')];
+  const s = at(1);
+  Object.assign(s, { x: bob.x, y: bob.y + 2, money: 10 });
+  s.inv = s.inv.map(() => [item('wheat'), 64]);
+  s.inv[8] = [item('burger'), 15];
+  const deal = shopDeal(npc('food'), offer('food', 'burger'));
+  press(1, { deal });
+  assert.equal(count(s.inv, 'burger'), 16);
+  assert.equal(s.money, 5);
+  press(1, { deal });
+  assert.equal(count(s.inv, 'burger'), 16);
+  assert.equal(s.money, 5);
+});
+
 test('the Angry Man trades iron ingots for the sword and armor, which soaks up hits', () => {
   const { go, at, press, give } = setup(1);
   go();

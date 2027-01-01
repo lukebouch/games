@@ -241,12 +241,11 @@
     width: 3rem;
     height: 3rem;
   }
-  &[data-phase='ended'] .ns-room {
+  /* Briefings and reports fill the space that the hidden thumb controls leave. */
+  & .ns-room:has(> .ns-card:not([hidden])) {
+    grid-area: auto;
     position: absolute;
     inset: 0;
-  }
-  &[data-phase='ended'] #stage {
-    display: block;
   }
 }
 @media (orientation: portrait) {

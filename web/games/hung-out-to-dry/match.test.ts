@@ -404,6 +404,7 @@ test('a team keeps what it delivered when whoever did it leaves, and wins by it'
   put(1, s.x, s.y, s.z + 20, 0, 7);
   t.run(1);
   const pilot = m.monitor().players.find(p => p.id === 1)!;
+  assert.ok('Delivered' in pilot.stats);
   assert.deepEqual(
     [pilot.stats.Team, pilot.stats.Delivered, pilot.stats.Carrying, pilot.stats['Best delivery']],
     [rules.TEAM_NAMES[team], 7, 0, 7],

@@ -2,7 +2,7 @@ import { defineGame } from '../../kit/game.ts';
 import { defaultsOf, type GameInfo, type Setting } from '../../shared/protocol.ts';
 import * as G from './fight/numbers.ts';
 import type { Input } from './wardrobe/wish.ts';
-import type { Own, View } from './protocol.ts';
+import type { Ahead, Own, View } from './protocol.ts';
 import { ANY, DAYS } from './twists/days.ts';
 import { DAYS as SKIES } from './skies/days.ts';
 
@@ -123,4 +123,4 @@ export const INFO: GameInfo = {
     'others or become a seagull and collect fries together.',
   ].join(' '),
 };
-export const GAME = defineGame<Settings, View, Own, Input>(INFO);
+export const GAME = defineGame<Settings, View, Own, Input, Ahead>(INFO);

@@ -1,6 +1,6 @@
 // The island with some of its places in one state or another, drawn as the game draws it, for
 // scripts/splashdown-dress.ts. Nothing in the game imports it.
-import type { Fog, Mesh } from 'three';
+import type { Fog } from 'three';
 import { bake } from '../../../engine/bake.ts';
 import { buildLevel } from '../level.ts';
 import { type Level } from '../../../engine/level.ts';
@@ -40,7 +40,7 @@ function open({ ids, day, near }: View) {
   if (!field) {
     const canvas = document.body.appendChild(document.createElement('canvas'));
     canvas.style.cssText = 'display:block;width:100vw;height:100vh';
-    field = new Field(canvas, { name: 'splashdown', watery: true });
+    field = new Field(canvas, { name: 'splashdown', watery: true, longSight: true });
   }
   const code = named(ids);
   const key = `${code} ${day} ${near}`;
@@ -82,7 +82,6 @@ async function draw(v: View) {
   const to = at(v.to);
   const [dx, dy, dz] = to.map((n, i) => n - from[i]);
   f.lighting = 'High';
-  for (const m of (f as unknown as { cloudMeshes: Mesh[] }).cloudMeshes) m.layers.set(0);
   cam.far = Math.max(cam.far, 2600);
   cam.fov = v.fov;
   cam.aspect = innerWidth / innerHeight;

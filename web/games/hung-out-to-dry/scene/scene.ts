@@ -33,14 +33,15 @@ import { Village, built } from './village.ts';
 import { Washing } from '../line/washing.ts';
 import { Wreck } from '../plane/wreck.ts';
 import { Display } from '../../../kit/three/display.ts';
+import { seen, unseen } from '../shaders.ts';
 import { easing, saving } from '../../../kit/canvas/battery.ts';
 import { still } from '../../../kit/canvas/motion.ts';
 
 /** The layer of whatever is drawn on its own, and how many pixels wide its shadow is, as nobody sees it. */
 const ALONE = 1;
 const TINY = 16;
-/** The most milliseconds to wait for shaders. Any that aren't ready by then hold up the frame that needs them. */
-const PATIENCE = 10_000;
+/** The most milliseconds to wait for shaders. After that the first frame is left to it, as it is without all this. */
+const PATIENCE = 4000;
 
 /** Each kind of thing in it has a file of its own. This has the light, the camera, and what draws it all. */
 export class World {
@@ -66,8 +67,8 @@ export class World {
   private display: Display;
   private pace: Pace;
   private drew = 0;
-  /** There is a graphics card, and the browser compiles shaders beside the page. */
-  private parallel: boolean;
+  /** The shaders may be new to this browser, and it has a graphics card and compiles them beside the page. */
+  readonly fresh: boolean;
   /** Told when the graphics card takes the canvas away, and when it gives it back. */
   told: (lost: boolean) => void = () => {};
 
@@ -76,7 +77,7 @@ export class World {
     this.canvas = canvas;
     const test = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true });
     const strong = !!test;
-    this.parallel = !!test?.getExtension('KHR_parallel_shader_compile');
+    this.fresh = unseen() && !!test?.getExtension('KHR_parallel_shader_compile');
     test?.getExtension('WEBGL_lose_context')?.loseContext();
     this.display = new Display(
       { canvas, antialias: false, alpha: false, depth: false, stencil: false },
@@ -118,7 +119,7 @@ export class World {
     weather.drift.value = 0;
     this.scene.fog = new Fog(look.LIGHT.haze, ...look.FOG);
     this.heavens = new Heavens(this.gl, this.scene, strong);
-    if (!this.parallel) this.heavens.repaint();
+    if (!this.fresh) this.heavens.repaint();
 
     this.planes = new Hangar(this.scene, this.time);
     this.washing = new Washing(this.scene, this.craftMat);
@@ -180,18 +181,20 @@ export class World {
     this.planes.nearest(weather.gusts.value, weather.noses.value);
     this.island.update(p);
     this.gl.info.reset();
-    if (this.first) this.rehearse();
+    const { first } = this;
+    if (first) this.rehearse();
     this.art.render(() => this.gl.render(this.scene, this.cam));
+    if (first) seen();
   }
   /**
    * Has the browser get everything ready that a match ever draws, a little at a time. Gives how far it has got, from 0
    * to 1, or null while there is nothing to do but wait. Without it all of that is done in the first frame, which holds
-   * up the page for seconds if the browser has never seen these shaders.
+   * up the page for seconds if the browser has never seen these shaders. That frame goes over it all again either way
+   * (`rehearse`), so this may stop anywhere. If it throws, the world is no good any more.
    */
   *ready(): Generator<number | null, void> {
     const { gl, scene, cam, sun, art } = this;
-    // In any other browser it saves nothing, and without a graphics card the first frame does it all over again.
-    if (!this.parallel) return;
+    if (!this.fresh) return;
     this.planes.spare();
     this.heavens.compile();
     art.compile();
@@ -210,6 +213,7 @@ export class World {
     const until = performance.now() + PATIENCE;
     while (!this.lost && !compiled(gl) && performance.now() < until) yield null;
     this.heavens.repaint();
+    if (!compiled(gl)) return shade.dispose();
     yield 0.5;
     for (const _ of art.rehearse()) yield 0.5;
     // Then each is drawn, on its own and as small as can be, as a graphics card only gets the rest ready for what is.
@@ -229,6 +233,7 @@ export class World {
     sun.shadow.mapSize.copy(wide);
     this.sunlight();
     shade.dispose();
+    if (!this.lost) seen();
   }
   /**
    * Begins to compile what a shadow is drawn with. That is a material of three.js's own, which shares the shaders of any

@@ -8,15 +8,19 @@ import { PROTOCOL, SPECTATOR, type ClientMsg, type RoomView, type ServerMsg } fr
 type Fake = Socket & {
   said: ClientMsg[];
   closed: boolean;
-  opens(): void;
+  /** Whether it was to be compressed. */
+  small: boolean;
+  opens(extensions?: string): void;
   hears(m: ServerMsg): void;
   dies(code?: number): void;
 };
-function fake(): Fake {
+function fake(small: boolean): Fake {
   const f: Fake = {
     readyState: 0,
+    extensions: '',
     said: [],
     closed: false,
+    small,
     onopen: null,
     onmessage: null,
     onclose: null,
@@ -27,7 +31,8 @@ function fake(): Fake {
       f.closed = true;
       (f as any).readyState = 2;
     },
-    opens: () => {
+    opens: (extensions = '') => {
+      (f as any).extensions = extensions;
       (f as any).readyState = 1;
       f.onopen?.({});
     },
@@ -62,8 +67,8 @@ function page() {
   let clock = 5;
   const s = new Session(
     {
-      open: () => {
-        const f = fake();
+      open: small => {
+        const f = fake(small);
         socks.push(f);
         return f;
       },
@@ -85,6 +90,7 @@ function page() {
         },
       },
       roomSettings: () => JSON.parse(kept.get('room') ?? '{}'),
+      lasting: () => true,
       clock: { reset: () => log.push('reset'), sample: (a, b) => log.push(`sample ${a} ${b}`) },
     },
     {
@@ -280,6 +286,89 @@ test('a connection the server has gone quiet on is shown as weak, and then given
   assert.deepEqual([first.closed, p.s.weak, p.s.notice, p.s.joined], [true, false, 'Reconnecting…', true]);
   p.wait(0);
   assert.equal(p.socks.length, 2);
+});
+/** In a match, where each answer took that many seconds. Between them it only asks. */
+function answered(...took: number[]) {
+  return late(inRoom(), ...took);
+}
+function late(p: ReturnType<typeof page>, ...took: number[]) {
+  p.sock().hears({ t: 'room', room: room({ phase: 'match', matches: 1 }) });
+  let at = 10;
+  for (const s of took) {
+    p.at(at + s);
+    p.sock().hears({ t: 'sync', at, clock: 0 });
+    at++;
+  }
+  return p;
+}
+test('a page whose answers take ever longer moves to a compressed connection, and asks for one from then on', () => {
+  const p = answered(0.2, 0.7, 1.2);
+  const [first, second] = p.socks;
+  assert.deepEqual([p.socks.length, first.small, second.small], [2, false, true]);
+  // Until it is open the first one goes on.
+  first.hears({ t: 'v', n: 1 });
+  p.s.send({ t: 'resync' });
+  assert.deepEqual([first.said.at(-1), first.closed, second.said], [{ t: 'resync' }, false, []]);
+  p.take();
+  second.opens('permessage-deflate');
+  const { t, token, back } = second.said[0] as any;
+  assert.deepEqual([t, token, back, first.closed], ['join', 'key', true, false]);
+  assert.ok(!p.take().includes('adrift'));
+  // What was still on its way is shown.
+  first.hears({ t: 'view', n: 2, view: 'late', own: null });
+  assert.equal(p.take().length, 1);
+  second.hears({ t: 'joined', protocol: PROTOCOL, id: 1, code: 'ABC', token: 'key', created: false });
+  assert.ok(first.closed && p.take().includes('entered again'));
+  first.hears({ t: 'view', n: 3, view: 'too late', own: null });
+  first.dies(4001); // the server lets go of it too, which is nothing to do with this page any more
+  assert.deepEqual([p.s.joined, p.take()], [true, []]);
+  second.dies();
+  p.wait(0);
+  assert.deepEqual([p.socks.length, p.sock().small], [3, true]);
+});
+test('a page stays where it is if the server or what is in between does not compress, and asks only once', () => {
+  const p = answered(0.2, 0.7, 1.2);
+  const [first, second] = p.socks;
+  second.opens('');
+  assert.deepEqual([second.closed, second.said, first.closed, p.s.connected], [true, [], false, true]);
+  second.dies();
+  p.at(20);
+  first.hears({ t: 'sync', at: 18, clock: 0 });
+  p.at(21);
+  first.hears({ t: 'sync', at: 18.5, clock: 0 });
+  assert.deepEqual([p.socks.length, p.s.joined], [2, true]);
+  first.dies();
+  p.wait(0);
+  assert.equal(p.sock().small, false);
+});
+test('a stall, a long way to the server, and a lone slow answer are no reason to be compressed', () => {
+  for (const took of [
+    [0.05, 2, 1, 0.05],
+    [0.6, 0.6, 0.65, 0.6],
+    [0.05, 0.8, 0.05, 0.8, 0.05],
+  ])
+    assert.equal(answered(...took).socks.length, 1, String(took));
+});
+test('a viewer, whose place in a full room is not kept, stays on the connection they have', () => {
+  const p = page();
+  p.s.enter({ code: 'ABC', spectating: true });
+  p.sock().opens();
+  p.sock().hears({ t: 'watching', protocol: PROTOCOL, code: 'ABC' });
+  assert.equal(late(p, 0.2, 0.7, 1.2, 1.7).socks.length, 1);
+});
+test('a page that is let go of while it waits for a compressed connection does not come back on it', () => {
+  const p = answered(0.2, 0.7, 1.2);
+  p.s.leave();
+  p.sock().opens('permessage-deflate');
+  assert.deepEqual([p.sock().closed, p.sock().said, p.s.joined], [true, [], false]);
+  // Nor stays on either, if it had just moved.
+  const q = answered(0.2, 0.7, 1.2);
+  q.sock().opens('permessage-deflate');
+  q.s.leave();
+  assert.deepEqual(
+    q.socks.map(s => s.closed),
+    [true, true],
+  );
 });
 test('a connection that never opens is given up too, and the first one says so', () => {
   const p = page();

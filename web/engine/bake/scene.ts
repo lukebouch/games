@@ -1,6 +1,7 @@
 // Turns a map into one mesh, with how much sky and lamplight reaches each corner worked out once.
 import { C, POLE } from '../look.ts';
 import { vistaOf, type Vista } from '../land/vista.ts';
+import { during } from '../../kit/steps.ts';
 import { rgb } from '../../kit/three/color.ts';
 import { indexWorld, type World } from '../world.ts';
 import { Boxes } from './boxes.ts';
@@ -34,7 +35,7 @@ const quickReach = (w: World) => Math.max(w.w, w.d) * 0.5 + 32;
  * out just as they otherwise would.
  */
 function* bareBake(w: World): Generator<number, Scene> {
-  const job = startJob(indexWorld({ ...w, boxes: w.boxes.filter(b => b.axle) }), true);
+  const job = yield* during(0, startJob(indexWorld({ ...w, boxes: w.boxes.filter(b => b.axle) }), true));
   const n = job.w.boxes.length;
   const boxes = new Boxes(job);
   yield 0.2;
@@ -54,7 +55,7 @@ function* drawQuickGround(job: Job): Generator<number, QuickGround> {
     ground.colourRows(k, Math.min(d, k + ROWS));
     yield 0.01 + Math.min(0.04, ((k + ROWS) / d) * 0.04);
   }
-  drawCliffs(job);
+  yield* during(0.05, drawCliffs(job));
   yield 0.15;
   ground.findLevel();
   for (let k = 1; k < d; k += ROWS) {
@@ -66,7 +67,7 @@ function* drawQuickGround(job: Job): Generator<number, QuickGround> {
     ground.shadeCells(k, Math.min(d, k + ROWS));
     yield 0.25 + Math.min(1, (k + ROWS) / d) * 0.04;
   }
-  ground.draw();
+  yield* during(0.29, ground.draw());
   yield 0.3;
   return ground;
 }
@@ -121,14 +122,14 @@ function drawField(job: Job) {
  */
 export function* bake(w: World, texturedGround = false, bare = false): Generator<number, Scene> {
   if (bare) return yield* bareBake(w);
-  const job = startJob(w, texturedGround);
+  const job = yield* during(0, startJob(w, texturedGround));
   const { faces } = job;
   yield 0.01;
   let ground: QuickGround | null = null;
   if (texturedGround) ground = yield* drawQuickGround(job);
   else {
     yield* drawFineGround(job);
-    drawCliffs(job);
+    yield* during(0.2, drawCliffs(job));
     yield 0.3;
   }
   const boxes = new Boxes(job);
@@ -140,12 +141,17 @@ export function* bake(w: World, texturedGround = false, bare = false): Generator
   for (const flag of w.flags) drawPost(job, [0.16, POLE, 0.16], C.cream, flag.x, flag.y, flag.z);
   const vista = yield* drawVista(w, texturedGround ? quickReach(w) : Infinity, 0.75);
   if (!job.country) drawField(job);
+  yield 1;
+  const land = faces.out.done();
+  yield 1;
+  const near = boxes.near?.n ? boxes.near.done() : null;
+  yield 1;
   return {
-    ...faces.out.done(),
+    ...land,
     wheels: boxes.movings(),
     vista,
     ...(ground ? { ground: ground.done() } : {}),
-    ...(boxes.near?.n ? { detailNear: boxes.near.done() } : {}),
+    ...(near ? { detailNear: near } : {}),
     ...(boxes.mid?.n ? { detailMid: boxes.mid.done() } : {}),
   };
 }

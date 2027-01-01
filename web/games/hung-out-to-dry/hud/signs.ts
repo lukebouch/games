@@ -1,6 +1,7 @@
 // What is pointed out in the world, and when: the hoop, the others, whoever is after your line, and for somebody new,
 // laundry to take. tags.ts finds the room.
 import * as rules from '../rules.ts';
+import { gate, GATES } from '../rally.ts';
 import * as land from '../land.ts';
 import type { Drawn } from '../flying/drawn.ts';
 import { SPAN, lean, type Body } from '../physics.ts';
@@ -121,8 +122,9 @@ export class Signs {
       const full = !!mine?.kinds;
       if (flying?.on) this.keepPlane(flying, seen.apart);
       // Somebody new is only shown where there is washing to take, until they have some to bring home.
-      const seeking = this.learning && !!me && !brought && !full;
-      this.hoops(seen, full, seeking);
+      const seeking = !snap.rally && this.learning && !!me && !brought && !full;
+      if (snap.rally) this.course(snap.players.find(p => p.id === watched)?.score ?? 0);
+      else this.hoops(seen, full, seeking);
       if (seeking && flying) this.washing(flying, snap.pegs, now);
       const others = this.inSight(seen, now);
       if (me && mine && full && !(mine.f & rules.SAFE)) this.hunted(mine, seen, now);
@@ -142,6 +144,15 @@ export class Signs {
     // From the hoop it isn't, and would only leave no room for the name.
     if (apart) return;
     for (let i = 6; i + 2 < hang.length && i < 36; i += 6) tags.keep(hang[i], hang[i + 1] - 0.8, hang[i + 2], 1.2, 1.2);
+  }
+  /** Only the next gate counts. Leave the pale one unlabelled so there is just one arrow to follow. */
+  private course(score: number) {
+    const at = gate(score);
+    const { x, y, z } = at;
+    this.tags.keep(x, y, z, land.HOOP + 1, land.HOOP + 1);
+    if (this.away(at) <= HERE) return;
+    const words = `Gate ${(score % GATES.length) + 1} · ${this.metres(at)}`;
+    this.tags.put('hoop', { cls: 'sun', words, edge: true }, x, y + land.HOOP + 3, z);
   }
   /** The hoop, and where it goes next once that is known. */
   private hoops({ snap: { hoop }, apart }: Seen, full: boolean, seeking: boolean) {

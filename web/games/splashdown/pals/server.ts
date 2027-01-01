@@ -33,14 +33,17 @@ const SOAKS = 40;
 /** Further off than anything else that G could be for, in metres. */
 const LAST = 1e4;
 
+export type Pals = Part & { readonly all: readonly One[]; take(p: Player, o: One): void };
 /** `taken` is whatever else has been put about for this match, and `only` which kinds there may be. */
-export const pals = (
+export function* pals(
   h: Host,
   taken: readonly Taken[] = [],
   wild?: Herds,
   only?: readonly number[],
-): Part & { readonly all: readonly One[]; take(p: Player, o: One): void } => {
-  const pack = new Pack(h, deal(h.world, h.rnd, taken, only));
+): Generator<void, Pals> {
+  const dealt = yield* deal(h.world, h.rnd, taken, only);
+  yield;
+  const pack = new Pack(h, dealt);
   const talents = new Talents(pack);
   const minds = new Minds(pack, talents);
   const { all } = pack;
@@ -156,7 +159,7 @@ export const pals = (
     },
     view: () => ({ pals: pack.view }),
   };
-};
+}
 
 // ---- G
 const at = ({ pal: { x, y, z } }: One): Spot => ({ x, y, z });

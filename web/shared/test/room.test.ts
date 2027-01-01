@@ -1,6 +1,7 @@
 // Who may do what in a room, and who plays, watches or waits.
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spend } from '../../kit/spare.ts';
 import { games } from '../../games/server.ts';
 import { IDLE, pack } from '../../engine/control.ts';
 import {
@@ -775,4 +776,21 @@ test('an abandoned match in a persistent room goes back to its lobby and message
   room.leave(host, true);
   run(61);
   assert.deepEqual([room.host, room.phase, room.match, room.lobbyMessage], [0, 'setup', null, 'Back later']);
+});
+
+test('a room is not said to be busy with slow work that the whole thread shares', t => {
+  const { room, ps, match } = setup(2);
+  room.pick(ps[0], 'one');
+  room.start(ps[0]);
+  let now = 0;
+  mock.method(performance, 'now', () => now);
+  t.after(() => mock.restoreAll());
+  match().tick = () => {
+    now += 14;
+    spend(10);
+  };
+  const took: number[] = [];
+  room.onSimulation = ms => took.push(ms);
+  room.tick();
+  assert.deepEqual(took.map(Math.round), [4]);
 });

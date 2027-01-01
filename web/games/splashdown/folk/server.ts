@@ -22,20 +22,25 @@ import { scouts } from './wave.ts';
 /** Toys with a tune in them. */
 const TUNES = ['bell', 'gong', 'chimes', 'piano', 'jukebox', 'cuckoo'];
 
-/** `only` is for a page or a test that wants somebody of its own, in some home of theirs. */
-export function folk(
+export type Residents = Part & { readonly folk: readonly Folk[]; readonly posts: readonly Post[] };
+/**
+ * Takes a few steps for each of them, to look for somewhere to live. `only` is for a page or a test that wants somebody
+ * of its own, in some home of theirs.
+ */
+export function* folk(
   host: Host,
   sky: readonly [number, number] = [0, 0],
   room: readonly Busy[] = [],
   only?: readonly number[],
-): Part & { readonly folk: readonly Folk[]; readonly posts: readonly Post[] } {
+): Generator<void, Residents> {
   const village = new Village(host, sky, room);
   const paint = new Paint(village);
   const { world, all, errands, talks } = village;
   /** There is snow on its way down. */
   let slides = false;
-  settleIn(village, room, only);
-  firstOffers(village);
+  yield* settleIn(village, room, only);
+  yield;
+  yield* firstOffers(village);
 
   return {
     is: 'folk',

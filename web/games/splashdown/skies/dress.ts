@@ -5,6 +5,7 @@
 import { LEAVES } from '../../../engine/lamps.ts';
 import type { Heavens } from '../../../engine/heavens.ts';
 import type { Box, World } from '../../../engine/world.ts';
+import { finish } from '../../../kit/steps.ts';
 import { SNOW, blend, rgb, shaded } from './colours.ts';
 import { guiseOf, type Day } from './days.ts';
 import { EVER, plants, tintOf } from './foliage.ts';
@@ -19,18 +20,24 @@ import { trim } from './trim.ts';
 const BANKS = 28;
 
 /** The island as it is on `day`. `w` is left as it was. */
-export function dress(w: World, day: Day): World {
+export const dress = (w: World, day: Day): World => finish(dressInSteps(w, day));
+/** The same, in a few steps. */
+export function* dressInSteps(w: World, day: Day): Generator<void, World> {
   const changed = guiseOf(day) !== 'summer';
   const roof = day.season === 'winter' || day.season === 'autumn' ? roofs(w) : null;
   // Before anything is recoloured, as what counts as leaves goes by colour.
   const overLamps = day.hour === 'night' || day.hour === 'dusk' ? (roof ?? roofs(w)) : null;
   const litter = new Litter(w);
+  yield;
   const boxes = dressed(w, day, litter, roof);
+  yield;
+  const ground = changed || isRainy(day) ? groundsOf(w, day, litter, roof) : {};
+  yield;
   const tint = tintOf(day);
   return {
     ...w,
     boxes,
-    ...(changed || isRainy(day) ? groundsOf(w, day, litter, roof) : {}),
+    ...ground,
     lamps: lampsOf(w, overLamps),
     sun: sunOf(day),
     palette: paletteOf(w, day),

@@ -5,14 +5,14 @@ import { round } from '../../../kit/math.ts';
 import { IDLE, holding, type Control } from '../fight/messages.ts';
 import type { Player } from '../fight/players.ts';
 import { balloonsOf } from '../balloons/balloons.ts';
-import { BASKET } from '../balloons/shape.ts';
+import { BASKET, REACH } from '../balloons/shape.ts';
 import { jumper, type Host, type Part } from '../parts.ts';
 import { nowOf } from '../tempest/sway.ts';
 import type { Day } from '../twists/days.ts';
 import { NOSE, SEEDS, SOLID, TAIL, ahead, trainAt } from './cars.ts';
 import { Goods } from './goods.ts';
 import { BLOWN, RUNG, inWay, type Met } from './in-the-way.ts';
-import { inTheWay, nearest } from './line.ts';
+import { beside, inTheWay, inTunnel, nearest, newOn, on } from './line.ts';
 import { passengers } from './passengers.ts';
 import { Plan } from './plan.ts';
 import { lay } from './rails.ts';
@@ -49,6 +49,15 @@ function bumpBalloons({ world, ticks }: Host) {
     const balloon = { x, y, z, vx, vy, vz, yaw: Math.atan2(s, c), turn: 0 };
     const to = shunted(world, ticks, balloon, BALLOON, () => true);
     if (!to) continue;
+    // At a tunnel mouth the train can wedge the basket under the arch while the balloon is still
+    // outside. Deflect it across the track without carrying it into the tunnel.
+    const rail = to.turn ? beside(x, z) : null;
+    if (rail && inTunnel(rail.s, REACH)) {
+      const { dx, dz } = on(rail.s, newOn());
+      const along = to.vx * dx + to.vz * dz;
+      to.vx -= along * dx;
+      to.vz -= along * dz;
+    }
     const dx = to.x - x;
     const dz = to.z - z;
     const far = Math.hypot(dx, dz) || 1;

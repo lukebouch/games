@@ -30,6 +30,7 @@ const covers = (f: Ready): f is Covering =>
 export class Country {
   readonly ground: Omit<Surroundings, 'features'>;
   readonly features: Ready[];
+  readonly openSea: boolean;
   readonly dyes: Dyes;
   /** The chance of a tree at the thickest of its woods. */
   readonly thickest: number;
@@ -48,7 +49,10 @@ export class Country {
     this.halfD = w.d / 2;
     this.ground = ground;
     this.lie = lieOf(ground);
-    this.features = [...features, ...creeksOut(w, ground.water)].map(ready);
+    // On an island surrounded by deep water the bed already runs on past the fence.
+    // Treating each wet edge as a river leaves little blocks of grass between them at the corners.
+    this.openSea = ground.base === 'coast' && !!ground.island && !features.length && w.water.some(q => q.deep);
+    this.features = this.openSea ? [] : [...features, ...creeksOut(w, ground.water)].map(ready);
     this.raises = this.features.filter(raises);
     this.carves = this.features.filter(carves);
     this.covers = this.features.filter(covers);
@@ -88,6 +92,7 @@ export class Country {
   }
   /** How high the land is. `detail` is how many layers of noise go into it. */
   height(x: number, z: number, detail = 4): number {
+    if (this.openSea) return this.ground.water - 16;
     const h = this.unlevelled(x, z, detail);
     return this.out(x, z) > 2 ? this.pads.level(x, z, h) : h;
   }

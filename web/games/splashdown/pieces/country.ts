@@ -2,6 +2,7 @@
 // on one, drawn by scripts/splashdown-island/land.mjs.
 import { hash, type Kit } from '../../../engine/kit.ts';
 import { colour, data, num } from '../../../engine/pieces/piece.ts';
+import { CAP } from '../../../engine/world.ts';
 import { type Values, piece } from './piece.ts';
 
 const DIGITS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -73,8 +74,9 @@ const DRAWN = {
   snow: colour('#e8eff7'),
 };
 type Drawn = Values<typeof DRAWN>;
+// Keep the layers in front of the cliff even from the far shore with a fixed-point depth buffer.
+const FACING = 0.1;
 const THICK = 0.06;
-const INSET = 0.35;
 const LEAST = [0, 2, 1, 3];
 /** The side of a bed that has no colour of its own. */
 const BANK = '#8f8f90';
@@ -84,7 +86,7 @@ function sheet(v: Drawn, key: number, put: (y0: number, y1: number, colour: stri
   const kind = key % 4;
   const heights = (key - kind) / 4;
   const layers = (kind === 3 ? v.stone : v.strata) as string[];
-  const top = Math.floor(heights / 1000) / 2 - INSET;
+  const top = Math.floor(heights / 1000) / 2 - CAP;
   const low = ((heights % 1000) - 100) / 2;
   if (kind === 2) {
     put(low, top, v.snow);
@@ -119,7 +121,7 @@ function facesAlongX(
         while (end < w && faceAt(column + end - i, column + end - i + side * w) === key) end++;
         const z = j - halfDeep + (side > 0 ? 1 : 0);
         sheet(v, key, (y0, y1, colour) =>
-          k.deco(end - i, y1 - y0, THICK, colour, (i + end) / 2 - halfWide, y0, z + (side * THICK) / 2),
+          k.deco(end - i, y1 - y0, FACING, colour, (i + end) / 2 - halfWide, y0, z + (side * FACING) / 2),
         );
       }
       i = end;
@@ -144,7 +146,7 @@ function facesAlongZ(
         while (end < d && faceIn(end) === key) end++;
         const x = i - halfWide + (side > 0 ? 1 : 0);
         sheet(v, key, (y0, y1, colour) =>
-          k.deco(THICK, y1 - y0, end - j, colour, x + (side * THICK) / 2, y0, (j + end) / 2 - halfDeep),
+          k.deco(FACING, y1 - y0, end - j, colour, x + (side * FACING) / 2, y0, (j + end) / 2 - halfDeep),
         );
       }
       j = end;
@@ -152,7 +154,14 @@ function facesAlongZ(
   }
 }
 
-function digAndTint(k: Kit, { w, d, halfWide, halfDeep, levels }: Land, cover: Int16Array, colours: string[]) {
+/** How many rows of it are dug at a time. */
+const ROWS = 32;
+function* digAndTint(
+  k: Kit,
+  { w, d, halfWide, halfDeep, levels }: Land,
+  cover: Int16Array,
+  colours: string[],
+): Generator<void> {
   for (let j = 0; j < d; j++) {
     for (let i = 0; i < w; i++) {
       const column = j * w + i;
@@ -162,6 +171,7 @@ function digAndTint(k: Kit, { w, d, halfWide, halfDeep, levels }: Land, cover: I
       if (k.surface(x, z) !== y) k.dig(x, z, x + 1, z + 1, y);
       if (cover[column]) k.tint(x, z, x + 1, z + 1, colours[cover[column] - 1]);
     }
+    if (j % ROWS === ROWS - 1) yield;
   }
 }
 
@@ -246,7 +256,7 @@ function closeWaters(k: Kit, { w, d, halfWide, halfDeep, levels }: Land, cover: 
  * the columns, packed too, whose cliffs show layers of `strata`, each `bed` metres thick, level all over the map as
  * real ones are. Those marked 2 are plain `snow` down their sides, and those marked 3 are layers of `stone`.
  */
-piece('Landforms', 'ground', 'Drawn land', DRAWN, (k, v) => {
+piece('Landforms', 'ground', 'Drawn land', DRAWN, function* (k, v) {
   const { w } = v;
   const rows = v.heights as string[];
   const d = rows.length;
@@ -254,6 +264,7 @@ piece('Landforms', 'ground', 'Drawn land', DRAWN, (k, v) => {
   const levels = unpack(rows, w);
   const cover = unpack(v.cover as string[], w);
   const colours = v.colours as string[];
+  yield;
   const halfWide = w / 2;
   const halfDeep = d / 2;
   const land: Land = { w, d, halfWide, halfDeep, levels };
@@ -266,9 +277,12 @@ piece('Landforms', 'ground', 'Drawn land', DRAWN, (k, v) => {
     },
     [-halfWide, -halfDeep, halfWide, halfDeep],
   );
-  digAndTint(k, land, cover, colours);
+  yield;
+  yield* digAndTint(k, land, cover, colours);
+  yield;
   waters(k, v);
   closeWaters(k, land, cover, v);
+  yield;
   if (!v.rock.length) return;
   // Thin sheets over the faces of a cliff, each as long as the face goes on at the same heights.
   const rock = unpack(v.rock as string[], w);
@@ -278,6 +292,8 @@ piece('Landforms', 'ground', 'Drawn land', DRAWN, (k, v) => {
       : 0;
   for (const side of [-1, 1]) {
     facesAlongX(k, land, faceAt, side, v);
+    yield;
     facesAlongZ(k, land, side, faceAt, v);
+    yield;
   }
 });

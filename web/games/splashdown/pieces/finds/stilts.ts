@@ -1,20 +1,23 @@
 // What stands or hangs clear of the ground: a house on stilts, plank walks and rope bridges in the trees.
-import { C, hash, type Kit, type Rect, type Side, win } from '../../../../engine/kit.ts';
-import { barrel, both } from '../../../../engine/pieces/parts.ts';
+import { C, door, hash, type Kit, type Rect, type Side, win } from '../../../../engine/kit.ts';
+import { barrel, both, link } from '../../../../engine/pieces/parts.ts';
 import { choice, colour, num, points } from '../../../../engine/pieces/piece.ts';
 import { piece } from '../piece.ts';
+import { bands } from '../supports.ts';
 import { leg, TAU, WEATHER } from './wood.ts';
 
 /** A floor of old boards. */
 function boards(k: Kit, a: Rect) {
   k.slab(a, 0, WEATHER[0], [], 0.25);
-  for (let x = a[0] + 0.6; x < a[2]; x += 1.2) k.deco(0.05, 0.03, a[3] - a[1], WEATHER[1], x, 0, (a[1] + a[3]) / 2);
+  // Keep a rim between the seams of the porch and the boards overhanging the walk beside it.
+  for (let x = a[0] + 0.6; x < a[2]; x += 1.2)
+    k.deco(0.05, 0.03, a[3] - a[1] - 0.5, WEATHER[1], x, 0, (a[1] + a[3]) / 2);
 }
 
 function dryingFish(k: Kit) {
   for (let i = 0; i < 5; i++) {
-    k.deco(0.3, 0.62, 0.06, i % 2 ? '#8fb0c4' : '#c9d6de', 2.4 + i * 0.4, 1.2, -4.3);
-    k.deco(0.2, 0.18, 0.06, '#8fb0c4', 2.4 + i * 0.4, 1.06, -4.3, { rz: 0.78 });
+    k.deco(0.3, 0.66, 0.06, i % 2 ? '#8fb0c4' : '#c9d6de', 2.4 + i * 0.4, 1.2, -4.3);
+    k.deco(0.2, 0.18, 0.04, '#8fb0c4', 2.4 + i * 0.4, 1.06, -4.3, { rz: 0.78 });
   }
   k.deco(2.2, 0.07, 0.07, WEATHER[1], 3.2, 1.85, -4.3);
   for (const x of [2.1, 4.3]) k.off(0.12, 2, 0.12, WEATHER[1], x, 0, -4.3);
@@ -38,10 +41,12 @@ function somebodysHome(k: Kit) {
 function hutWalls(k: Kit, paint: string) {
   k.wall('x', -1.2, 1.1, 6, 2.7, [[-1.5, 1.5, 0, 2.2], win(1.2, 1.2)], paint, 0, 0.3);
   k.wall('x', -1.2, -4.1, 6, 2.7, [win(-1.2, 1.2), win(1.2, 1.2)], paint, 0, 0.3);
-  k.wall('z', -4.05, -1.5, 4.9, 2.7, [win(0, 1.4)], paint, 0, 0.3);
-  k.wall('z', 1.65, -1.5, 4.9, 2.7, [[0.6, 1.5, 0, 2.2]], paint, 0, 0.3);
-  for (let y = 0.4; y < 2.6; y += 0.45) {
-    for (const side of both) k.deco(0.03, 0.05, 5.2, '#8f5642', side < 0 ? -4.22 : 1.82, y, -1.5);
+  for (const side of both) {
+    const openings = side < 0 ? [win(0, 1.4)] : [door(0.6, 1.5, 2.2)];
+    const x = side < 0 ? -4.05 : 1.65;
+    k.wall('z', x, -1.5, 4.9, 2.7, openings, paint, 0, 0.3);
+    const plank = bands(k, 'z', x + side * 0.16, 0, -1.5, 5.2, openings);
+    for (let y = 0.4; y < 2.6; y += 0.45) plank(y, 0.05, 0.03, '#8f5642');
   }
 }
 
@@ -120,7 +125,9 @@ piece(
         0.5 + 0.12 * (i % 2),
         -3.4 + i * 0.5,
       );
-    k.deco(2.4, 1, 0.05, '#b7c9b0', 2.4, -0.7, 4.56, { breeze: 0.3 });
+    // Drape the cloth over the rail, clear of the steps. Only its loose end catches the wind.
+    k.deco(2.4, 0.06, 0.22, '#b7c9b0', -2, 0.8, 4.45);
+    k.deco(2.4, 1, 0.05, '#b7c9b0', -2, -0.2, 4.535, { breeze: [0.3, 0] });
   },
 );
 
@@ -128,37 +135,37 @@ piece(
 type Stretch = { along: boolean; way: number; from: number; long: number; mid: number; across: number };
 
 function planks(k: Kit, { along, way, from, long, across }: Stretch, w: number, i: number) {
-  for (let u = 0.3, n = 0; u < long; u += 0.62, n++) {
-    const at = from + way * u;
+  // Leave space for the uneven ends of the crossing planks, including the skew of the board against them.
+  const room = long - 2 * 0.28;
+  if (room <= 0) return;
+  const count = Math.max(1, Math.round((room + 0.12) / 0.62));
+  const step = (room + 0.12) / count;
+  const width = step - 0.12;
+  for (let n = 0; n < count; n++) {
+    const at = from + way * (0.28 + width / 2 + n * step);
     const over = w + 0.14 + 0.2 * hash(n, i, 171);
     if (along)
-      k.deco(0.5, 0.05, over, WEATHER[n % 4], at, -0.02, across + 0.08 * (hash(n, i, 172) - 0.5), {
+      k.deco(width, 0.05, over, WEATHER[n % 4], at, -0.02, across + 0.08 * (hash(n, i, 172) - 0.5), {
         ry: 0.05 * (hash(n, i, 173) - 0.5),
       });
-    else k.deco(over, 0.05, 0.5, WEATHER[n % 4], across, -0.02, at);
+    else k.deco(over, 0.05, width, WEATHER[n % 4], across, -0.02, at);
   }
 }
 
-function walkPosts(k: Kit, { along, way, from, long, across }: Stretch, w: number, rail: 'both' | 'one' | 'none') {
-  for (let u = 0.4, n = 0; u < long; u += 3, n++) {
-    for (const side of both) {
-      const at = from + way * u;
-      const x = along ? at : across + side * (w / 2 - 0.1);
-      const z = along ? across + side * (w / 2 - 0.1) : at;
-      leg(k, x, z, rail !== 'none' && (rail === 'both' || side < 0) && n % 2 === 0 ? 0.9 : 0.12, 0.2);
+function walkPosts(k: Kit, { along, long, mid, across }: Stretch, w: number, rail: 'both' | 'one' | 'none') {
+  // Place a pair of piles near each end. Span the rail between the posts, even on a short jetty.
+  const span = long < 1.8 ? 0 : long - 0.8;
+  const gaps = Math.ceil(span / 3.2);
+  for (const side of both) {
+    const high = span > 0 && (rail === 'both' || (rail === 'one' && side < 0));
+    const edge = across + side * (w / 2 - 0.1);
+    for (let n = 0; n <= gaps; n++) {
+      const at = gaps ? mid + span * (n / gaps - 0.5) : mid;
+      leg(k, along ? at : edge, along ? edge : at, high ? 0.9 : 0.12, 0.2);
     }
-  }
-}
-
-function walkRails(k: Kit, { along, long, mid, across }: Stretch, rail: 'both' | 'one' | 'none', w: number) {
-  if (rail === 'none') return;
-
-  for (const side of rail === 'both' ? both : [-1]) {
-    const railAt = across + side * (w / 2 - 0.1);
-    const railLong = long - 1.8 * w;
-    if (railLong < 1) continue;
-    if (along) k.deco(railLong, 0.08, 0.08, WEATHER[2], mid, 0.82, railAt);
-    else k.deco(0.08, 0.08, railLong, WEATHER[2], railAt, 0.82, mid);
+    if (!high) continue;
+    if (along) k.deco(span, 0.08, 0.08, WEATHER[2], mid, 0.82, edge);
+    else k.deco(0.08, 0.08, span, WEATHER[2], edge, 0.82, mid);
   }
 }
 
@@ -175,8 +182,11 @@ piece(
       const along = Math.abs(bx - ax) > Math.abs(bz - az);
       const way = Math.sign(along ? bx - ax : bz - az);
       const start = along ? ax : az;
-      const long = Math.abs(along ? bx - ax : bz - az) + (i < keys.length - 1 ? w / 2 : 0) - (i > 1 ? -w / 2 : 0);
-      const from = start - (i > 1 ? (way * w) / 2 : 0);
+      // The incoming run owns the square at the turn. Begin the next one at its edge.
+      const inset = i > 1 ? w / 2 : 0;
+      const long = Math.abs(along ? bx - ax : bz - az) + (i < keys.length - 1 ? w / 2 : 0) - inset;
+      if (long <= 0) continue;
+      const from = start + way * inset;
       const across = along ? az : ax;
       const mid = from + (way * long) / 2;
       const stretch: Stretch = { along, way, from, long, mid, across };
@@ -184,7 +194,6 @@ piece(
       else k.box(w, 0.25, long, WEATHER[0], across, -0.25, mid);
       planks(k, stretch, w, i);
       walkPosts(k, stretch, w, rail);
-      walkRails(k, stretch, rail, w);
     }
   },
 );
@@ -212,21 +221,29 @@ function treeLadder(k: Kit, x: number, z: number, free: Side) {
 
 /** A rope bridge from one deck to the next. Its boards sag towards the middle, by less than a step. */
 function ropeBridge(k: Kit, n: number, long: number, middle: number, along: boolean, across: number) {
+  const sag = (u: number) => -0.9 * 4 * u * (1 - u) * Math.min(1, long / 14);
   for (let j = 0; j < n; j++) {
     const u = (j + 0.5) / n;
-    const y = -0.9 * 4 * u * (1 - u) * Math.min(1, long / 14);
+    const y = sag(u);
     const at = middle - long / 2 + u * long;
     const colour = WEATHER[j % 4];
     if (along) k.box(long / n - 0.03, 0.16, 1.5, colour, at, y - 0.16, across);
     else k.box(1.5, 0.16, long / n - 0.03, colour, across, y - 0.16, at);
-    for (const side of both) {
-      if (along) {
-        k.deco(long / n + 0.05, 0.07, 0.07, '#d9c08a', at, y + 0.95, across + side * 0.78);
-        if (j % 2) k.deco(0.05, 1, 0.05, '#d9c08a', at, y - 0.05, across + side * 0.78);
-      } else {
-        k.deco(0.07, 0.07, long / n + 0.05, '#d9c08a', across + side * 0.78, y + 0.95, at);
-        if (j % 2) k.deco(0.05, 1, 0.05, '#d9c08a', across + side * 0.78, y - 0.05, at);
-      }
+  }
+  // The ropes run continuously from deck to deck, above and under the planks.
+  for (const side of both) {
+    const point = (j: number, h: number) => {
+      const u = j / n;
+      const a = middle + (u - 0.5) * long;
+      const b = across + side * 0.72;
+      return [along ? a : b, sag(u) + h, along ? b : a] as const;
+    };
+    link(k, point(n, -0.15), point(n, 1), 0.07, 0.07, '#d9c08a');
+    for (let j = 0; j < n; j += 2) {
+      const end = Math.min(n, j + 2);
+      link(k, point(j, -0.15), point(j, 1), 0.07, 0.07, '#d9c08a');
+      link(k, point(j, 0.98), point(end, 0.98), 0.07, 0.07, '#d9c08a');
+      link(k, point(j, -0.14), point(end, -0.14), 0.14, 0.14, WEATHER[1]);
     }
   }
 }

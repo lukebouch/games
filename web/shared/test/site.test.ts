@@ -1,9 +1,7 @@
 // An update to the page alone, while the server and everyone's games carry on.
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { createServer, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -11,6 +9,7 @@ import { pathToFileURL } from 'node:url';
 import WebSocket from 'ws';
 import { PROTOCOL } from '../protocol.ts';
 import { Site } from '../server/site.ts';
+import { serve } from './serving.ts';
 
 const SERVER = 'aaaaaaaaaaaa';
 const ONE = '111111111111';
@@ -104,24 +103,12 @@ test(
   async () => {
     const t = setUp();
     const logs = join(t.top, 'logs');
-    const s = createServer().listen(0, '127.0.0.1');
-    await once(s, 'listening');
-    const { port } = s.address() as AddressInfo;
-    s.close();
-    await once(s, 'close');
-    const child = spawn(process.execPath, [new URL('../server/main.ts', import.meta.url).pathname], {
-      env: {
-        ...process.env,
-        PORT: String(port),
-        LOG_DIR: logs,
-        ADMIN_PASSWORD: 'test',
-        DIST_DIR: t.dist,
-        RELEASES_DIR: t.releases,
-      },
-      stdio: ['ignore', 'pipe', 'ignore'],
+    const { child, port } = await serve({
+      logs,
+      password: 'test',
+      rig: '',
+      env: { DIST_DIR: t.dist, RELEASES_DIR: t.releases },
     });
-    await once(child.stdout!, 'data');
-    child.stdout!.resume();
     const base = `http://127.0.0.1:${port}`;
     const body = async (path: string, o?: RequestInit) => {
       const r = await fetch(base + path, o);

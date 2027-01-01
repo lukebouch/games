@@ -1,5 +1,6 @@
 // The game on screen. Fetched with three.js the first time it is opened, so nothing else may import it.
 import * as rules from './rules.ts';
+import { gate } from './rally.ts';
 import * as land from './land.ts';
 import * as physics from './physics.ts';
 import * as sounds from './sound/sounds.ts';
@@ -196,12 +197,14 @@ class Flight implements Screen<rules.View, rules.Own> {
   tick() {
     const { sky, pilot, steer } = this;
     const { controls, fired } = steer.read();
-    if (fired && !pilot.own.pins && pilot.own.me) this.speaker.tell(sounds.empty);
+    if (fired && !sky.shown?.rally && !pilot.own.pins && pilot.own.me) this.speaker.tell(sounds.empty);
     if (this.ctx.spectating) {
       this.choose();
       return;
     }
     if (sky.shown?.phase !== 'play') return;
+    // Holding Retry through the countdown must not send a second request on takeoff.
+    if (sky.shown.rally) controls.fire = fired;
     const sent = sky.tick({ ...controls, x: step(controls.x), y: step(controls.y) });
     this.ctx.send({ ...sent, at: Math.round(sky.moment * 100) });
     this.whisks.settle(sky.shown.players);
@@ -305,7 +308,14 @@ class Flight implements Screen<rules.View, rules.Own> {
     world.washing.trail(p.id, plane, kinds, { hide, fast, worn: whisks.dress }, dt);
     whisks.draw(p.id, plane, kinds, spin);
   }
-  private paintHoop({ hoop }: rules.View, now: number, dt: number) {
+  private paintHoop({ hoop, rally }: rules.View, now: number, dt: number) {
+    if (rally) {
+      const score = this.plane(this.viewer.watched)?.score ?? 0;
+      const at = gate(score);
+      this.world.hoops.put({ at, next: gate(score + 1), left: rules.STAY, wanted: true, racing: true }, now, dt);
+      if (!replaying()) this.moments.lather(at, 5, dt);
+      return;
+    }
     const at = land.spots()[hoop.at];
     const leaving = hoop.left < rules.WARN;
     const wanted = (this.plane(this.viewer.watched)?.kinds.length ?? 0) > 0;

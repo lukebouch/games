@@ -8,7 +8,7 @@ import { cast, sees } from '../../../engine/world.ts';
 import type { Host, Part } from '../parts.ts';
 import type { Jumper } from '../jumper.ts';
 import { LAID, REACH, lookOf } from './deal.ts';
-import { setOut } from './homes.ts';
+import { HAT_ROOM, setOut, type Taken } from './homes.ts';
 
 /**
  * How far away from a hat they put on they have to go before they can have it back, in metres, and the most lying on
@@ -28,11 +28,11 @@ export type Told = {
  * What someone asked for: a hat and a canopy, by their places in HATS and CLOTHS, or -1 for whatever they are dealt.
  */
 type Wish = { hat: number; canopy: number };
-export type Wardrobe = Part & { wish(p: Player, w: Wish): void };
+export type Wardrobe = Part & { readonly sites: readonly Taken[]; wish(p: Player, w: Wish): void };
 
-export const wardrobe = (h: Host): Wardrobe => {
+export const wardrobe = (h: Host, occupied: readonly Taken[] = []): Wardrobe => {
   const outfits = Math.floor(h.rnd() * 0x7fffffff);
-  const out = setOut(h.world, h.rnd);
+  const out = setOut(h.world, h.rnd, occupied);
   const stands = out.flatMap(o => o.p.map(K.mm));
   const hats = new Map<number, number>();
   const cloths = new Map<number, number>();
@@ -54,6 +54,7 @@ export const wardrobe = (h: Host): Wardrobe => {
   const wears = (id: number) => hats.get(id) ?? own(id);
   const flat = (m: Map<number, number>) => [...m].flat();
   return {
+    sites: out.map(({ p: [x, , z] }) => ({ x, z, room: HAT_ROOM })),
     /** Whoever walks up to a hat puts it on, and leaves the one they had there. Robots keep to their own. */
     tick() {
       if (h.ticks % 6) return;

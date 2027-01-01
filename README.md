@@ -37,7 +37,7 @@ A new room goes to the thread with the fewest rooms and stays there until it clo
 | `GAME_MEMORY` | `4g` | What Docker lets the container use |
 
 - **How many**: leave a core for the main thread, so at most one fewer than the computer has.
-- **Memory**: threads share nothing, so each has its own copy of the games, about 75 MB, and of the navigation of every big Paintball map played on it, about 90 MB each. The defaults suit up to 2. For more, raise both, and watch the memory in `/admin`.
+- **Memory**: threads share nothing, so each has its own copy of the games, about 75 MB, and of what robots know of every map played on it: 1 to 17 MB for each Paintball map, and 43 MB for Splashdown's main island. The defaults suit up to 2. For more, raise both, and watch the memory in `/admin`.
 - **When a thread breaks** or says nothing for 30 seconds, its rooms are lost, as they are when the whole server crashes without threads. The rest carry on, and a new thread takes its place. One that runs out of heap is normally stopped by itself too, but Node can't promise that: it may end the process, and Docker then starts it again.
 - **What it doesn't do**: split one room between cores, or move rooms once they are open. All messages still pass through the main thread.
 
@@ -79,7 +79,7 @@ Code that both use, such as a game's `rules.ts`, usually changes both. A comment
 - `releases/<build>-<server>/` is one built page. It never changes. Files that are the same as the last one's are hard links.
 - `releases/live/<server>` says which page that version of the server shows, and the one before it. The script replaces it with a rename, and the server looks every second.
 
-A server only follows the file with its own name, and refuses a page made for another server or protocol. Without one it shows the page in its image, as with a plain `docker compose up -d --build`. Hashed files of every kept page can still be fetched, so a page opened before an update can load its later parts. Pages that haven't been live for 14 days are removed at the next deploy, except the live one and the one to go back to.
+A server only follows the file with its own name, and refuses a page made for another server or protocol. Without one it shows the page in its image, as with a plain `docker compose up -d --build`. Hashed files of every kept page can still be fetched, so a page opened before an update can load its later parts. Chunks import each other by names that stay the same, and an import map in each page says which files those are, so a deploy renames only the files that changed and returning players fetch only those (`steadyNames` in `web/vite.config.ts`). Browsers too old for that get a second set of the same scripts, and `chunkImportMap: false` there turns it all off. Pages that haven't been live for 14 days are removed at the next deploy, except the live one and the one to go back to.
 
 `.git/deployed` is the last commit deployed. `.git/deployed-page` and `.git/deployed-server` are the commits that last changed each.
 
@@ -279,6 +279,7 @@ One to sixteen movers empty a house together before the truck leaves. A crew of 
 
 Biplanes over a fjord island trail clotheslines. Take laundry from the lines strung around it, cut other people's, catch what falls, and fly it all through the hoop. Most delivered wins, alone or in two teams.
 
+- Choose **Fjord Rally** for a timed race around the island. Follow the gold marker through eleven gates in order, over the bridge and back down the west coast. Keep flying laps until time runs out. Most gates wins, with ties broken by who reached the last one first. Space, X or Retry restarts the leg from your previous gate after two seconds. The clock keeps running.
 - WASD or arrows steer, Shift boosts, Space fires a clothespin, Q or E rolls. I swaps what up and down do, T steers with the mouse (click still fires). The game holds the mouse for as long as you fly, from the first key or click, and holding right-click looks around (`watching/glance.ts`); Esc lets it go until the next click. What I and T set is kept on that device, and is in the settings too.
 - Controller: left stick steers, A or RT boosts, X fires, LB, RB or B rolls, Menu swaps up and down. Touch: drag on the left to steer, with Boost, Fire and Roll on the right.
 - A wing or a pin through a line drops everything behind it. Pins pass by someone who is rolling. Crashing drops the whole line. The hoop moves every `STAY` seconds and says where to `WARN` seconds before. On a team nobody can cut their own side's lines, and what a team has delivered outlasts whoever did. Teams are always even: a robot fills the gap, even with robots off (`robotsFor`, `even`), unless one person chose to fly alone. Which team starts at which end of the row is down to luck.

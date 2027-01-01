@@ -156,13 +156,13 @@ export function hanging(k: Kit, side: Side, v: number, u: number, w: number, top
     const l = drop * (0.35 + 0.65 * hash(i, seed, 214));
     const x = u - w / 2 + 0.25 + i * 0.5;
     k.deco(
-      along ? 0.42 : 0.1,
+      along ? 0.42 : 0.14,
       l,
-      along ? 0.1 : 0.42,
+      along ? 0.14 : 0.42,
       WEED[(i * 3 + seed) % 4],
-      along ? x : s * (v + 0.05),
+      along ? x : s * (v + 0.025),
       top - l,
-      along ? s * (v + 0.05) : x,
+      along ? s * (v + 0.025) : x,
       { breeze: [0.5, 0] },
     );
   }
@@ -180,9 +180,9 @@ export function barnacles(k: Kit, side: Side, v: number, u: number, y: number, r
       q,
       along ? 0.14 : q,
       BARNACLE[i % 3],
-      along ? p : s * (v + 0.04),
+      along ? p : s * (v + 0.01),
       h,
-      along ? s * (v + 0.04) : p,
+      along ? s * (v + 0.01) : p,
     );
   }
 }
@@ -193,7 +193,7 @@ export function coral(k: Kit, x: number, y: number, z: number, s: number, seed: 
   const pale = CORAL[(seed + 3) % 6];
   const of = Math.floor(hash(seed, 3, 218) * 5);
   if (of === 0) {
-    k.deco(s, s * 0.6, s * 0.9, c, x, y - 0.08, z);
+    k.deco(s, s * 0.6 + 0.08, s * 0.9, c, x, y - 0.08, z);
     k.deco(s * 0.7, s * 0.25, s * 0.62, c, x, y + s * 0.5, z, { ry: 0.5 });
     for (let i = 0; i < 3; i++) k.deco(s * 1.02, 0.05, s * 0.5, pale, x, y + s * (0.12 + i * 0.15), z, { ry: i * 0.5 });
   } else if (of === 1) {
@@ -219,7 +219,7 @@ export function coral(k: Kit, x: number, y: number, z: number, s: number, seed: 
       );
     k.deco(s * 0.9, s * 0.08, s * 0.06, pale, x, y + s * 0.8, z, { ry: seed });
   } else if (of === 3) {
-    k.deco(s * 0.3, s * 0.5, s * 0.3, pale, x, y - 0.05, z);
+    k.deco(s * 0.3, s * 0.72 + 0.05, s * 0.3, pale, x, y - 0.05, z);
     k.deco(s * 1.3, s * 0.14, s, c, x, y + s * 0.42, z, { ry: seed });
     k.deco(s * 0.8, s * 0.12, s * 0.7, c, x + s * 0.2, y + s * 0.68, z, { ry: seed + 1 });
   } else {

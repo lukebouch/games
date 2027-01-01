@@ -52,7 +52,7 @@ function skull(k: Kit, a: number) {
     k.deco(2.6, 2.4, 2.4, '#f7f1e3', x, 5, z, { ry: -a });
     const [p, q] = world(6.2, s * 5.5);
     k.deco(1.5, 1.7, 1.8, '#2b2a33', p, 5.3, q, { ry: -a });
-    const [l, m] = world(6.9, s * 6.1);
+    const [l, m] = world(7, s * 6.1);
     k.deco(0.45, 0.45, 0.4, '#ffffff', l, 6.3, m, { ry: -a });
     const [b, c] = world(5.2, s * 5);
     k.deco(3.3, 0.7, 3.2, SKIN[1], b, 7.1, c, { ry: -a });
@@ -68,7 +68,8 @@ piece('Landmarks', 'ground', 'Shellback head', { heading: num(-38, -180, 180, 1)
   // A ladder of rope up inside its cheek, out onto its brow.
   k.ladder(1, 0, 0.5, TOP, 's', '#e0c78c');
   k.lamps.push({ x: 0, y: 3.4, z: -2, i: 6 });
-  for (let i = 0; i < 9; i++) {
+  // End the tongue before it covers the bottom rungs.
+  for (let i = 0; i < 7; i++) {
     const [p, q] = world(4.5 - i * 0.7, 0);
     k.deco(1.4 - i * 0.04, 0.1 + 0.2 * smooth(0, 6, i), 1.4, GUM[0], p, 0.5, q, { ry: 0.6 });
   }
@@ -99,6 +100,6 @@ piece('Landmarks', 'ground', 'Giant nest', { r: num(4, 3, 7, 0.5), eggs: num(3, 
     k.deco(1.3, 0.7, 0.8, c, x, 0.55, z);
     k.deco(0.8, 0.7, 1.3, c, x, 0.55, z);
     for (let j = 0; j < 4; j++)
-      k.deco(0.22, 0.22, 0.06, '#8fb3bd', x + (hash(i, j, 99) - 0.5) * 0.8, 0.6 + 0.8 * hash(j, i, 99), z + 0.66);
+      k.deco(0.22, 0.22, 0.06, '#8fb3bd', x + (hash(i, j, 99) - 0.5) * 0.8, 0.6 + 0.42 * hash(j, i, 99), z + 0.66);
   }
 });

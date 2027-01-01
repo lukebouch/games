@@ -3,7 +3,7 @@ import { cleanSettings, defaultsOf, optionsFor, seatsFor, type Settings } from '
 import type { ServerGame } from '../../shared/server/match.ts';
 import type { NightMatch } from '../../games/night-shift/match.ts';
 import { isRobot } from '../../kit/robots.ts';
-import { robber } from '../../games/night-shift/robber.ts';
+import { crew } from '../../games/night-shift/robber.ts';
 
 const games: Record<string, () => Promise<ServerGame>> = {
   'moving-day': async () => (await import('../../games/moving-day/match.ts')).movingDay,
@@ -45,11 +45,9 @@ export async function play({ game, seed, players, seconds, set }: Scenario) {
   if (game === 'night-shift') {
     const m = t.m as NightMatch;
     if (m.guard.id) t.leave(m.guard.id);
-    const thieves = m.thieves.filter(q => !isRobot(q.id)).map(q => robber(q.id));
+    const playCrew = crew(m.thieves.filter(q => !isRobot(q.id)));
     t.until(() => {
-      t.lucky(() => {
-        for (const act of thieves) act(m);
-      });
+      t.lucky(() => playCrew(m));
       return false;
     }, seconds);
   } else {

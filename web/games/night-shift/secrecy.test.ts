@@ -12,7 +12,7 @@ import {
   type Own,
 } from './rules.ts';
 import { NightMatch, nightShift } from './match.ts';
-import { robber } from './robber.ts';
+import { crew } from './robber.ts';
 import { testMatch } from '../../kit/testing/match.ts';
 import { Room, type Player } from '../../shared/server/room.ts';
 import type { ServerMsg } from '../../shared/protocol.ts';
@@ -270,12 +270,12 @@ test('through a real room, the guard is never sent a thief the light does not to
   room.start(ps[0]);
   const night = room.match as NightMatch;
   const guard = ps.findIndex(p => p.id === night.guard.id);
-  const robbers = night.thieves.map(t => robber(t.id));
+  const play = crew(night.thieves);
   let seq = 0;
   let hidden = 0;
   let shown = 0;
   while (!night.winner && night.time < 60) {
-    for (const r of robbers) r(night);
+    play(night);
     // Dropped beside a thief now and then, so there is something to see.
     const near = night.thieves.find(t => !t.jailed && t.plinth < 0);
     if (near && seq % 90 === 60) stand(night.guard, night.museum, near, 2.5, true);

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { defaults } from './rules.ts';
 import { nightShift, type NightMatch } from './match.ts';
-import { robber } from './robber.ts';
+import { crew } from './robber.ts';
 import { testMatch } from '../../kit/testing/match.ts';
 
 const lines = (m: NightMatch) =>
@@ -18,11 +18,11 @@ test('a night’s journal says what each line means, who played, where everyone 
   assert.ok(t.until(() => m.phase.is('play')));
   // Nobody to guard: the night manager does, against simulated raccoons.
   t.leave(m.guard.id);
-  const rs = m.thieves.map(q => robber(q.id));
+  const play = crew(m.thieves);
   t.run(2);
   assert.equal(lines(m).at(-1)!.k, 'stopped');
   t.until(() => {
-    for (const r of rs) t.lucky(() => r(m));
+    t.lucky(() => play(m));
     return false;
   }, 200);
   assert.ok(m.result);

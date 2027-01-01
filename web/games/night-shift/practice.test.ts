@@ -75,3 +75,49 @@ test('an unattended museum is looted in every floor plan through ordinary steals
     assert.ok(t.m.view().report?.rows.every(r => r.id === 1 || isRobot(r.id)));
   }
 });
+
+test('the crew splits up instead of spending a whole theft at the same case', () => {
+  const t = practice(1, 2, 101);
+  let work = 0;
+  t.until(n => {
+    const claims = new Set<number>();
+    for (const thief of n.thieves) {
+      if (thief.goal !== 'steal' && thief.goal !== 'swap') continue;
+      work++;
+      assert.ok(!claims.has(thief.workOn), 'two raccoons working on case ' + thief.workOn);
+      claims.add(thief.workOn);
+    }
+    return false;
+  }, 145);
+  assert.ok(work > 0);
+  assert.equal(t.m.winner, 'thieves');
+});
+
+test('only one robot tries the jail door and another takes over if it is caught', () => {
+  const t = practice(1);
+  const { m } = t;
+  assert.ok(t.until(n => n.phase.is('play')));
+  const { door, exits } = m.museum;
+  Object.assign(
+    m.guard,
+    exits.find(e => Math.hypot(e.x - door.x, e.y - door.y) > 7)!,
+  );
+  const [jailed, a, b] = m.thieves;
+  jailed.jailed = true;
+  Object.assign(a, door);
+  Object.assign(b, door);
+  t.tick(3);
+  const rescuers = () => m.thieves.filter(q => !q.jailed && q.goal === 'rescue');
+  assert.equal(rescuers().length, 1);
+  const first = rescuers()[0];
+  first.jailed = true;
+  const other = first === a ? b : a;
+  Object.assign(other, door);
+  t.tick(3);
+  assert.deepEqual(
+    rescuers().map(q => q.id),
+    [other.id],
+  );
+  t.run(2);
+  assert.ok(m.thieves.every(q => !q.jailed));
+});

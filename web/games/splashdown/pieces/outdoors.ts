@@ -37,7 +37,7 @@ piece('Landmarks', 'ground', 'Cave mesa', {}, k => {
     for (const j of [-1, 1]) {
       k.deco(0.4, 2.9, 0.4, C.dark, j * 1.75, 0, i * 8.95);
       k.deco(0.4, 2.9, 0.4, C.dark, i * 11.35, 0, j * 1.75);
-      k.lamp(i * 3.5, 3.78, j * 3.5, 8);
+      k.lamp(i * 3.5, 3.8, j * 3.5, 8);
     }
     k.deco(4.4, 0.4, 0.5, C.wood, 0, 2.9, i * 8.98);
     k.deco(0.5, 0.4, 4.4, C.wood, i * 11.38, 2.9, 0);

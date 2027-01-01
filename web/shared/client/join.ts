@@ -4,7 +4,7 @@ import { CODE, QUICK } from '../protocol.ts';
 import { comingBack } from './fresh.ts';
 import { startAudio } from './audio.ts';
 import { games } from './games.ts';
-import { linked } from './links.ts';
+import { pastedInvite, roomCode } from './links.ts';
 import { lastRoom, names } from './memory.ts';
 import { $ } from './page.ts';
 import type { Session } from './session.ts';
@@ -23,7 +23,7 @@ function showTiles() {
 }
 /** Types in the code from the address, or else the last room this browser was in. */
 export function showCode() {
-  codeBox.value = linked() || lastRoom.get();
+  codeBox.value = location.hash ? roomCode(location.hash) : lastRoom.get();
   showTiles();
 }
 function showMode() {
@@ -35,9 +35,8 @@ function showMode() {
   text(
     $('codehelp'),
     on
-      ? 'Type the code of a room to watch it on this screen. If nobody has created it yet, you can wait for it. ' +
-          'You won’t take a player’s place.'
-      : 'Type a friend’s code to join them, or make up your own to start a new room.',
+      ? 'Enter a code or paste a link to watch. You can wait for the room to open without taking a seat.'
+      : 'Enter a friend’s code, paste an invite link, or make up a code to start a new room.',
   );
 }
 export function joinDraft() {
@@ -58,9 +57,32 @@ export function joinScreen(s: Session) {
     s.enter({ code, spectating, name });
   }
   nameBox.value = s.name;
-  codeBox.oninput = showTiles;
+  codeBox.oninput = () => {
+    showTiles();
+    if (s.error) s.complain('');
+  };
+  codeBox.onpaste = e => {
+    const text = e.clipboardData?.getData('text/plain');
+    if (!text || /^[a-z0-9]{1,2}$/i.test(text)) return; // let them paste part of a code at the cursor
+    e.preventDefault();
+    const invite = pastedInvite(text, location.href);
+    codeBox.value = invite?.code ?? '';
+    showTiles();
+    if (!invite) return s.complain('Paste a 3-character room code or a Bonus Room invite link.');
+    watching = invite.watching ?? watching;
+    showMode();
+    s.complain('');
+  };
   showCode();
   watching = new URLSearchParams(location.search).has('watch');
+  // Opening another invite in the same tab can change only the hash, with no page load.
+  addEventListener('hashchange', () => {
+    if (s.joined) return;
+    showCode();
+    watching = new URLSearchParams(location.search).has('watch');
+    showMode();
+    s.complain('');
+  });
   $('swap').onclick = () => {
     watching = !watching;
     showMode();

@@ -27,10 +27,14 @@ function waterOf(w: World, x: number, y: number, z: number): Water {
   if (near(w, 'Stilt Town', x, z, 8)) return 'marsh';
   return OUTER.some(name => near(w, name, x, z, 24)) ? 'deep' : 'sea';
 }
+/** Where the float lands, also the centre of the hole cut for it when the lake freezes. */
+export function castTo({ x, z, yaw, out }: Omit<Cast, 'y'>) {
+  return { x: x - Math.sin(yaw) * out, z: z - Math.cos(yaw) * out };
+}
 /** Where a float thrown `out` metres the way they face comes to lie, or null if there is no water to speak of there. */
-export function floats(w: World, { x, y, z, yaw, out }: Cast): Float | null {
-  const fx = x - Math.sin(yaw) * out;
-  const fz = z - Math.cos(yaw) * out;
+export function floats(w: World, c: Cast): Float | null {
+  const { y } = c;
+  const { x: fx, z: fz } = castTo(c);
   const bed = groundAt(w, fx, fz);
   const top = waterAt(w, fx, bed + 0.02, fz);
   if (top === undefined || top - bed < 0.3 || y - top < 0.15 || y - top > 4.5) return null;

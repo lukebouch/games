@@ -3,7 +3,7 @@ import { clamp } from '../../kit/math.ts';
 import { capture, type Capture } from '../../kit/input/capture.ts';
 import { device } from '../../kit/input/device.ts';
 import { onLeave } from '../../kit/input/guard.ts';
-import { el, text } from '../../kit/ui/dom.ts';
+import { el, show, text } from '../../kit/ui/dom.ts';
 
 /** Radians the view turns for each pixel the mouse moves. Fingers and dragging turn it further. */
 const MOUSE = 0.0026;
@@ -150,7 +150,7 @@ export class Look {
   /** Shows how to look round until the mouse is held. */
   showHint() {
     const { spectating, busy, playing } = this.at;
-    this.hint.hidden = spectating || this.mouse.locked || busy() || !playing() || device() !== 'keys';
+    show(this.hint, !spectating && !this.mouse.locked && !busy() && playing() && device() === 'keys');
     const loose = 'Hold a mouse button and drag to look around';
     text(this.hint, this.mouse.loose ? loose : 'Click to look around with the mouse');
   }

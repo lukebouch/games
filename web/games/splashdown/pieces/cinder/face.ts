@@ -87,7 +87,7 @@ piece('Landmarks', 'ground', 'Moltenmouth', {}, k => {
     [-3, 2],
     [3.4, 1.6],
   ])
-    k.deco(1.1, h, 0.12, pick(MOSS, hash(x, 5, 638)), x, 14 - h, x * x > 40 ? 1 : 0.4, { breeze: 0.12 });
+    k.deco(1.1, h, 0.12, pick(MOSS, hash(x, 5, 638)), x, 14 - h, x * x > 40 ? 0.94 : 0.33, { breeze: 0.12 });
   for (const s of both) brazier(k, s * 5, 0, 6.4, 1.2, 1.2);
   k.lamps.push({ x: 0, y: 4, z: -1, i: 12, halo: EMBER });
 });

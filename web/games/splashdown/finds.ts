@@ -40,6 +40,7 @@ import { squaresOf } from './finds/squares.ts';
 import * as R from './rules.ts';
 import { kindIn } from './slots.ts';
 import { DAYS } from './twists/days.ts';
+import type { Layout } from './layout.ts';
 
 /** The most dropped things kept, oldest gone first. */
 const LITTER = 120;
@@ -58,7 +59,7 @@ export class Finds {
   readonly loot: number[];
   dropped: Find[] = [];
   /** Who wears a raincoat. */
-  readonly smocks = new Set<number>();
+  readonly smocks: Set<number>;
   private readonly m: Splashdown;
   private readonly quests: Quests;
   private made = 0;
@@ -71,11 +72,12 @@ export class Finds {
   private got = new Map<number, NonNullable<Own['got']>>();
   /** `loot` as it was last sent, so that views in which it is the same share it. */
   private seen: number[] | null = null;
-  constructor(m: Splashdown, loot: number[]) {
+  constructor(m: Splashdown, { loot, smocks }: Pick<Layout, 'loot' | 'smocks'>) {
     this.m = m;
     this.spots = chartOf(m.world).loot;
     this.squares = squaresOf(this.spots);
     this.loot = loot;
+    this.smocks = smocks;
     this.quests = new Quests(m, this);
   }
   view() {

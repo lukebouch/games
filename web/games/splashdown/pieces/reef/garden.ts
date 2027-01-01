@@ -210,7 +210,7 @@ function knoll(k: Kit, { x, z, g, s, r }: Place, L: Look, turn: number, tip: Fla
     tubes(k, spot(-1.6, 0.8, 2.5, 0.75, 6), tip, 5);
     stag(k, spot(1.6, -1, 2.55, 0.9, 7), tip, 5);
     brain(k, spot(-1.9, 0.7, 0.35, 0.7, 8));
-    for (let i = 0; i < 6; i++) weed((i - 2.5) * 0.7, 0.75 + 0.3 * r(i + 60), 1.82, i + 65);
+    for (let i = 0; i < 6; i++) weed((i - 2.5) * 0.7, 0.68 + 0.18 * r(i + 60), 1.9, i + 65);
   }
 }
 

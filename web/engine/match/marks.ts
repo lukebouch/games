@@ -1,10 +1,17 @@
 // The marks left on a field that still show, so that whoever joins isn't sent any hidden under newer ones.
-import { decoNear, gridOf } from '../bake.ts';
+import { decoInSteps, decoNear, gridInSteps, type DecoNear } from '../bake.ts';
 import { Cover, type Entry } from '../cover.ts';
+import { finish } from '../../kit/steps.ts';
 import { PAINT_KEPT } from '../numbers.ts';
 import { splash } from '../splat.ts';
 import { waterOnFace, type World } from '../world.ts';
 import type { Paint } from './events.ts';
+
+/** Works out all that a ball can land on in a world, a little at a time. */
+export function* landingsOn(w: World): Generator<void, DecoNear> {
+  yield* gridInSteps(w);
+  return yield* decoInSteps(w);
+}
 
 export class Marks<Mark extends Paint<number>> {
   /** Oldest first. */
@@ -14,14 +21,16 @@ export class Marks<Mark extends Paint<number>> {
   private fresh = 0;
   private readonly cover = new Cover<Mark>(false);
   private readonly covers = new Map<Mark, Entry<Mark>>();
-  private deco?: ReturnType<typeof decoNear>;
+  private deco?: DecoNear;
   constructor(world: World) {
     this.world = world;
   }
-  /** Works out all that a ball can land on now, rather than when the first does, which would stop the match for everyone. */
-  prepare() {
-    gridOf(this.world);
-    this.deco = decoNear(this.world);
+  /**
+   * Has all that a ball can land on worked out now, unless it was before, rather than when the first does, which would
+   * stop the match for everyone.
+   */
+  prepare(landings = finish(landingsOn(this.world))) {
+    this.deco = landings;
   }
 
   add(mark: Mark) {

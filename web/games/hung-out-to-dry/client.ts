@@ -7,7 +7,7 @@ import { reportError } from '../../shared/client/report.ts';
 import * as rules from './rules.ts';
 import { getReady } from './ahead.ts';
 import { Piece, Rope } from './hud/ink.ts';
-import { LEARNING, RULE, flown } from './hud/lesson.ts';
+import { LEARNING, RACE, RULE, flown } from './hud/lesson.ts';
 import { tutorial } from './tutorial/tutorial.ts';
 import { wire } from './wire.ts';
 import art from './art.svg';
@@ -41,13 +41,14 @@ function hung(kind: number) {
   );
 }
 /** What is shown until the game is up. */
-function loadingCard({ stage, signal, spectating }: Context<rules.Settings, rules.Input>, again: () => void) {
+function loadingCard({ stage, signal, spectating, settings }: Context<rules.Settings, rules.Input>, again: () => void) {
+  const lesson = settings.mode === rules.RALLY ? RACE : RULE;
   const card = mount<Card>(
     stage,
     signal,
     ({ words, hung: many, rule, retry }) => [
       // Where it stays until the start (hud/hud.ts), so that there is time to read it.
-      rule && Intro({ name: RULE.name, tip: spectating ? '' : RULE.tip }),
+      rule && Intro({ name: lesson.name, tip: spectating ? '' : lesson.tip }),
       h(
         'svg',
         { viewBox: '0 0 400 84', 'aria-hidden': 'true' },
@@ -111,7 +112,7 @@ function open(ctx: Context<rules.Settings, rules.Input>): Screen<rules.View, rul
   });
   /** `part` is how much of it is ready, from 0 to 1. */
   const show = (words: string | null, part = 0) => {
-    const rule = ctx.spectating || flown.get() < LEARNING;
+    const rule = ctx.settings.mode === rules.RALLY || ctx.spectating || flown.get() < LEARNING;
     card.show(words === null ? null : { words, hung: Math.floor(part * PIECES), rule });
   };
   async function start() {

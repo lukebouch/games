@@ -213,12 +213,18 @@ export class QuickGround {
     }
   }
 
-  /** Step 6: draw it all. */
-  draw() {
+  /** Step 6: draw it all, stopping for breath in between. */
+  *draw(): Generator<void> {
     this.fillTextures();
+    yield;
     this.findSmooth();
     this.drawSmooth();
-    this.drawEdges();
+    yield;
+    const { d } = this.job.w;
+    for (let k = 0; k < d; k += LONGEST) {
+      this.drawEdges(k, Math.min(d, k + LONGEST));
+      yield;
+    }
   }
 
   private fillTextures() {
@@ -307,13 +313,13 @@ export class QuickGround {
       }
     }
   }
-  private drawEdges() {
+  private drawEdges(from: number, to: number) {
     const { w, faces, shader } = this.job;
     const { w: W, d: D } = w;
     const { shows, cellLight, cellBounce } = this;
     const { h } = w.terrain;
     const { tops } = shader;
-    for (let k0 = 0; k0 < D; k0++) {
+    for (let k0 = from; k0 < to; k0++) {
       for (let i0 = 0; i0 < W; i0++) {
         const first = k0 * W + i0;
         if (!shows[first]) continue;

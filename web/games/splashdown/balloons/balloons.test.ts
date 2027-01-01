@@ -580,8 +580,9 @@ test('a robot bound for somewhere far off takes one there, gets out where it can
     const c = part.balloons.find(c => c.at.tied)!;
     const p = m.players.find(p => isRobot(p.id))!;
     const b = p.body as Jumper;
-    // A match with only robots left in is over, so a person stays in it, out of harm's way.
-    m.find(1)!.shield = Infinity;
+    // Keep a spectator alive. The match ends when only robots remain.
+    const spectator = m.find(1)!;
+    spectator.shield = Infinity;
     while (!m.phase.is('play') || m.ticks < 60 * 40) {
       assert.ok(!m.phase.is('over'), `match ${seed} ended early`);
       m.tick();
@@ -603,6 +604,9 @@ test('a robot bound for somewhere far off takes one there, gets out where it can
       m.players.forEach(o => {
         o.shield = Infinity;
       });
+      // The shield stops shots, but the shrinking ring can still put the spectator out mid-flight.
+      spectator.outside = 0;
+      assert.ok(!m.phase.is('over'), `match ${seed} ended before the robot landed`);
       if (!on) Object.assign(b, { x, z });
       m.tick();
       if (b.rail?.on === 'balloon') {

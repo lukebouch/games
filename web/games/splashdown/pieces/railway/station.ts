@@ -3,6 +3,7 @@ import type { Kit } from '../../../../engine/kit.ts';
 import { both, BRASS, WHITE, word } from '../../../../engine/pieces/parts.ts';
 import { choice, colour } from '../../../../engine/pieces/piece.ts';
 import { piece } from '../piece.ts';
+import { support } from '../supports.ts';
 import { LANTERN } from './line.ts';
 
 /** What each of a line's stations is built of and painted. */
@@ -32,7 +33,7 @@ const EAVES = HIGH + 2.7;
 
 /** Boards on a frame, with a white edge to mind. */
 function platform(k: Kit, paint: Paint) {
-  k.box(LONG, HIGH, DEEP, paint.trim, 0, 0, MIDDLE);
+  support(k, LONG, HIGH, DEEP, paint.trim, 0, MIDDLE, true);
   for (let i = 0; i < LONG / 0.6; i++)
     k.deco(0.56, 0.03, DEEP, i % 2 ? paint.deck : '#8d6b4a', -END + 0.3 + i * 0.6, HIGH, MIDDLE);
   k.deco(LONG, 0.05, 0.3, WHITE, 0, HIGH, FRONT - 0.15);
@@ -42,16 +43,18 @@ function platform(k: Kit, paint: Paint) {
 /** A slope at one end, for whatever has wheels, and steps at the other and behind. */
 function waysUp(k: Kit, paint: Paint) {
   for (let i = 0; i < 6; i++)
-    k.box(
+    support(
+      k,
       0.7,
       HIGH - ((i + 1) * HIGH) / 7,
       DEEP - 0.8,
       i % 2 ? paint.deck : '#8d6b4a',
       END + 0.35 + i * 0.7,
-      0,
       MIDDLE - 0.4,
+      true,
     );
-  k.stairs(-END - 0.9, 0, MIDDLE - 0.2, 2.6, 2, 'e', paint.deck, HIGH / 2, 0.6);
+  for (let i = 0; i < 2; i++)
+    support(k, 0.6, ((i + 1) * HIGH) / 2, 2.6, paint.deck, -END - 0.9 + i * 0.6, MIDDLE - 0.2, true);
 }
 
 /** The house stands at the back, open to the line. */
@@ -114,7 +117,7 @@ function inside(k: Kit, paint: Paint, c: string) {
   k.deco(0.9, 1.1, 0.06, c, -2.2, HIGH + 1, WALL + 0.19);
   k.deco(0.6, 0.5, 0.03, '#8fcb57', -2.2, HIGH + 1.15, WALL + 0.23);
   k.deco(0.6, 0.28, 0.03, '#8fd0f0', -2.2, HIGH + 1.65, WALL + 0.23);
-  k.deco(0.3, 0.3, 0.3, LANTERN, 0, EAVES - 0.45, MIDDLE, { glow: true });
+  k.deco(0.3, 0.3, 0.3, LANTERN, 0, EAVES - 0.3, MIDDLE, { glow: true });
   k.lamps.push({ x: 0, y: EAVES - 0.6, z: MIDDLE, i: 7 });
 }
 

@@ -76,7 +76,8 @@ export class Rendition {
     }
     this.wearsTraced = traced;
     // The lightweight composite also runs on Auto. Only traced daylight draws reflections.
-    if (!low) this.composite ??= new ContactShading(night, !!outlook.world?.heavens, !!waters.sea);
+    if (!low)
+      this.composite ??= new ContactShading(night, !!outlook.world?.heavens, !!waters.sea, this.o.cam.reversedDepth);
     this.level = level;
     const cloudy = outlook.polar || (!night && !low);
     seen.weatherMap.value = cloudy ? (this.clouds ??= cloudNoise()) : null;

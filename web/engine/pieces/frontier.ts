@@ -252,7 +252,7 @@ piece('Cover and props', 'ground', 'Horse trough', {}, k => {
   for (const s of both) k.deco(0.1, 0.72, 0.86, DARK, s * 0.8, 0, 0);
   k.deco(0.14, 1.2, 0.14, IRON, 1.25, 0, 0);
   k.deco(0.4, 0.1, 0.1, IRON, 1.05, 0.95, 0);
-  k.deco(0.08, 0.08, 0.6, IRON, 1.25, 1.2, 0.2, { rx: 0.5 });
+  k.deco(0.08, 0.08, 0.6, IRON, 1.25, 1.08, 0.2, { rx: 0.5 });
 });
 piece('Furniture', 'ground', 'Bar counter', { l: num(6, 2, 10) }, (k, v) => {
   counter(k, v.l);

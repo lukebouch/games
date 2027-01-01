@@ -29,6 +29,8 @@ export type Aim = {
   say: string;
 };
 export type Circle = { x: number; z: number; r: number };
+/** As much of the field as is shown in a small map that fills its corner: `r` metres each way from a place. */
+export type Near = Circle;
 
 type Box = [x: number, y: number, w: number, h: number];
 /** How the field lies on the canvas, north up. */
@@ -61,12 +63,13 @@ const AIM_ROOM = 1.12;
 const RING = '#ff3d7f';
 const PALE = '#f4ecd6';
 
-export abstract class FieldMap<Frame extends { dots: Dot[]; aim?: Aim }> {
+/** Each field as it was last drawn from above, for every map of it. */
+const BASES = new WeakMap<World, HTMLCanvasElement>();
+
+export abstract class FieldMap<Frame extends { dots: Dot[]; aim?: Aim; near?: Near }> {
   readonly root: HTMLDivElement;
   private canvas = document.createElement('canvas');
   protected g = this.canvas.getContext('2d')!;
-  private base: HTMLCanvasElement | null = null;
-  private baseOf: World | null = null;
   private lastDraw = 0;
 
   constructor(parent: HTMLElement, cls: string) {
@@ -85,22 +88,6 @@ export abstract class FieldMap<Frame extends { dots: Dot[]; aim?: Aim }> {
   /** Marks everything on the field, which is drawn already. */
   protected abstract mark(plan: Plan, f: Frame, now: number): void;
 
-  /** The field drawn once, from above with every roof on. */
-  private bake(w: World) {
-    if (this.baseOf === w && this.base) return this.base;
-    const k = Math.min(BASE_SCALE, BASE_SIZE / Math.max(w.w, w.d));
-    const c = this.base ?? document.createElement('canvas');
-    c.width = Math.ceil(w.w * k);
-    c.height = Math.ceil(w.d * k);
-    const g = c.getContext('2d')!;
-    g.setTransform(k, 0, 0, k, (w.w / 2) * k, (w.d / 2) * k);
-    drawWorld(g, w, 999, -999, 1 / k);
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    this.base = c;
-    this.baseOf = w;
-    return c;
-  }
-
   draw(w: World, f: Frame) {
     const wasHidden = this.root.hidden;
     this.root.hidden = false;
@@ -117,13 +104,13 @@ export abstract class FieldMap<Frame extends { dots: Dot[]; aim?: Aim }> {
       canvas.width = width;
       canvas.height = height;
     }
-    const base = this.bake(w);
-    const plan = planOf(g, w, width, height, dpr, f.aim);
+    const base = bake(w);
+    const plan = planOf(g, w, width, height, dpr, f);
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, width, height);
     g.imageSmoothingEnabled = true;
     g.save();
-    if (f.aim) {
+    if (f.aim || f.near) {
       g.beginPath();
       g.rect(...plan.shown);
       g.clip();
@@ -140,22 +127,38 @@ export abstract class FieldMap<Frame extends { dots: Dot[]; aim?: Aim }> {
   }
 }
 
-/** The whole field, or while aiming only what can be reached, around them. */
+/** The field drawn once, from above with every roof on. */
+function bake(w: World) {
+  const had = BASES.get(w);
+  if (had) return had;
+  const k = Math.min(BASE_SCALE, BASE_SIZE / Math.max(w.w, w.d));
+  const c = document.createElement('canvas');
+  c.width = Math.ceil(w.w * k);
+  c.height = Math.ceil(w.d * k);
+  const g = c.getContext('2d')!;
+  g.setTransform(k, 0, 0, k, (w.w / 2) * k, (w.d / 2) * k);
+  drawWorld(g, w, 999, -999, 1 / k);
+  BASES.set(w, c);
+  return c;
+}
+
+/** The whole field, or only what is near somebody, or while aiming what can be reached, around them. */
 function planOf(
   g: CanvasRenderingContext2D,
   w: World,
   width: number,
   height: number,
   dpr: number,
-  aim: Aim | undefined,
+  { aim, near }: { aim?: Aim; near?: Near },
 ): Plan {
-  const pad = MARGIN * Math.min(width, height);
-  const r = aim ? aim.reach * AIM_ROOM : 0;
+  const pad = near ? 0 : MARGIN * Math.min(width, height);
+  const mid = near ?? (aim && { ...aim.from, r: aim.reach * AIM_ROOM });
+  const r = mid?.r ?? 0;
   // A square, slid back over the field near its edge, so that it is always full where the field allows.
   const keep = (v: number, half: number) => (half > r ? Math.max(-half + r, Math.min(half - r, v)) : 0);
-  const midX = aim ? keep(aim.from.x, w.w / 2) : 0;
-  const midZ = aim ? keep(aim.from.z, w.d / 2) : 0;
-  const s = aim
+  const midX = mid ? keep(mid.x, w.w / 2) : 0;
+  const midZ = mid ? keep(mid.z, w.d / 2) : 0;
+  const s = mid
     ? Math.min(width - pad * 2, height - pad * 2) / (2 * r)
     : Math.min((width - pad * 2) / w.w, (height - pad * 2) / w.d);
   const ox = width / 2 - (midX + w.w / 2) * s;
@@ -164,10 +167,10 @@ function planOf(
   return {
     g,
     s,
-    u: dpr * 1.5,
+    u: dpr * (near ? 1.05 : 1.5),
     dpr,
     all,
-    shown: aim ? [width / 2 - r * s, height / 2 - r * s, 2 * r * s, 2 * r * s] : all,
+    shown: mid ? [width / 2 - r * s, height / 2 - r * s, 2 * r * s, 2 * r * s] : all,
     x: metres => ox + (metres + w.w / 2) * s,
     y: metres => oy + (metres + w.d / 2) * s,
   };

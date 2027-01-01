@@ -94,10 +94,10 @@ piece('Landmarks', 'ground', 'Conch light', {}, k => {
   ] as const)
     k.off(w, 0.7, w, c, 0, HIGH + y, 0);
   // The light itself is a pearl.
-  k.off(1.5, 0.9, 1.5, BAND, 0, HIGH, 0.7);
+  k.off(1.5, 1, 1.5, BAND, 0, HIGH, 0.7);
   for (const t of [0, TAU / 8]) k.deco(1.3, 1.3, 1.3, '#fff6d8', 0, HIGH + 1, 0.7, { ry: t, glow: true });
   k.lamps.push({ x: 0, y: HIGH + 2.8, z: 0.7, i: 14 });
-  k.lamp(0, 5.6, 2, 7);
+  k.lamp(0, 5.8, 2, 7);
   // Somebody keeps house in the hall.
   k.off(1.2, 0.9, 3, BAND, -4.6, 1, -1);
   k.off(2.4, 0.6, 1.1, '#5fb7b0', 3.6, 1, -3.4);

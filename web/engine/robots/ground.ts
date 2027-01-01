@@ -17,8 +17,7 @@ export class Ground {
     this.rnd = rnd;
   }
   at(node: number): Spot {
-    const { nav } = this.guide;
-    return { x: nav.x[node], y: nav.y[node], z: nav.z[node] };
+    return this.guide.nav.at(node);
   }
   /** Where to stand to be there, or failing that anywhere. */
   node(s: Spot): number {
@@ -48,7 +47,7 @@ export class Ground {
   somewhere(b: Spot): number {
     const { nav } = this.guide;
     let best = this.any();
-    for (let i = 0; i < 6 && Math.hypot(nav.x[best] - b.x, nav.z[best] - b.z) < 12; i++) best = this.any();
+    for (let i = 0; i < 6 && Math.hypot(nav.x(best) - b.x, nav.z(best) - b.z) < 12; i++) best = this.any();
     return best;
   }
   /** A place `far` metres from someone, looked at from where they are, that they can be sent to, or -1. */
@@ -63,8 +62,8 @@ export class Ground {
       const a = this.rnd() * 6.283;
       const d = 2 + this.rnd() * 5;
       const node = nodeAt(nav, b.x + Math.cos(a) * d, b.y, b.z + Math.sin(a) * d, 0.8);
-      if (node < 0 || !good[node] || Math.abs(nav.y[node] - b.y) >= 1.5) continue;
-      if (!sees(this.world, from.x, from.y, from.z, nav.x[node], nav.y[node] + 1, nav.z[node])) return node;
+      if (node < 0 || !good[node] || Math.abs(nav.y(node) - b.y) >= 1.5) continue;
+      if (!sees(this.world, from.x, from.y, from.z, nav.x(node), nav.y(node) + 1, nav.z(node))) return node;
     }
     return -1;
   }

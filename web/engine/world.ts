@@ -311,6 +311,8 @@ export type Car = Extract<Mechanism, { kind: 'train' }>;
 export type Post = { x: number; z: number; r: number; y0: number; y1: number };
 export type Floor = Bounds & { slick?: number };
 export type World = WorldData & {
+  /** Ground reserved for objects drawn during play, where grass and flowers must not grow through them. */
+  mown?: readonly (readonly [x: number, y: number, z: number, radius: number])[];
   /**
    * For one match with more on the map than the map has: the map's own world, whose boxes and ladders come first in
    * this one's.

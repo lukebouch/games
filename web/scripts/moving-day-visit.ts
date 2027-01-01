@@ -266,7 +266,9 @@ try {
   await shot(p, 'shelf');
   await press(card);
   await press(p.locator('#gear'));
-  for (const k of keys) await p.locator('#rules').getByLabel(SETTINGS[k].label).selectOption(args[k]);
+  const address = SETTINGS.house.options.find(([value]) => value === Number(args.house))![1];
+  await press(p.locator('#first button').filter({ has: p.getByText(address, { exact: true }) }));
+  for (const k of keys) if (k !== 'house') await p.locator('#rules').getByLabel(SETTINGS[k].label).selectOption(args[k]);
   await press(p.locator('#closerules'));
   await lessons(p);
   const camera = args.watch ? await open(browser, url + '/?watch#' + await p.locator('#code').textContent()) : host;

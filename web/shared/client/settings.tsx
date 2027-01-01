@@ -125,11 +125,11 @@ export const LiveFields = ({ s, room, g }: In & { g: Manifest }) => (
 
 /** The setting asked before the others, such as the mode: a button for each choice. */
 function First({ s, room, g: { info, first } }: In & { g: Manifest }) {
-  const { setting: k, about } = first!;
+  const { setting: k, about, pictures } = first!;
   const host = mayChange({ s, room });
   const n = headcount(room);
   return (
-    <div id="first" role="group" aria-labelledby="ruleshead">
+    <div id="first" class={pictures && 'pictured'} role="group" aria-labelledby="ruleshead">
       {optionsFor(info.settings[k], room.settings).map(o => {
         const on = room.settings[k] === o[0];
         const small = tooFew(o, n);
@@ -142,6 +142,7 @@ function First({ s, room, g: { info, first } }: In & { g: Manifest }) {
             disabled={!host}
             onClick={() => choose(s, info, k, o[0])}
           >
+            {pictures?.[o[0]] && <img src={pictures[o[0]]} alt="" loading="lazy" />}
             <b>{o[1]}</b>
             <span>{small ? `Seats ${o[2]}, the rest watch` : about[o[0]]}</span>
           </button>
@@ -192,7 +193,10 @@ export function GameSettings({
     ),
     [same([room.settings, host]), tooSmall(info, n)],
   );
-  const chosen = first && info.settings[first.setting].options.find(o => o[0] === room.settings[first.setting])?.[1];
+  const chosen =
+    first &&
+    !first.pictures &&
+    info.settings[first.setting].options.find(o => o[0] === room.settings[first.setting])?.[1];
   return (
     <dialog
       id="rules"

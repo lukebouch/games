@@ -29,10 +29,12 @@ export type ServerUnderTest = {
 
 /** Opens the locked games on it. */
 export const GAME_CODE = 'LOADTEST';
+/** Only this runner's logs. Other load tests may share the temporary directory. */
+export const LOG_PREFIX = 'load-test-' + process.pid + '-';
 
 /** `threads` are those it runs rooms on, or 0 for the one with the connections. */
 export async function serve(threads = 0): Promise<ServerUnderTest> {
-  const logs = mkdtempSync(join(tmpdir(), 'load-test-'));
+  const logs = mkdtempSync(join(tmpdir(), LOG_PREFIX));
   // Only what it needs: a TURN key or a real log folder in this shell is nothing to do with it.
   const child = spawn(process.execPath, [`--max-old-space-size=${HEAP}`, '--import', PROBE, MAIN], {
     env: {

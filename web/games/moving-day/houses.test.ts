@@ -85,3 +85,17 @@ for (const h of HOUSES) {
     }
   });
 }
+
+test('either wing of the Orangery can get downstairs and outside without going through the other', () => {
+  const h = HOUSES.find(h => h.name === 'The Orangery')!;
+  assert.ok(h);
+  const goal = { x: h.truck.x+3, y:h.truck.y };
+  for (const side of [-1,1]) {
+    const steps = h.ground.find(g => g.kind === 'stairs' && (g.x0-11)*side>0)!;
+    assert.ok(steps);
+    const start = { x:(steps.x0+steps.x1)/2, y:3.5 };
+    const way = route(h,start,goal);
+    assert.ok(way.some(p => inside(steps,p.x,p.y)));
+    for (const p of way) if (p.y<13.5) assert.ok((p.x-11)*side>0,JSON.stringify(p));
+  }
+});

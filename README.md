@@ -265,6 +265,7 @@ All three share one ocean. Only the selected island is playable in each match. T
 
 One to sixteen movers empty a house together before the truck leaves. A crew of nine or more, robots included, gets a bigger job: two houses side by side, about twice the furniture and a truck twice as long. The customer takes broken windows and battered furniture out of the pay.
 
+- In The Orangery, split the crew between two staircases, carry a load straight out of either wing or meet on the orange tiles in the courtyard. The big windows cost $60 each if you take a shortcut.
 - Walk with WASD or the arrows. Space, E or a click grabs or lets go. Shift, F or right-click heaves. Q and R or the mouse wheel turn what you carry.
 - On a controller walk with the left stick or D-pad, grab with A, heave with X or RT and turn with LB or RB. On touch screens drag on the left to walk and tap Grab or Heave on the right. Turn appears when you carry something alone.
 - Take opposite ends of a sofa. A second pair of hands makes it quicker to move. Hold Heave with a small thing and let go to throw it. Leave it at rest in the truck for it to count.

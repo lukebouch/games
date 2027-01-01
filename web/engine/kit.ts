@@ -1,5 +1,6 @@
 // Pieces maps are built from. x, z is a piece's middle and y its bottom unless said otherwise, and w, d its size along
 // x and z.
+import { finish, isWork } from '../kit/steps.ts';
 import { cloudsBeyond, fenceIn, treesBeyond } from './kit/beyond.ts';
 import { Buildings } from './kit/buildings.ts';
 import { EARTH } from './kit/ground.ts';
@@ -177,6 +178,10 @@ export class Kit extends Buildings {
    * `y`. Keep x and z to whole metres for anything that digs.
    */
   placed(x: number, y: number, z: number, turn: number, f: () => void) {
+    finish(this.placedInSteps(x, y, z, turn, f));
+  }
+  /** The same, pausing wherever `f` does. Nothing else may be built meanwhile. */
+  *placedInSteps(x: number, y: number, z: number, turn: number, f: () => void): Generator<void, void> {
     if (this.frame) throw new Error('Already placing something');
     const spans = [this.boxes, this.panels, this.ladders, this.waters, this.airs, this.bases, this.lifts];
     const spots = [this.lamps, this.flags, this.spawns, this.scattered, this.stands, this.axles, this.marks];
@@ -188,7 +193,8 @@ export class Kit extends Buildings {
     const at = { x, y, z, turn: ((turn % 4) + 4) % 4 };
     this.frame = at;
     try {
-      f();
+      const more: unknown = f();
+      if (isWork(more)) yield* more;
     } finally {
       this.frame = null;
     }
@@ -216,13 +222,19 @@ export class Kit extends Buildings {
   }
   /** The finished map: fills in roofs, timbers, the fence and what is beyond it. */
   done(): World {
+    return finish(this.doneInSteps());
+  }
+  /** The same, in a few steps. */
+  *doneInSteps(): Generator<void, World> {
     this.settle();
     const { name, soil = EARTH, turf, palette = SUNNY, land, ground, undergrowth, deep } = this.o;
     const { w, d, hill, lie } = this;
     if (!hill) throw new Error(`${name} has no hill`);
     const cap = Array.from({ length: w * d }, (_, c) => this.dug[c] ?? this.colour(c));
+    yield;
     this.closeRoofs();
     this.propRoofs();
+    yield;
     fenceIn(this, w, d, land?.fence);
     const rnd = (a: number, b: number) => this.rnd(a, b);
     const trees = treesBeyond(w, d, rnd);

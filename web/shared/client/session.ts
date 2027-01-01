@@ -21,7 +21,8 @@ import { hostName, moved } from './facts.ts';
 import { Views, type ViewMsg } from './views.ts';
 
 export type Ports = {
-  open: () => Socket;
+  /** `small` asks for one that is compressed, which costs the server more. */
+  open: (small: boolean) => Socket;
   /** Seconds. */
   now: () => number;
   later: (run: () => void, ms: number) => void;
@@ -33,6 +34,8 @@ export type Ports = {
   clock: { reset: () => void; sample: (sent: number, server: number) => void };
   /** An update is being applied now, so a connection lost is the server restarting. */
   updating?: () => boolean;
+  /** Whether what is on screen can carry on over another connection, unnoticed. */
+  lasting?: () => boolean;
 };
 /** What the page does about it. `changed` comes last, whenever there is something new to draw. */
 export type Hooks = {
@@ -80,6 +83,8 @@ const WEAK = 1.5;
 const DEAD = 6;
 /** Seconds the server may take to answer before the connection is shown as slow. */
 const SLUGGISH = 0.25;
+/** Seconds longer than at best that an answer takes once more is on its way here than the network carries. */
+const BEHIND = 0.3;
 /** Seconds between telling the server that they are still doing things. */
 const ACTIVE = 30;
 
@@ -125,6 +130,12 @@ export class Session {
   private asked = 0;
   /** When it was last asked. */
   private pinged = 0;
+  /** The least an answer took on this connection, and how much longer than that the last one did. */
+  private quickest = Infinity;
+  private late = 0;
+  /** Whether this page asks for compressed connections, and whether it has asked for one instead of this one. */
+  private small = false;
+  private shrinking = false;
   private tries = 0;
   /** When they last did anything, and when the server was last told how long ago that was. */
   private active = 0;
@@ -272,9 +283,39 @@ export class Session {
   private connect() {
     if (this.incompatible) return;
     if (this.isTv) this.tvReturn = this.code;
-    this.link.connect();
+    this.link.connect(this.small);
+    this.opened();
+  }
+  private opened() {
+    this.quickest = Infinity;
+    this.late = 0;
+    this.shrinking = false;
     this.asked = this.pinged = this.ports.now();
     this.watch(this.link.mark());
+  }
+  /**
+   * Answers wait behind the views before them, so on a network that is too slow for those each takes longer than the
+   * last. After a stall it is the other way round, and somewhere far away they all take as long. Only players move, whose
+   * place is kept for them: a viewer could find the room full.
+   */
+  private measure(took: number) {
+    const { late } = this;
+    this.quickest = Math.min(this.quickest, took);
+    this.late = took - this.quickest;
+    if (this.late < BEHIND || this.small || this.shrinking || this.spectating) return;
+    if (this.room?.phase !== 'match' || !this.ports.lasting?.()) return;
+    if (late < BEHIND || this.late < late) {
+      // Not sure yet, so it asks again sooner than it would.
+      const here = this.link.mark();
+      return this.ports.later(() => {
+        if (here()) this.sync();
+      }, 250);
+    }
+    this.shrinking = true;
+    this.link.shrink(() => {
+      this.small = true;
+      this.opened();
+    });
   }
   private watch(here: () => boolean, deferred = 0) {
     const scheduled = this.ports.now();
@@ -315,6 +356,7 @@ export class Session {
     const was = this.shownPing;
     if (took >= 0) this.ping = this.ping ? this.ping * 0.75 + took * 0.25 : took;
     if (this.shownPing !== was) this.hooks.changed();
+    this.measure(took);
   }
   /** The ping in steps of 50 ms, while it is shown. */
   private get shownPing() {

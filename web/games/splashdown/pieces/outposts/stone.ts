@@ -27,7 +27,8 @@ export function weathered(
     const w = 0.6 + 0.6 * hash(i, seed, 143);
     const c = hash(i, seed, 144) < moss ? MOSS[i % 3] : cs[i % cs.length];
     if (skip(u, y)) continue;
-    k.deco(along ? w : 0.08, 0.42, along ? 0.08 : w, c, along ? u : s * v, y, along ? s * v : u);
+    const depth = 0.08 + (i % 4) * 0.018;
+    k.deco(along ? w : depth, 0.42, along ? depth : w, c, along ? u : s * v, y, along ? s * v : u);
   }
 }
 

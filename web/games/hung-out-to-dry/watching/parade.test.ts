@@ -22,6 +22,15 @@ test('whoever won leads it: one, all who tied, or a side together', () => {
   );
   assert.deepEqual(champions([flier(1, 0), flier(2, 0)], []), []);
 });
+test('the faster pilot leads the rally parade alone with a clear tail', () => {
+  const pilots = [1, 2, 3].map(id => ({ ...flier(id, 15), rally: { last: 73 - id, since: 50, best: 47 } }));
+  const parade = new Parade(pilots, []);
+  assert.equal(parade.lead, 3);
+  assert.equal(parade.front, 1);
+  assert.equal(parade.line(3), '');
+  pilots[0].rally.last = pilots[2].rally.last;
+  assert.equal(new Parade(pilots, []).front, 2);
+});
 test('they trail what they delivered, as much as a line holds, and nobody else trails any', () => {
   const p = new Parade([flier(1, 44), flier(2, 3)], []);
   assert.equal(p.lead, 1);

@@ -53,4 +53,9 @@ const IN_MENU = {
   pad: 'The stick moves, A chooses, B closes.',
   touch: 'Tap Close when you are done.',
 };
-export const hint = (inMenu: boolean) => forDevice(inMenu ? IN_MENU : PLAYING);
+const SHORT = {
+  keys: 'WASD moves · Click uses · E opens bag · Space jumps',
+  pad: 'RT uses · LT wears · Y opens bag · A jumps',
+  touch: PLAYING.touch,
+};
+export const hint = (inMenu: boolean, short = false) => forDevice(inMenu ? IN_MENU : short ? SHORT : PLAYING);

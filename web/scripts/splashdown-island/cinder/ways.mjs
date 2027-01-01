@@ -1,6 +1,12 @@
 // The ways about Cinder Peak, and how they are cut into the land.
 import { curve, lerp, near, smooth } from '../sums.mjs';
 import { FLOOR, RIM, boxOf, cellOf, cells, crest, fromBreach, round } from './land.mjs';
+import { SITES } from './sites.mjs';
+
+const bridges = SITES.filter(s => s.piece === 'rim-bridge');
+// Leave the notch below the rope bridge open. Otherwise the path builds an embankment through the planks.
+const onBridge = (way, x, z) =>
+  way.high && bridges.some(s => Math.abs(x - s.x) < s.set.l / 2 && Math.abs(z - s.z) < s.set.w / 2 + 2.5);
 
 // A road takes a buggy or a cart, dirt too, and a trail only feet. A third number is how high it is there.
 const rim = (from, to, n = 12) =>
@@ -326,6 +332,7 @@ function lay({ H, inland, wet, lava, trail, steep, crag }, way) {
     if (m.off > half + skirt) continue;
     if (!Number.isNaN(wet[c])) continue;
     const to = lerp(m.p[2], m.q[2], m.u);
+    if (onBridge(way, x, z)) continue;
     // Never undercuts one that is there already.
     if (m.off > half && trail[c]) continue;
     if (crag[c] && m.off > half + 0.4) continue;

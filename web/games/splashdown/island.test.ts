@@ -41,7 +41,7 @@ function ground(x: number, z: number) {
       const Z = z + r * Math.sin(a);
       const y = groundAt(world, X, Z);
       const q = nodeAt(nav, X, y, Z, 0.75);
-      if (q >= 0 && !nav.off[q] && !nav.low[q] && !nav.wet[q] && Math.abs(nav.y[q] - y) < 0.1) return q;
+      if (q >= 0 && !nav.off[q] && !nav.low[q] && !nav.wet[q] && Math.abs(nav.y(q) - y) < 0.1) return q;
     }
   }
   return -1;
@@ -88,7 +88,7 @@ test('all loot lies on a dry floor with room to stand, and can be walked to and 
     assert.ok(fits(world, x, y + 0.01, z), `no room at ${at(l)}`);
     assert.ok(floored(x, y, z), `no floor at ${at(l)}`);
     assert.equal(waterAt(world, x, y, z), undefined, `under water at ${at(l)}`);
-    assert.ok(q >= 0 && Math.abs(nav.y[q] - y) < 0.3, `nowhere to stand at ${at(l)}`);
+    assert.ok(q >= 0 && Math.abs(nav.y(q) - y) < 0.3, `nowhere to stand at ${at(l)}`);
     assert.ok(there[q], `no way to ${at(l)}`);
     assert.ok(back[q], `no way back from ${at(l)}`);
   }
@@ -286,13 +286,13 @@ test('every dock, stand, shed, ramp, balloon, zip line, cable car and cannon on 
     Math.min(...PLACES.filter(p => p.sea).map(p => Math.hypot(p.x - x, p.z - z) - p.r)) < 0 ||
     Math.hypot(x - 126, z + 254) < 20;
   const walked = (x: number, y: number, z: number, r: number, up: number) => {
-    for (let i = 0; i < nav.x.length; i++) {
+    for (let i = 0; i < nav.count; i++) {
       if (
         there[i] &&
         back[i] &&
         !nav.off[i] &&
-        Math.abs(nav.y[i] - y) < up &&
-        Math.hypot(nav.x[i] - x, nav.z[i] - z) < r
+        Math.abs(nav.y(i) - y) < up &&
+        Math.hypot(nav.x(i) - x, nav.z(i) - z) < r
       )
         return true;
     }

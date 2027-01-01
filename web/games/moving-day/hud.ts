@@ -9,6 +9,7 @@ import { target, type World } from './physics.ts';
 import { heightAt, truck, type Point } from './house.ts';
 import { HOUSES } from './houses/index.ts';
 import { dims, need, spec } from './items.ts';
+import { reserve, type Space } from './tags.ts';
 import { coverage } from './broadcast.ts';
 import { invoice } from './invoice.ts';
 import type { Project } from './scene.ts';
@@ -98,20 +99,18 @@ export function hud(ctx: Context<Settings, Input>) {
     if (cls.includes('md-name') || cls === 'md-pips' || cls === 'md-stuck') {
       const box = bounds.get(node), half = Math.ceil((box?.inlineSize ?? 200) / 2) + 3;
       const tall = Math.ceil(box?.blockSize ?? 34) + (cls === 'md-stuck' ? 12 : 5);
-      const down = cls === 'md-pips';
-      if (down) p.y += tall;
-      // All anchors are bottom centre. Each pass clears at least one obstacle.
-      for (let i = 0; i < occupied.length; i++) {
-        const hit = occupied.find(q => Math.abs(q.x - p.x) < half + q.half && p.y > q.top && p.y - tall < q.bottom);
-        if (!hit) break;
-        p.y = down ? hit.bottom + tall + 1 : hit.top - 1;
-      }
-      occupied.push({ x: p.x, half, top: p.y - tall, bottom: p.y });
+      const kind = cls === 'md-pips' ? 'below' : cls === 'md-stuck' ? 'above' : cls === 'md-name' ? 'name' : 'mine';
+      const y = reserve(occupied, p, half, tall, kind);
+      // Keep measuring a crowded name. It can return as soon as there's room.
+      const visibility = y === null ? 'hidden' : '';
+      if (node.style.visibility !== visibility) node.style.visibility = visibility;
+      if (y === null) return node;
+      p.y = y;
     }
     place(node, p);
     return node;
   }
-  const occupied: { x: number; half: number; top: number; bottom: number }[] = [];
+  const occupied: Space[] = [];
   function hintFor(s: string) {
     if (!ctx.spectating && s && !seen.has(s)) { seen.add(s); hint = s; until = v.time + 5; }
     if (v.time > until || v.phase === 'over') hint = '';
@@ -202,7 +201,9 @@ export function hud(ctx: Context<Settings, Input>) {
       edge('truck', project(tail + 1, h.truck.y, 1), 'Truck');
       if (me && !me.cab && !w.truck.go && Math.hypot(me.x - door.x, me.y - door.y) <= CAB_REACH)
         tag('cab', 'md-pips', v.driver ? 'Pull driver out' : me.lock ? 'Locked ' + Math.ceil(me.lock) : v.keys ? 'Grab to drive' : 'Load half or wait for 0:45', project(door.x, door.y, 2.6));
-      for (const m of w.movers) {
+      // Your own name gets the nearest spot. Other players come before robots.
+      const order = (m: World['movers'][number]) => m===me ? 0 : m.id>0 ? 1 : 2;
+      for (const m of w.movers.toSorted((a,b)=>order(a)-order(b))) {
         if (m.wet) continue;
         const p = m.cab ? project(door.x, door.y, 2.8) : project(m.x, m.y, m.z + (m.flat ? .5 : 1.55));
         const node = tag('m' + m.id, m === me ? 'md-name md-me' : 'md-name', names.get(m.id) ?? '', p);

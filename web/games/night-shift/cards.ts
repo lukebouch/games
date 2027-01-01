@@ -6,7 +6,8 @@ import { nameOf } from './names.ts';
 import { COOP, OVER, type Input, type Report, type Settings } from './rules.ts';
 import type { Snap } from './snap.ts';
 import type { Context } from '../../kit/game.ts';
-import { mmss } from '../../kit/format.ts';
+import { isRobot } from '../../kit/robots.ts';
+import { mmss, plural } from '../../kit/format.ts';
 import { device, forDevice } from '../../kit/input/device.ts';
 import { mount } from '../../kit/ui/mount.ts';
 import { Icon, Scores, h } from '../../kit/ui/parts.ts';
@@ -17,6 +18,7 @@ type Night = {
   target: number;
   /** Whether there are several raccoons. */
   many: boolean;
+  robots: number;
   /** What they play with, so the words are drawn again when that changes. */
   with: string;
 };
@@ -66,10 +68,10 @@ export function cards(ctx: Context<Settings, Input>, room: HTMLElement, input: C
   intro.show(null);
   report.show(null);
 
-  const withName = (r: Report['rows'][number]): Row => ({
+  const withName = (r: Report['rows'][number], v: Snap['v']): Row => ({
     ...r,
     who: r.id ? nameOf(ctx, r.id) : 'Night manager',
-    color: ctx.players().find(p => p.id === r.id)?.color ?? 6,
+    color: v.thieves.find(t => t.id === r.id)?.color ?? ctx.players().find(p => p.id === r.id)?.color ?? 6,
   });
   return function show({ v, own }: Snap) {
     // The near misses are shown first.
@@ -79,13 +81,14 @@ export function cards(ctx: Context<Settings, Input>, room: HTMLElement, input: C
       map: maps[v.map].name,
       target: v.target,
       many: v.thieves.length > 1,
+      robots: v.thieves.filter(t => isRobot(t.id)).length,
       with: device(),
     };
     intro.show(v.phase === 'intro' ? night : null);
     report.show(
       result && {
         ...result,
-        rows: result.rows.map(withName),
+        rows: result.rows.map(r => withName(r, v)),
         next: result.next ? nameOf(ctx, result.next) : '',
       },
     );
@@ -111,7 +114,9 @@ function introCard(ctx: Context<Settings, Input>, input: Controls, night: Night)
   }
 }
 
-function guardCard({ lights }: Settings, input: Controls, { map, target }: Night): Card {
+const crew = (n: number) => (n ? ` The crew includes ${plural(n, 'robot')}.` : '');
+
+function guardCard({ lights }: Settings, input: Controls, { map, target, robots }: Night): Card {
   const aiming = forDevice({
     keys: 'Aim it with the mouse, walk with WASD.',
     pad: 'Aim it with the right stick, walk with the left.',
@@ -122,19 +127,19 @@ function guardCard({ lights }: Settings, input: Controls, { map, target }: Night
   const cameras = forDevice({ keys: 'Q', pad: input.name('c'), touch: 'CCTV' });
   return {
     title: 'You are the guard',
-    words: `${map}. Keep the raccoons from stealing ${target} treasures before dawn.`,
+    words: `${map}. Keep the raccoons from stealing ${target} treasures before dawn.` + crew(robots),
     items: [
-      `Only your light shows what is there. ${aiming}`,
-      `${grab} grabs whatever is in front of you.`,
-      'Raccoons pose on empty plinths. Remember which were empty: grabbing real art stuns you.',
+      `Only your light reveals raccoons. ${aiming}`,
+      `Use ${grab} to catch a raccoon in front of you.`,
+      'Remember the empty plinths. Raccoons can pose there. Grabbing real art stuns you.',
       ...(lights
-        ? [`${light} lights your gallery. ${cameras} at the CCTV post shows every gallery twice per night.`]
+        ? [`Use ${light} to light your gallery. Use ${cameras} at the post to see every gallery twice a night.`]
         : []),
     ],
   };
 }
 
-function thiefCard({ decoys, rescue, guard }: Settings, input: Controls, { map, target, many }: Night): Card {
+function thiefCard({ decoys, rescue, guard }: Settings, input: Controls, { map, target, many, robots }: Night): Card {
   const [a, b, c] = [input.name('a'), input.name('b'), input.name('c')];
   const jail = () => {
     if (!rescue) return 'Getting caught is for good.';
@@ -145,7 +150,7 @@ function thiefCard({ decoys, rescue, guard }: Settings, input: Controls, { map, 
     words:
       guard === COOP
         ? `${map}. Sneak past the night manager and get ${target} treasures out together.`
-        : `${map}. Steal ${target} treasures between you.`,
+        : `${map}. Steal ${target} treasures between you.` + crew(robots),
     items: [
       `Hold ${a} beside a case to steal, then carry it to a green exit. A used exit jams for a while.`,
       `${b} beside an empty plinth turns you into a statue. ${b} again to hop down.`,

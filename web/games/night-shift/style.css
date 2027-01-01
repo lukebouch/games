@@ -337,3 +337,25 @@
     columns: 1;
   }
 }
+
+/* Give the time, thefts and arrests a full line on smaller touch screens. */
+@media (max-width: 640px) {
+  .touch:not(.pad, [data-watching])[data-game='night-shift'] {
+    & #bar {
+      grid-template-columns: 1fr;
+      gap: 0.3rem;
+      padding-inline: 0.35rem;
+    }
+    & #clock {
+      justify-self: center;
+      grid-column: 1;
+      grid-row: 2;
+      font-size: 0.96rem;
+    }
+    & #tools {
+      justify-self: center;
+      grid-column: 1;
+      grid-row: 1;
+    }
+  }
+}

@@ -2,6 +2,7 @@ import * as pictures from './pictures.ts';
 import {
   CAMERA_TIME,
   COOP,
+  PRACTICE,
   GRAB_STATUE,
   GRAB_THIEF,
   JAM,
@@ -18,9 +19,11 @@ import type { Step, Tutorial } from '../../shared/client/tutorial.ts';
 
 export const tutorial = (s: Settings): Tutorial => ({
   goal:
-    (s.guard === COOP
-      ? 'You’re all raccoons. A robot badger guards the museum. '
-      : 'One badger guards a dark museum with a flashlight. Everyone else is a raccoon. ') +
+    (s.guard === PRACTICE
+      ? 'Practice with the flashlight. Play alone as the guard against three robot raccoons, or take turns guarding with friends. '
+      : s.guard === COOP
+        ? 'You’re all raccoons. A robot badger guards the museum. '
+        : 'One badger guards a dark museum with a flashlight. Everyone else is a raccoon. ') +
     '**The raccoons win if they carry enough treasure out. The guard wins by locking up every raccoon at the ' +
     `same time, or by lasting ${s.time / 60} minutes until dawn.**`,
   controls: controls(s),
@@ -75,12 +78,14 @@ const twoSides = (s: Settings): Step[] => [
   {
     title: 'Who’s who',
     text:
-      s.guard === COOP
-        ? 'The night manager guards every night. You all play on the same side and every treasure you carry out counts toward one goal.'
-        : s.guard
-          ? 'A random player is the guard in each match. Everyone else is a raccoon.'
-          : 'Players take turns being the guard, one match at a time, so everyone gets a turn. If you play alone, ' +
-            'a robot is the guard.',
+      s.guard === PRACTICE
+        ? 'You guard alone against three robot raccoons. With friends, take turns guarding. Robots fill in until three raccoons are playing.'
+        : s.guard === COOP
+          ? 'The night manager guards every night. You all play on the same side and every treasure you carry out counts toward one goal.'
+          : s.guard
+            ? 'A random player is the guard in each match. Everyone else is a raccoon.'
+            : 'Players take turns being the guard, one match at a time, so everyone gets a turn. If you play alone, ' +
+              'a robot is the guard.',
     picture: pictures.sides,
   },
   {

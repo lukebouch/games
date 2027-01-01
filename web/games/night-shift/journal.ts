@@ -1,6 +1,7 @@
 // Everything that happens in a night, written down as it goes, to work out afterwards how it went and above all how the
 // night manager guarded.
-import { COOP, JAM, lootName, type GameEvent } from './rules.ts';
+import { isRobot } from '../../kit/robots.ts';
+import { COOP, PRACTICE, JAM, lootName, type GameEvent } from './rules.ts';
 import type { NightManager } from './robot.ts';
 import type { NightMatch } from './match.ts';
 import { TICK } from '../../shared/protocol.ts';
@@ -89,7 +90,7 @@ export class Journal {
       lights: !!s.lights,
       decoys: s.decoys,
       rescue: !!s.rescue,
-      guardBy: s.guard === COOP ? 'manager' : s.guard ? 'random' : 'turns',
+      guardBy: s.guard === PRACTICE ? 'practice' : s.guard === COOP ? 'manager' : s.guard ? 'random' : 'turns',
       bails: m.bails,
       size: [mu.W, mu.H],
       galleries: mu.galleries.map(([name, x, y, w, h]) => ({ name, from: [x, y], to: [x + w, y + h] })),
@@ -101,7 +102,12 @@ export class Journal {
       jail: at(mu.cell),
       post: at(mu.post),
       guard: { id: g.id, name: this.guardName, ...(!g.id && { robot: true }) },
-      raccoons: m.thieves.map(t => ({ id: t.id, name: m.seats.name(t.id), at: at(t) })),
+      raccoons: m.thieves.map(t => ({
+        id: t.id,
+        name: m.seats.name(t.id),
+        at: at(t),
+        ...(isRobot(t.id) && { robot: true }),
+      })),
     });
   }
 

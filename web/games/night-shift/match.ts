@@ -4,6 +4,8 @@ import {
   CAMERA_TIME,
   CLIP_TIME,
   COOP,
+  CREW,
+  PRACTICE,
   EXIT_REACH,
   FALL_AFTER,
   FILLED,
@@ -56,6 +58,8 @@ import { ledgerOf, type Ledger, type Side } from './ledger.ts';
 import { Footage } from './footage.ts';
 import { reportOf } from './report.ts';
 import { NightManager } from './robot.ts';
+import { isRobot } from '../../kit/robots.ts';
+import { robber } from './robber.ts';
 import { Journal } from './journal.ts';
 import type { Museum, Vec } from './map.ts';
 import { maps } from './maps/index.ts';
@@ -89,7 +93,7 @@ export class NightMatch implements GameMatch<View, Own, Input> {
   readonly target: number;
   settings: Settings;
   guard: Guard;
-  /** The raccoons. No robots play: when there is nobody to guard, the night manager does, and has no id. */
+  /** The raccoons. The night manager who covers for a guard has no id. */
   seats: Seats<Thief>;
   /** By plinth: the real statue's pose, or -1. Decoys are kept separately. */
   statues: number[];
@@ -110,6 +114,7 @@ export class NightMatch implements GameMatch<View, Own, Input> {
   private outbox: Heard[] = [];
   private bot = new NightManager();
   private botOn = false;
+  private crew: ReturnType<typeof robber>[] = [];
   private hurried = false;
   private report: Report | null = null;
   private ledger: Ledger;
@@ -139,11 +144,13 @@ export class NightMatch implements GameMatch<View, Own, Input> {
     this.botOn = !guardId;
 
     const exits = shuffle(this.museum.exits);
-    this.seats = new Seats(ctx, (id, color) => newThief(id, color, this.settings.decoys));
-    for (const p of active) {
-      if (p.id !== guardId)
-        Object.assign(this.seats.add(p.id, p.color), exits[(this.thieves.length - 1) % exits.length]);
+    this.seats = new Seats(ctx, (id, color) => newThief(id, color, this.settings.decoys), CREW);
+    for (const p of active) if (p.id !== guardId) this.seats.add(p.id, p.color);
+    if (this.settings.guard === PRACTICE) {
+      this.seats.staff(CREW.length - this.thieves.length);
+      this.crew = this.seats.robots.map(t => robber(t.id));
     }
+    this.thieves.forEach((t, i) => Object.assign(t, exits[i % exits.length]));
     this.target = haulFor(this.thieves.length, this.cases.length, this.settings.haul);
     this.bails = this.thieves.length === 1 && this.settings.rescue ? 1 : 0; // a lone thief has nobody to be rescued by
     // Some plinths in every museum are empty, so there is always somewhere to pose.
@@ -154,10 +161,10 @@ export class NightMatch implements GameMatch<View, Own, Input> {
     this.diary = new Journal(this, () => ({ bot: this.botOn ? this.bot : null, alarm: this.alarm }));
   }
 
-  /** The night manager guards in co-op and whenever someone plays alone. */
+  /** Guard practice rotates like a regular night but lets a lone player guard. */
   private pickGuard(ids: number[]) {
-    if (ids.length < 2 || this.settings.guard === COOP) return 0;
-    const id = this.settings.guard ? ids[Math.floor(Math.random() * ids.length)] : this.ledger.nextGuard(ids);
+    if (this.settings.guard === COOP || (ids.length < 2 && this.settings.guard !== PRACTICE)) return 0;
+    const id = this.settings.guard === 1 ? ids[Math.floor(Math.random() * ids.length)] : this.ledger.nextGuard(ids);
     this.ledger.guards(id);
     return id;
   }
@@ -201,7 +208,7 @@ export class NightMatch implements GameMatch<View, Own, Input> {
           id: t.id,
           name: this.nameOf(t.id),
           stats: {
-            Role: 'Raccoon',
+            Role: isRobot(t.id) ? 'Raccoon (robot)' : 'Raccoon',
             Status: t.jailed ? 'Jailed' : 'Free',
             Caught: t.caught,
             Freed: t.freed,
@@ -267,6 +274,7 @@ export class NightMatch implements GameMatch<View, Own, Input> {
     this.wearOff();
     this.ticks++;
     this.staffGuard();
+    for (const play of this.crew) play(this);
     if (this.botOn) this.moveGuard({ ...NO_INPUT, ...this.managerInput() });
     else this.drain(this.guard, i => this.moveGuard(i));
     for (const t of this.thieves) {
@@ -464,7 +472,7 @@ export class NightMatch implements GameMatch<View, Own, Input> {
    */
   private helperOf(t: Thief) {
     if (t.plinth >= 0 || t.carry !== fossil(this.museum) || t.strain >= FALL_AFTER) return undefined;
-    const isFree = (q: Thief) => q !== t && !q.jailed && q.plinth < 0 && q.carry < 0 && this.seats.connected(q.id);
+    const isFree = (q: Thief) => q !== t && !q.jailed && q.plinth < 0 && q.carry < 0 && this.seats.here(q.id);
     return this.thieves.find(q => isFree(q) && Math.hypot(q.x - t.x, q.y - t.y) <= TAIL && this.museum.clear(t, q));
   }
 
@@ -610,7 +618,7 @@ export class NightMatch implements GameMatch<View, Own, Input> {
   }
   private guardOfNextNight() {
     const room = this.ctx.players();
-    if (this.settings.guard || room.length < 2) return 0;
+    if ((this.settings.guard && this.settings.guard !== PRACTICE) || room.length < 2) return 0;
     return this.ledger.nextGuard(room.filter(p => p.connected).map(p => p.id));
   }
   private nameOf(id: number) {

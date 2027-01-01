@@ -151,7 +151,7 @@ export const SETTINGS = {
     ],
   },
   turrets: {
-    label: 'Turrets',
+    label: 'Shooting',
     value: 1,
     options: [
       [0, 'Off'],

@@ -290,7 +290,10 @@ test('it carries off whatever else is set down where it is rough, and leaves wha
   assert.equal(m.view().props.length, PROP);
   assert.ok(m.view().props[5] > 9);
 });
-test('robots on the shore make for higher ground in time, most of them', { timeout: 60_000 }, () => {
+test('robots on the shore make for higher ground in time, most of them', { timeout: 60_000 }, t => {
+  // Both learning the island and looking for routes stop at a wall-clock deadline. Let the same
+  // number of search steps finish each tick so machine load cannot change this seeded evacuation.
+  t.mock.method(performance, 'now', () => 0);
   const { m, go, wave } = setup({ fill: 3 });
   const robots = () => m.players.filter(p => p.alive && p.id !== 1);
   go(75);

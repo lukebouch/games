@@ -3,6 +3,7 @@ import { hash, type Kit } from '../../../../engine/kit.ts';
 import { chestAt, word } from '../../../../engine/pieces/parts.ts';
 import { num } from '../../../../engine/pieces/piece.ts';
 import { piece } from '../piece.ts';
+import { support } from '../supports.ts';
 import {
   BASALT,
   both,
@@ -43,7 +44,8 @@ function seismograph(k: Kit, z: number) {
     link(k, [-2 + i * 0.154, y, z + 0.73], [-2 + (i + 1) * 0.154, to, z + 0.73], 0.03, 0.05, '#d8402f');
     y = to;
   }
-  link(k, [0.6, 2.9, z + 1.3], [0.35, 1.7, z + 0.8], 0.07, 0.07, BRASS);
+  for (const s of both) link(k, [s * 2.25, 2.4, z + 0.7], [s * 1.65, 2.9, z + 1.3], 0.09, 0.09, BRASS);
+  link(k, [0.6, 2.9, z + 1.3], [0.35, 1.7, z + 0.73], 0.07, 0.07, BRASS);
   k.deco(3.4, 0.1, 0.1, BRASS, 0, 2.86, z + 1.3);
 }
 
@@ -112,12 +114,15 @@ piece('Landmarks', 'ground', 'Rumble station', {}, k => {
     disc(k, 'off', r, 0.72, i === 1 ? '#54c4d6' : i % 2 ? HULL2 : HULL, 0, H + 0.3 + i * 0.7, 0);
   }
   for (let i = 0; i < 5; i++)
-    k.deco(0.7, 0.8, 0.3, CORAL, 0, H + 0.5 + i * 0.72, 4.4 * Math.cos((i / 6) * 1.46) + 0.1, { rx: -i * 0.2 });
+    k.deco(0.7 - i * 0.025, 0.8, 0.3, CORAL, 0, H + 0.5 + i * 0.72, 4.4 * Math.cos((i / 6) * 1.46) + 0.1, {
+      rx: -i * 0.2,
+    });
   const top = H + 4.5;
   k.off(0.3, 6, 0.3, '#8d93a2', 0, top, 0);
   for (let i = 0; i < 4; i++)
     k.deco(2.4 - i * 0.5, 0.1, 0.1, i % 2 ? CORAL : HULL, 0, top + 2.4 + i * 0.9, 0, { ry: i * 0.8 });
   k.moving({ kind: 'rock', x: 0, y: top + 1.6, z: 0, yaw: 0, axis: 'up', swing: 1.2, rate: 0.4 }, () => {
+    k.deco(0.22, 0.22, 0.54, HULL2, 0, top + 1.5, 0.26);
     k.deco(2.2, 1.3, 0.16, HULL, 0, top + 1, 0.5);
     k.deco(1.4, 0.9, 0.2, TEAL, 0, top + 1.2, 0.56);
   });
@@ -150,7 +155,8 @@ piece('Landmarks', 'ground', 'Rumble station', {}, k => {
       { glow: true },
     );
   k.off(2, 0.8, 0.9, CREAM, 3.6, 0, 4.4);
-  k.deco(0.7, 0.5, 0.1, '#54c4d6', 3.6, 0.9, 4.2, { glow: true });
+  k.deco(0.7, 0.5, 0.1, '#54c4d6', 3.6, 0.8, 4.2, { glow: true });
+  for (const s of both) k.deco(0.14, 0.14, 1, TIMBER2, s * 1.8, 3.2, 6.45);
   k.deco(4.4, 0.9, 0.12, TEAL, 0, 2.7, 6.95);
   word(k, 'RUMBLE', 0, 3.1, 7.03, 0.13, CREAM);
   k.lamps.push({ x: 0, y: 2.8, z: 1.6, i: 9 });
@@ -251,6 +257,7 @@ piece('Buildings', 'ground', 'Bath house', {}, k => {
     // Screens to hide behind.
     k.off(3.2, 1.9, 0.14, CREAM, s * 4.6, deck, -s * (d / 2 - 0.4));
     for (let i = -1; i < 2; i++) k.deco(0.1, 1.9, 0.18, TIMBER2, s * 4.6 + i * 1.06, deck, -s * (d / 2 - 0.4));
+    for (const t of both) k.deco(0.05, 0.17, 0.05, INK, s * 3.4, deck + 2.83, t * (d / 2 - 0.3));
     lantern(k, s * 3.4, deck + 2.8, d / 2 - 0.3);
     lantern(k, s * 3.4, deck + 2.8, -d / 2 + 0.3, '#ff5a3a', false);
   }
@@ -278,18 +285,18 @@ piece('Landmarks', 'ground', 'Stone turtle', {}, k => {
   const SKIN = ['#7c8a78', '#6d7b6b', '#8a9785'];
   // The shell, a storey clear of the ground at each side, and hollow.
   for (const s of both) {
-    k.footing(9, 1.6, 1.2, SKIN[1], 0, 0, s * 4.6);
+    support(k, 9, 1.6, 1.2, SKIN[1], 0, s * 4.6);
     k.off(9, 1.2, 1.2, SHELL[0], 0, 1.6, s * 4.6);
     for (const x of [-4.6, 4.8]) {
-      k.footing(2.8, 1.1, 3, SKIN[0], x, 0, s * 5.6);
-      k.footing(2, 0.7, 2, SKIN[2], x + 1, 0, s * 7.2);
+      support(k, 2.8, 1.1, 3, SKIN[0], x, s * 5.6);
+      support(k, 2, 0.7, 2, SKIN[2], x + 1, s * 7.2);
     }
-    k.footing(1.2, 2.8, 3, SKIN[1], s * 5, 0, 3.1);
-    k.footing(1.2, 2.8, 2, SKIN[1], s * 5, 0, -3.6);
+    support(k, 1.2, 2.8, 3, SKIN[1], s * 5, 3.1);
+    support(k, 1.2, 2.8, 2, SKIN[1], s * 5, -3.6);
   }
   // Its belly, dry when it lies in shallow water, and a lower step for whoever swims to it.
-  k.footing(9, 0.3, 8, SKIN[2], 0, 0, 0);
-  k.footing(2.4, 0.2, 1.4, SKIN[2], -1.4, 0, 9.2);
+  support(k, 9, 0.3, 8, SKIN[2], 0, 0);
+  support(k, 2.4, 0.2, 1.2, SKIN[2], -1.4, 9.2);
   k.box(12.4, 0.6, 9.4, SHELL[1], 0, 2.8, 0);
   k.box(10.6, 0.5, 10.8, SHELL[0], 0, 2.85, 0);
   k.box(9.4, 0.5, 7.4, SHELL[2], 0, 3.4, 0);
@@ -307,7 +314,7 @@ piece('Landmarks', 'ground', 'Stone turtle', {}, k => {
   ])
     k.deco(1.5, 0.12, 1.5, '#8fae6a', x, Math.abs(z) > 1 ? 4.4 : 4.4, z, { ry: 0.78 });
   // Its head, out to the east with its eyes shut, and its tail.
-  k.footing(4.4, 1.8, 2.6, SKIN[0], 7.4, 0.4, 0);
+  support(k, 5.2, 2.2, 2.6, SKIN[0], 7, 0);
   k.off(3, 2.2, 2.9, SKIN[2], 9.4, 0.8, 0);
   k.off(1.2, 1.2, 2.3, SKIN[0], 11.2, 0.9, 0);
   for (const s of both) {
@@ -315,9 +322,12 @@ piece('Landmarks', 'ground', 'Stone turtle', {}, k => {
     k.deco(1.1, 0.3, 0.2, SKIN[1], 9.9, 2.5, s * 1.46);
   }
   k.deco(1.3, 0.1, 1.9, INK, 11.24, 1.32, 0);
-  k.footing(2.4, 0.9, 1.2, SKIN[1], -7.2, 0.2, 0);
+  support(k, 4, 1.1, 1.2, SKIN[1], -6.4, 0);
   // Steps up its side, where the shell has worn.
-  for (let i = 0; i < 6; i++) k.box(2, 0.5 * (i + 1) + 0.05 * i, 0.6, SHELL[(i + 1) % 4], -1.4, 0, 8.4 - i * 0.6);
+  for (let i = 0; i < 6; i++) {
+    const z = 8.4 - i * 0.6;
+    support(k, 2, 0.5 + 0.55 * i, 0.6, SHELL[(i + 1) % 4], -1.4, z, true);
+  }
   chestAt(k, 0, 0.3, -1, 'gilded');
   for (const s of both) k.deco(0.3, 0.3, 0.3, '#35c3b8', s * 2.6, 0.2, -1.4, { glow: true, ry: 0.5 });
   k.lamps.push({ x: 0, y: 1.9, z: 1.2, i: 5, halo: '#35c3b8' });

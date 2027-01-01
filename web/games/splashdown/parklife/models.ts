@@ -431,7 +431,7 @@ export function spring(r: Rig, n: number, t: number) {
     .pop();
   r.push()
     .move(1.75, 0, 1.75)
-    .ry(-Q)
+    .ry(Q)
     .up(0.09, 1.05, 0.09, DARK, -0.45, 0, 0)
     .up(0.09, 1.05, 0.09, DARK, 0.45, 0, 0)
     .up(1.2, 0.08, 0.08, WOOD, 0, 0.98, 0)
@@ -441,7 +441,7 @@ export function spring(r: Rig, n: number, t: number) {
     .pop();
   r.push()
     .move(-1.65, 0, 1.95)
-    .ry(0.5)
+    .ry(-0.7)
     .up(0.5, 0.26, 0.36, PALE)
     .up(0.54, 0.05, 0.4, WOOD, 0, 0.24, 0)
     .up(0.36, 0.09, 0.26, '#7fd0e8', 0, 0.29, 0)
@@ -501,7 +501,7 @@ function awning(r: Rig, t: number) {
     [-0.96, 0.3],
     [0.96, 0.3],
   ])
-    r.up(0.07, 2.2, 0.07, WOOD, x, 0, z);
+    r.up(0.07, 2.27 - 0.2 * z, 0.07, WOOD, x, 0, z);
   r.push().move(0, 2.24, 0).rx(0.2);
   for (let i = 0; i < 9; i++) {
     const x = -0.96 + i * 0.24;
@@ -519,6 +519,7 @@ function awning(r: Rig, t: number) {
 }
 /** A big lemon on top, that shows from far off. */
 function sign(r: Rig, t: number) {
+  r.up(0.09, 0.18, 0.09, WOOD, 0, 2.28, -0.1);
   r.push()
     .move(0, 2.62, -0.1)
     .ry(Math.sin(t * 0.5) * 0.3)

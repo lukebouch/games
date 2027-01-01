@@ -7,6 +7,7 @@ import { buildNav, flood, nodeAt } from '../../engine/nav.ts';
 import { unpack } from '../../games/splashdown/pieces/country.ts';
 import { fits } from '../../engine/body.ts';
 import { airy, cast, groundAt, overlaps, waterAt } from '../../engine/world.ts';
+import { allSeasons, bareGround, fitsPlinth } from './bare.ts';
 import { CHESTS, ROOFS, SECRETS } from './hoard.mjs';
 import { onGreen } from './greens.ts';
 import { Swum, afoot, shores } from './reach.ts';
@@ -29,6 +30,7 @@ const drawn = level.pieces[0].set;
 const heights = unpack(drawn.heights, drawn.w);
 const land = (x, z) => heights[Math.floor(z + 0.01 + level.d / 2) * drawn.w + Math.floor(x + 0.01 + drawn.w / 2)] / 2;
 const w = buildLevel(level);
+const clear = bareGround(w, allSeasons(w));
 const n = buildNav(w);
 const swum = new Swum(w);
 const more = [];
@@ -56,6 +58,14 @@ const TURN = [
   [1, 0],
 ];
 const room = (x, y, z, r, h = 1.8) => !overlaps(w, x - r, y + 0.05, z - r, x + r, y + h, z + r);
+// A navigation point may have just one foot on a ledge. Check under the actual item too.
+const supported = (x, y, z, r, d) =>
+  [-r, r].every(a =>
+    [-d, d].every(b => {
+      const floor = cast(w, x + a, y + 0.2, z + b, 0, -1, 0, 0.3);
+      return floor && Math.abs(floor.y - y) < 0.05;
+    }),
+  );
 /** How far it is that way before something is in it, up to `far`. */
 const sees = (x, y, z, dx, dz, far) => cast(w, x, y + 0.9, z, dx, 0, dz, far)?.dist ?? far;
 
@@ -67,11 +77,18 @@ const choose = c => {
   let best = null;
   let most = -Infinity;
   const weigh = (x, y, z, under) => {
-    if (c.not?.some(p => Math.hypot(p.x - x, p.z - z) < 1.6 && Math.abs(p.y - y) < 1) || !room(x, y, z, 0.72, 1.3))
+    if (
+      c.not?.some(p => Math.hypot(p.x - x, p.z - z) < 1.6 && Math.abs(p.y - y) < 1) ||
+      !room(x, y, z, 0.72, 1.3) ||
+      // Carpet and thin floor trim can run under the feet of a chest.
+      !clear({ x, y: y + 0.05, z }, 0.72, 1.25)
+    )
       return;
     const open = TURN.map(([a, b]) => sees(x, y, z, a, b, 5));
     const turn = open.indexOf(Math.max(...open));
     const [a, b] = TURN[turn];
+    // The base is 1.3 by 0.8 m, with the hinge across its long edge.
+    if (!supported(x, y, z, a ? 0.4 : 0.65, a ? 0.65 : 0.4)) return;
     const back = open[(turn + 2) % 4];
     if (open[turn] < 2.2) return;
     // A corner is best, then a wall behind it, and where it can be stood before.
@@ -210,15 +227,16 @@ for (const c of CHESTS) {
 }
 {
   const list = [];
-  for (let x = 2 - w.w / 2; x < w.w / 2 - 2; x += 2) {
-    for (let z = 2 - w.d / 2; z < w.d / 2 - 2; z += 2) {
+  for (let x = 2 - w.w / 2; x < w.w / 2 - 2; x++) {
+    for (let z = 2 - w.d / 2; z < w.d / 2 - 2; z++) {
       const X = x + 0.5;
       const Z = z + 0.5;
       const y = groundAt(w, X, Z);
       if (
         y > -3.2 ||
-        [-1, 1].some(d => Math.abs(groundAt(w, X + d, Z) - y) > 0.5 || Math.abs(groundAt(w, X, Z + d) - y) > 0.5) ||
+        !fitsPlinth(w, X, y, Z) ||
         !room(X, y, Z, 0.45, 1.4) ||
+        !clear({ x: X, y, z: Z }, 0.5, 1.4) ||
         waterAt(w, X, y + 0.3, Z) === undefined ||
         !swum.near(X, y + 1, Z, 0.6)
       )
@@ -236,7 +254,7 @@ for (const c of CHESTS) {
   let near = 0;
   let far = 0;
   for (const [reach, gap] of [
-    [14, 20],
+    [14, 19.5],
     [999, 36],
   ]) {
     for (const c of list) {
@@ -270,6 +288,8 @@ put('mark', -80, 10.3, 50, { kind: 'geyser', n: 40 });
     const q = nodeAt(n, x, y, z, 0.4);
     return q < 0 || !walked[q];
   };
+  // Centre the plinth if there's less than one grid step left over to position it.
+  const onTop = (at, lo, hi) => (hi - lo < 1.8 ? Math.round(((lo + hi) / 2) * 100) / 100 : at);
   for (const piece of ROOFS) {
     for (const s of level.pieces.filter(p => p.piece === piece).slice(0, 1)) {
       const f = sites.find(t => t.x === s.x && t.z === s.z)?.foot ?? [s.x - 6, s.z - 6, s.x + 6, s.z + 6];
@@ -278,18 +298,12 @@ put('mark', -80, 10.3, 50, { kind: 'geyser', n: 40 });
         for (let z = f[1]; z <= f[3]; z += 0.5) {
           const h = cast(w, x, groundAt(w, x, z) + 60, z, 0, -1, 0, 70);
           if (!h || h.y < groundAt(w, x, z) + 3 || (best && h.y <= best.y + 0.01)) continue;
+          const roof = w.boxes[h.box];
+          const u = roof ? onTop(x, roof.x0, roof.x1) : x;
+          const v = roof ? onTop(z, roof.z0, roof.z1) : z;
           const y = Math.round(h.y * 100) / 100;
-          if (
-            [
-              [-0.45, 0],
-              [0.45, 0],
-              [0, -0.45],
-              [0, 0.45],
-            ].every(([a, b]) => Math.abs((cast(w, x + a, y + 1, z + b, 0, -1, 0, 2)?.y ?? -99) - y) < 0.06) &&
-            fits(w, x, y + 0.02, z) &&
-            lone(x, y, z)
-          )
-            best = { x, y, z };
+          if (fitsPlinth(w, u, y, v) && fits(w, u, y + 0.02, v) && clear({ x: u, y, z: v }, 0.5, 1.4) && lone(u, y, v))
+            best = { x: u, y, z: v };
         }
       }
       if (best) add(best.x, best.y, best.z, piece);
@@ -307,7 +321,9 @@ put('mark', -80, 10.3, 50, { kind: 'geyser', n: 40 });
       !n.wet[i] &&
       n.y[i] > 6 &&
       !airy(w, n.x[i], n.y[i], n.z[i]) &&
-      room(n.x[i], n.y[i], n.z[i], 0.6)
+      room(n.x[i], n.y[i], n.z[i], 0.6) &&
+      clear({ x: n.x[i], y: n.y[i], z: n.z[i] }, 0.5, 1.4) &&
+      fitsPlinth(w, n.x[i], n.y[i], n.z[i])
     )
       tops.push(i);
   }

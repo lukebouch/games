@@ -3,11 +3,17 @@
 import { fits } from '../body.ts';
 import { JUMP_UP, HALF, LIFT as LIFT_SPEED, LOW, RUN, STEP_UP, TALL } from '../numbers.ts';
 import { liftAt, overlaps, type Ladder, type Lift, type World } from '../world.ts';
-import { DROP, E, foot, grown, HOP, LADDER, LEAP, LIFT, WADING, WALK, WALKABLE } from './graph.ts';
+import { DROP, E, foot, HOP, LADDER, LEAP, LIFT, WADING, WALK, WALKABLE } from './graph.ts';
 import type { Grid, Places } from './places.ts';
+import { DUCK, Sets } from './sets.ts';
 
 const EPS = 1e-6;
-const clampIndex = (v: number, last: number) => (v < 0 ? 0 : v > last ? last : v);
+/** Which metre along the field that is, or the first or last if it is off it. */
+const metre = (v: number, last: number) => {
+  const i = v | 0;
+  if (i < 0) return 0;
+  return i > last ? last : i;
+};
 
 /** How much room there is for a body somewhere. */
 type Room = 0 | 1 | 2;
@@ -32,17 +38,11 @@ const liftCost = (a: number, b: number) => (Math.abs(b - a) / LIFT_SPEED) * RUN 
  * for: it is asked about from so many places that they are kept rather than passed.
  */
 export class Ways {
-  count = 0;
-  // Millions of links on a large field, so they are written straight into the buffers they are kept in: copying them
-  // out of arrays would exhaust the server's heap.
-  to: Int32Array;
-  kind: Uint8Array;
-  cost: Float64Array;
-  via: Int32Array;
-  duck: Uint8Array;
-  readonly first: Int32Array;
+  readonly sets: Sets;
   readonly wet: Uint8Array;
   readonly snug: Uint8Array;
+  /** The places with a way up a ladder to the one at its top. */
+  readonly climbs = new Map<number, number[]>();
 
   private readonly w: World;
   private readonly grid: Grid;
@@ -53,7 +53,11 @@ export class Ways {
   /** Which metres of ground are level with all those round them, with no boxes on any. */
   private level: Uint8Array | null = null;
 
+  /** The ways to all eight round a place on open, level, dry ground, once there has been one. */
+  private openSet = -1;
+
   private at = 0;
+  private atC = 0;
   private atI = 0;
   private atK = 0;
   private atX = 0;
@@ -61,6 +65,14 @@ export class Ways {
   private atZ = 0;
   private atLow = false;
   private atLift: Lift | null = null;
+  /** The highest ground within a body's reach of the places next to it, and where the boxes there are in the grid's. */
+  private ground = -Infinity;
+  private readonly near: Int32Array;
+  private nearCount = 0;
+  /** Those that are at a height that matters, and the column each box was last found from. */
+  private readonly atNear: Int32Array;
+  private atNearCount = 0;
+  private readonly gathered: Int32Array;
   /** Whether there is headroom to step up, and to jump, once that has been found out. */
   private atStepsUp = UNKNOWN;
   private atJumps = UNKNOWN;
@@ -72,34 +84,17 @@ export class Ways {
     this.grid = grid;
     this.places = places;
     const nodes = places.count;
-    const capacity = Math.max(16, Math.ceil(nodes * 9));
-    this.to = new Int32Array(capacity);
-    this.kind = new Uint8Array(capacity);
-    this.cost = new Float64Array(capacity);
-    this.via = new Int32Array(capacity);
-    this.duck = new Uint8Array(capacity);
-    this.first = new Int32Array(nodes + 1);
+    this.sets = new Sets(nodes);
     this.wet = new Uint8Array(nodes);
     this.snug = new Uint8Array(nodes);
+    this.near = new Int32Array(w.boxes.length);
+    this.atNear = new Int32Array(w.boxes.length);
+    this.gathered = new Int32Array(w.boxes.length).fill(-1);
   }
 
-  private add(to: number, kind: number, cost: number, crouched: boolean, via = -1) {
-    if (this.count === this.to.length) this.grow();
-    const e = this.count++;
-    this.to[e] = to;
-    this.kind[e] = kind;
-    this.cost[e] = cost;
-    this.via[e] = via;
-    this.duck[e] = crouched ? 1 : 0;
-  }
-  /** Ladders and jumps can give a node more than eight neighbours. */
-  private grow() {
-    const capacity = this.to.length + Math.ceil(this.to.length / 4);
-    this.to = grown(this.to, capacity);
-    this.kind = grown(this.kind, capacity);
-    this.cost = grown(this.cost, capacity);
-    this.via = grown(this.via, capacity);
-    this.duck = grown(this.duck, capacity);
+  /** A way to a node of that column. */
+  private add(c: number, to: number, kind: number, cost: number, crouched: boolean, ladder = -1) {
+    this.sets.add(c - this.atC, to - this.places.column[c], crouched ? kind | DUCK : kind, cost, ladder);
   }
 
   // ---- What there is on the map, looked over before any ways are
@@ -130,7 +125,8 @@ export class Ways {
   /** The node straight over the top of a ladder's rungs, or -1. */
   private topOf(l: Ladder): number {
     const { nx, nz, ox, oz, cell } = this.grid;
-    const { x, y, z, low, column } = this.places;
+    const { places } = this;
+    const { y, low, column } = places;
     const [fx, fz] = foot(l);
     const ci = Math.round((fx - ox) / cell);
     const ck = Math.round((fz - oz) / cell);
@@ -141,8 +137,10 @@ export class Ways {
       for (let i = Math.max(0, ci - reach); i <= Math.min(nx - 1, ci + reach); i++) {
         for (let node = column[k * nx + i]; node < column[k * nx + i + 1]; node++) {
           if (low[node] || Math.abs(y[node] - l.y1) > STEP_UP) continue;
-          const along = -((x[node] - fx) * l.nx + (z[node] - fz) * l.nz);
-          const across = l.nx ? Math.abs(z[node] - fz) : Math.abs(x[node] - fx);
+          const dx = places.x(node) - fx;
+          const dz = places.z(node) - fz;
+          const along = -(dx * l.nx + dz * l.nz);
+          const across = l.nx ? Math.abs(dz) : Math.abs(dx);
           if (along < 0.3 || across > 0.5 || along + across >= nearest) continue;
           if (this.blockedOver(l, fx, fz, node)) continue;
           nearest = along + across;
@@ -153,8 +151,8 @@ export class Ways {
     return best;
   }
   private blockedOver(l: Ladder, fx: number, fz: number, node: number) {
-    const x = this.places.x[node];
-    const z = this.places.z[node];
+    const x = this.places.x(node);
+    const z = this.places.z(node);
     return overlaps(
       this.w,
       Math.min(x, fx) - HALF,
@@ -221,7 +219,7 @@ export class Ways {
 
   findRow(k: number) {
     const { nx, nz, ox, oz, cell } = this.grid;
-    const { x, y, z, low, column } = this.places;
+    const { y, low, column } = this.places;
     const inner = k > 0 && k < nz - 1;
     for (let i = 0; i < nx; i++) {
       const c = k * nx + i;
@@ -229,19 +227,27 @@ export class Ways {
       const end = column[c + 1];
       if (from === end) continue;
       const near = this.laddersAt.get(c);
+      this.atC = c;
       this.atI = i;
       this.atK = k;
-      const level = inner && i > 0 && i < nx - 1 && this.levelAt(ox + i * cell, oz + k * cell);
+      this.atX = ox + i * cell;
+      this.atZ = oz + k * cell;
+      const level = inner && i > 0 && i < nx - 1 && this.levelAt(this.atX, this.atZ);
+      if (!level) this.gather();
       for (let node = from; node < end; node++) {
-        this.first[node] = this.count;
         this.at = node;
-        this.atX = x[node];
         this.atY = y[node];
-        this.atZ = z[node];
         this.atLow = low[node] === 1;
+        const open = level && !near && this.isDryRound();
+        if (open && this.openSet >= 0) {
+          this.sets.give(node, this.openSet);
+          continue;
+        }
         if (level) this.walkAllRound();
         else this.lookAllRound();
         if (near && !this.atLow) this.climb(near);
+        const set = this.sets.seal(node);
+        if (open) this.openSet = set;
       }
     }
   }
@@ -250,6 +256,16 @@ export class Ways {
     return !!this.level && this.level[c] === 1;
   }
 
+  /** Whether nobody wades from there, on level ground, to any place round it. All such have the same ways. */
+  private isDryRound() {
+    const { wet } = this;
+    const { column } = this.places;
+    const { nx } = this.grid;
+    for (let c = this.atC - nx; c <= this.atC + nx; c += nx) {
+      if (wet[column[c - 1]] || wet[column[c + 1]] || (c !== this.atC && wet[column[c]])) return false;
+    }
+    return true;
+  }
   /** The most common case by far: level ground with nothing on it. There is one node to a column, all in reach. */
   private walkAllRound() {
     const { nx, cell } = this.grid;
@@ -257,9 +273,10 @@ export class Ways {
     for (let di = -1; di <= 1; di++) {
       for (let dk = -1; dk <= 1; dk++) {
         if (!di && !dk) continue;
-        const node = column[(this.atK + dk) * nx + this.atI + di];
+        const c = this.atC + dk * nx + di;
+        const node = column[c];
         const far = di && dk ? cell * Math.SQRT2 : cell;
-        this.add(node, WALK, this.wet[node] ? far * WADING : far, false);
+        this.add(c, node, WALK, this.wet[node] ? far * WADING : far, false);
       }
     }
   }
@@ -270,6 +287,7 @@ export class Ways {
     this.atStepsUp = UNKNOWN;
     this.atJumps = this.atLow || this.atLift ? 0 : UNKNOWN;
     this.atLevelWays = 0;
+    this.pickOut();
     for (let di = -1; di <= 1; di++) {
       if (this.atI + di < 0 || this.atI + di >= nx) continue;
       for (let dk = -1; dk <= 1; dk++) {
@@ -287,7 +305,7 @@ export class Ways {
   /** Every way to the places in the next column over. Says whether any can be walked to. */
   private toColumn(di: number, dk: number) {
     const { column, y } = this.places;
-    const c = (this.atK + dk) * this.grid.nx + this.atI + di;
+    const c = this.atC + dk * this.grid.nx + di;
     const diagonal = !!(di && dk);
     let walked = false;
     let dropped = false;
@@ -298,20 +316,19 @@ export class Ways {
       if (rise > JUMP_UP) continue;
       // Nobody falls in an elevator, or drops into one: it holds them at its stops.
       if (!step && this.inElevator(node)) continue;
-      if (step && this.walk(node, di, dk)) walked = true;
+      if (step && this.walk(c, node, di, dk)) walked = true;
       else if (diagonal) continue;
-      else if (!step && rise < 0 && !dropped && this.drop(node)) dropped = true;
-      else if (Math.abs(rise) <= JUMP_UP) this.hop(node);
+      else if (!step && rise < 0 && !dropped && this.drop(c, node)) dropped = true;
+      else if (Math.abs(rise) <= JUMP_UP) this.hop(c, node);
     }
     return walked;
   }
   private inElevator(node: number) {
     if (!this.w.lifts) return false;
-    const { x, y, z } = this.places;
-    return !!this.atLift || !!liftAt(this.w, x[node], y[node], z[node]);
+    return !!this.atLift || !!liftAt(this.w, this.places.x(node), this.places.y[node], this.places.z(node));
   }
 
-  private walk(node: number, di: number, dk: number) {
+  private walk(c: number, node: number, di: number, dk: number) {
     const { y, low } = this.places;
     const diagonal = !!(di && dk);
     const room = this.roomToWalk(node, diagonal);
@@ -319,7 +336,7 @@ export class Ways {
     const crouched = room === CROUCHED || this.atLow || low[node] === 1;
     const far = diagonal ? this.grid.cell * Math.SQRT2 : this.grid.cell;
     // Wading is slow and in the open, so worth going round.
-    this.add(node, WALK, far * (crouched ? 2 : 1) * (this.wet[node] ? WADING : 1), crouched);
+    this.add(c, node, WALK, far * (crouched ? 2 : 1) * (this.wet[node] ? WADING : 1), crouched);
     if (Math.abs(y[node] - this.atY) < 0.3) this.atLevelWays++;
     return true;
   }
@@ -331,19 +348,19 @@ export class Ways {
     const stepped = this.atStepsUp ? this.roomOver(node, this.atY + STEP_UP) : BLOCKED;
     return level > stepped ? level : stepped;
   }
-  private drop(node: number) {
+  private drop(c: number, node: number) {
     const room = this.roomOver(node, this.atY);
     if (room === BLOCKED) return false;
     const { y, low } = this.places;
     const crouched = room === CROUCHED || this.atLow || low[node] === 1;
-    this.add(node, DROP, this.grid.cell + Math.min(3, -(y[node] - this.atY) * 0.3), crouched);
+    this.add(c, node, DROP, this.grid.cell + Math.min(3, -(y[node] - this.atY) * 0.3), crouched);
     return true;
   }
-  private hop(node: number) {
+  private hop(c: number, node: number) {
     const room = this.canJump() ? this.roomOver(node, this.atY + JUMP_UP) : BLOCKED;
     if (room === BLOCKED) return;
     const crouched = room === CROUCHED || this.places.low[node] === 1;
-    this.add(node, HOP, this.grid.cell + (room === CROUCHED ? 2 : 1.7), crouched);
+    this.add(c, node, HOP, this.grid.cell + (room === CROUCHED ? 2 : 1.7), crouched);
   }
   /** Over a gap at a run, to the first thing there is to land on at each distance. */
   private leap(di: number, dk: number) {
@@ -368,7 +385,7 @@ export class Ways {
       const c = k * nx + i;
       for (let node = column[c + 1] - 1; node >= column[c]; node--) {
         if (y[node] > feet || !this.headroom(node, Math.max(this.atY, y[node]) + LOW)) continue;
-        this.add(node, LEAP, m * cell * 3 + 2, true);
+        this.add(c, node, LEAP, m * cell * 3 + 2, true);
         break;
       }
     }
@@ -376,10 +393,10 @@ export class Ways {
   /** Up or down an elevator to its other stops, from right where they stand. */
   private ride(lift: Lift) {
     const { column, y, low } = this.places;
-    const c = this.atK * this.grid.nx + this.atI;
+    const c = this.atC;
     for (let node = column[c]; node < column[c + 1]; node++) {
       if (y[node] !== this.atY && lift.stops.includes(y[node]))
-        this.add(node, LIFT, liftCost(this.atY, y[node]), this.atLow || low[node] === 1);
+        this.add(c, node, LIFT, liftCost(this.atY, y[node]), this.atLow || low[node] === 1);
     }
   }
   private climb(near: readonly number[]) {
@@ -389,8 +406,12 @@ export class Ways {
       const top = this.ladderTops[l];
       if (top < 0 || y > ladder.y1 - STEP_UP || y < ladder.y0 - 0.6) continue;
       const [fx, fz] = foot(ladder);
-      if (this.clear(x, z, fx, fz, y + 0.02, y + LOW) && fits(w, fx, y + 0.02, fz, ladder.y1 - y + LOW))
-        this.add(top, LADDER, (ladder.y1 - y) * 2, false, l);
+      if (this.clear(x, z, fx, fz, y + 0.02, y + LOW) && fits(w, fx, y + 0.02, fz, ladder.y1 - y + LOW)) {
+        this.add(this.places.columnOf(top), top, LADDER, (ladder.y1 - y) * 2, false, l);
+        const feet = this.climbs.get(top);
+        if (feet) feet.push(this.at);
+        else this.climbs.set(top, [this.at]);
+      }
     }
   }
 
@@ -404,7 +425,7 @@ export class Ways {
     const y0 = Math.min(this.atY, y);
     const y1 = Math.max(this.atY, y);
     if (y1 - y0 <= E) return false;
-    const c = this.atK * this.grid.nx + this.atI;
+    const c = this.atC;
     return !(this.held(c + di, y0, y1) && this.held(c + dk * this.grid.nx, y0, y1));
   }
   /** Whether there is something to stand on in that column between two heights. */
@@ -425,8 +446,11 @@ export class Ways {
   }
   /** Whether nothing is over a node up to a height. It is known to have room for whoever stands or crouches on it. */
   private headroom(node: number, top: number) {
-    const { x, y, z, low } = this.places;
-    return top <= y[node] + (low[node] ? LOW : TALL) || this.clear(x[node], z[node], x[node], z[node], y[node], top);
+    const { y, low } = this.places;
+    if (top <= y[node] + (low[node] ? LOW : TALL)) return true;
+    const x = this.places.x(node);
+    const z = this.places.z(node);
+    return this.clear(x, z, x, z, y[node], top);
   }
   /** The room to go across to over a node with feet at a height, and come down onto it. */
   private roomOver(node: number, feet: number): Room {
@@ -434,35 +458,84 @@ export class Ways {
     if (room === STANDING && this.headroom(node, feet + TALL)) return STANDING;
     return room !== BLOCKED && this.headroom(node, feet + LOW) ? CROUCHED : BLOCKED;
   }
-  /** The room along the straight line from here to a node, with feet at a height. */
-  private roomTo(node: number, feet: number): Room {
+  /**
+   * Finds what a body could touch on its way to any place next to this column. Looked up once, as it is asked about for
+   * each of them.
+   */
+  private gather() {
     const { w: W, d: D, terrain, grid } = this.w;
     const { start, ids, b } = grid;
-    const x = this.places.x[node];
-    const z = this.places.z[node];
+    const reach = this.grid.cell + HALF;
+    const x0 = this.atX - reach;
+    const x1 = this.atX + reach;
+    const z0 = this.atZ - reach;
+    const z1 = this.atZ + reach;
+    const i0 = metre(x0 + W / 2, W - 1);
+    const i1 = metre(x1 + W / 2, W - 1);
+    const k0 = metre(z0 + D / 2, D - 1);
+    const k1 = metre(z1 + D / 2, D - 1);
+    this.ground = -Infinity;
+    this.nearCount = 0;
+    for (let k = k0; k <= k1; k++) {
+      for (let i = i0; i <= i1; i++) {
+        const c = k * W + i;
+        if (terrain.h[c] > this.ground) this.ground = terrain.h[c];
+        for (let j = start[c], end = start[c + 1]; j < end; j++) {
+          const id = ids[j];
+          const o = id * 6;
+          if (this.gathered[id] === this.atC || !(x0 < b[o + 3] && x1 > b[o] && z0 < b[o + 5] && z1 > b[o + 2]))
+            continue;
+          this.gathered[id] = this.atC;
+          this.near[this.nearCount++] = o;
+        }
+      }
+    }
+  }
+  /** Picks out those at a height that matters to somebody stepping or jumping from this place. */
+  private pickOut() {
+    const { near, atNear } = this;
+    const { b } = this.w.grid;
+    const feet = this.atY + EPS;
+    const head = this.atY + JUMP_UP + TALL;
+    this.atNearCount = 0;
+    for (let m = 0; m < this.nearCount; m++) {
+      const o = near[m];
+      if (b[o + 4] > feet && b[o + 1] < head) atNear[this.atNearCount++] = o;
+    }
+  }
+  /** The room along the straight line from here to a node next to it, with feet at a height it can step or jump to. */
+  private roomTo(node: number, feet: number): Room {
+    if (feet + EPS >= this.ground && !this.atNearCount) return STANDING;
+    const x = this.places.x(node);
+    const z = this.places.z(node);
     const x0 = Math.min(this.atX, x) - HALF + EPS;
     const x1 = Math.max(this.atX, x) + HALF - EPS;
     const z0 = Math.min(this.atZ, z) - HALF + EPS;
     const z1 = Math.max(this.atZ, z) + HALF - EPS;
-    const i0 = clampIndex(Math.floor(x0 + W / 2), W - 1);
-    const i1 = clampIndex(Math.floor(x1 + W / 2), W - 1);
-    const k0 = clampIndex(Math.floor(z0 + D / 2), D - 1);
-    const k1 = clampIndex(Math.floor(z1 + D / 2), D - 1);
+    if (feet + EPS < this.ground && this.isUnderground(x0, z0, x1, z1, feet + EPS)) return BLOCKED;
+    const { b } = this.w.grid;
     let room: Room = STANDING;
-    for (let k = k0; k <= k1; k++) {
-      for (let i = i0; i <= i1; i++) {
-        const c = k * W + i;
-        if (feet + EPS < terrain.h[c]) return BLOCKED;
-        for (let j = start[c], end = start[c + 1]; j < end; j++) {
-          const o = ids[j] * 6;
-          if (x0 < b[o + 3] && x1 > b[o] && feet + EPS < b[o + 4] && z0 < b[o + 5] && z1 > b[o + 2]) {
-            if (feet + LOW - EPS > b[o + 1]) return BLOCKED;
-            if (feet + TALL - EPS > b[o + 1]) room = CROUCHED;
-          }
-        }
+    for (let m = 0; m < this.atNearCount; m++) {
+      const o = this.atNear[m];
+      if (x0 < b[o + 3] && x1 > b[o] && feet + EPS < b[o + 4] && z0 < b[o + 5] && z1 > b[o + 2]) {
+        if (feet + LOW - EPS > b[o + 1]) return BLOCKED;
+        if (feet + TALL - EPS > b[o + 1]) room = CROUCHED;
       }
     }
     return room;
+  }
+  private isUnderground(x0: number, z0: number, x1: number, z1: number, feet: number) {
+    const { w: W, d: D, terrain } = this.w;
+    const i0 = metre(x0 + W / 2, W - 1);
+    const i1 = metre(x1 + W / 2, W - 1);
+    const k0 = metre(z0 + D / 2, D - 1);
+    const k1 = metre(z1 + D / 2, D - 1);
+    for (let k = k0; k <= k1; k++) {
+      for (let i = i0; i <= i1; i++) {
+        if (feet < terrain.h[k * W + i]) return true;
+      }
+    }
+    return false;
   }
   /** Whether nothing is in the way of a body anywhere along a straight line, between two heights. */
   private clear(ax: number, az: number, bx: number, bz: number, y0: number, y1: number): boolean {
@@ -472,10 +545,10 @@ export class Ways {
     const x1 = Math.max(ax, bx) + HALF - EPS;
     const z0 = Math.min(az, bz) - HALF + EPS;
     const z1 = Math.max(az, bz) + HALF - EPS;
-    const i0 = clampIndex(Math.floor(x0 + W / 2), W - 1);
-    const i1 = clampIndex(Math.floor(x1 + W / 2), W - 1);
-    const k0 = clampIndex(Math.floor(z0 + D / 2), D - 1);
-    const k1 = clampIndex(Math.floor(z1 + D / 2), D - 1);
+    const i0 = metre(x0 + W / 2, W - 1);
+    const i1 = metre(x1 + W / 2, W - 1);
+    const k0 = metre(z0 + D / 2, D - 1);
+    const k1 = metre(z1 + D / 2, D - 1);
     const feet = y0 + EPS;
     const head = y1 - EPS;
     for (let k = k0; k <= k1; k++) {

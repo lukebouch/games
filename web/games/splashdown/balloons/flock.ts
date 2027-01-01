@@ -11,6 +11,7 @@ import { dealBalloons } from './dealt.ts';
 import { fatOf } from './designs.ts';
 import { drift } from './drifting.ts';
 import { BURNS, VENTS, fly, type Balloon } from './fly.ts';
+import { fenceOf } from './fence.ts';
 import { Harm, type Bird } from './harm.ts';
 import { standsAt, type One } from './one.ts';
 import { BASKET, SEATS } from './shape.ts';
@@ -106,6 +107,7 @@ export class Flock {
     const { host, crew, harm } = this;
     crew.tidy(c);
     this.move(c, tide);
+    if (host.played) c.at = { ...c.at, fence: fenceOf(host.ring, host.left) };
     harm.outOfTwister(c);
     harm.suffer(c);
     crew.seatAll(c);

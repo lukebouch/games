@@ -257,7 +257,10 @@ function adminOver(
   };
 }
 
-/** Stops every room, and keeps them for the next server. Gives the codes of those kept. A thread that is stuck keeps nobody else's from being kept. */
+/**
+ * Stops every room, and keeps them for the next server. Gives the codes of those kept. A thread that is stuck keeps
+ * nobody else's from being kept.
+ */
 async function keepOpenRooms(file?: string): Promise<string[]> {
   try {
     const saved = await Promise.all(links().map(l => l.ask('save')));

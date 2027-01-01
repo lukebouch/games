@@ -1,16 +1,21 @@
 // The collision grid leaves out decoration and the openings under lintels. A seat or a hat stand still needs to
 // keep clear of these. Index the island once, and only the additions again for each visiting show.
 import type { Box, World } from '../../engine/world.ts';
+import { finish } from '../../kit/steps.ts';
 
 const patches = new WeakMap<object, Map<number, Box[]>>();
 const PATCH = 8;
 const patch = (i: number, k: number) => i * 4096 + k;
-function patchesOf(w: World): Map<number, Box[]> {
+/** Boxes gone through between one step and the next, where all of an island's are. */
+export const BOXES = 2048;
+const patchesOf = (w: World) => patches.get(w.boxes) ?? finish(sceneryInSteps(w));
+/** Indexes what is w's own, a little at a time. */
+export function* sceneryInSteps(w: World): Generator<void, Map<number, Box[]>> {
   const had = patches.get(w.boxes);
   if (had) return had;
   const all = new Map<number, Box[]>();
-  patches.set(w.boxes, all);
   for (let n = w.under?.boxes.length ?? 0; n < w.boxes.length; n++) {
+    if (n % BOXES === BOXES - 1) yield;
     const b = w.boxes[n];
     if (!b.deco && !(b.panel && b.y0 - b.panel.y0 >= 1.65)) continue;
     for (let i = Math.floor(b.x0 / PATCH); i * PATCH < b.x1; i++) {
@@ -21,6 +26,7 @@ function patchesOf(w: World): Map<number, Box[]> {
       }
     }
   }
+  patches.set(w.boxes, all);
   return all;
 }
 

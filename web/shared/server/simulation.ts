@@ -16,13 +16,13 @@ export function simulate(host: RoomHost) {
 
   function step() {
     const endTick = startTick();
-    const started = monitor ? performance.now() : 0;
-    for (const room of rooms.values()) {
+    const started = performance.now();
+    for (const room of inTurn(rooms.values())) {
       const before = monitor ? performance.now() - spare.used : 0;
       try {
         letIdleGo(room, host);
         if (room.playlist && !host.regroup(room)) continue;
-        room.tick();
+        room.tick(performance.now() - started);
         host.quickChanged(room);
       } catch (e) {
         host.shut(room, e);
@@ -43,6 +43,15 @@ export function simulate(host: RoomHost) {
     for (; owed >= TICK; owed -= TICK, traffic?.nextTick()) step();
   }, LOOK_MS);
   return () => clearInterval(timer);
+}
+
+/**
+ * Matches first, so that everyone in them has been told what is new before a room that waits does any work for its next
+ * match.
+ */
+export function inTurn(rooms: Iterable<Room>): Room[] {
+  const all = [...rooms];
+  return [...all.filter(r => r.phase === 'match'), ...all.filter(r => r.phase !== 'match')];
 }
 
 function letIdleGo(room: Room, { playing }: RoomHost) {

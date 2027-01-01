@@ -8,6 +8,8 @@ import { DOWNWIND, dayAt, type Told } from './today.ts';
 
 /** What a room's last match was played on. The music is the one thing that is the same for all of a room's matches. */
 const last = new WeakMap<object, number>();
+/** A match has begun in that room, on one of DAYS. */
+export const played = (room: object, n: number) => void last.set(room, n);
 /** Which of DAYS to play on: the one asked for, or any but the last that was played. */
 export const pick = (wanted: number, rnd: () => number, room?: object): number =>
   DAYS[wanted] ? wanted : anyBut(room && last.get(room), rnd);
@@ -43,13 +45,8 @@ export function windOf(n: number): Flight['wind'] {
   return blow > 0.3 ? [r(DOWNWIND[0]), r(DOWNWIND[1])] : undefined;
 }
 
-/**
- * `whole` is how many seconds of play there are in a match, and `room` something that is the same for all of a room's
- * matches.
- */
-export function skies(h: Host, wanted: number, whole: number, room?: object): Part & { wind: Flight['wind'] } {
-  const n = pick(wanted, h.rnd, room);
-  if (room) last.set(room, n);
+/** `n` is which of DAYS it is, and `whole` how many seconds of play there are in a match. */
+export function skies(h: Host, n: number, whole: number): Part & { wind: Flight['wind'] } {
   const told: Told = { sky: [n, DAYS[n].turns ? Math.round(whole * (LATE + (EARLY - LATE) * h.rnd())) : 0] };
   return { wind: windOf(n), view: () => told, sight: () => sight(told.sky, h.played ? h.left : Infinity) };
 }

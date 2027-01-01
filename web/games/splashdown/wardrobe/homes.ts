@@ -164,12 +164,12 @@ function beside(
   }
   return best;
 }
-/** The stands of one match and the hat on each, no two hats the same. */
-export function setOut(
+/** The stands of one match and the hat on each, no two hats the same: a step for each. */
+export function* setOut(
   w: World,
   rnd: () => number,
   occupied: readonly Taken[] = [],
-): { hat: number; p: [number, number, number] }[] {
+): Generator<void, { hat: number; p: [number, number, number] }[]> {
   // Leave half a metre for the base and the hat on top, even at a site that isn't in use today.
   const taken = occupied.map(({ x, z, room }) => ({ x, z, room: room + HAT_ROOM }));
   for (const s of standsOf(w)) if (s) taken.push({ x: s.x, z: s.z, room: ROOM[s.kind] + HAT_ROOM });
@@ -192,6 +192,7 @@ export function setOut(
       const next = nearest(loot.filter(l => l !== near));
       p = beside(w, next, taken);
     }
+    yield;
     if (!p) continue;
     out.push({ hat, p });
     taken.push({ x: p[0], z: p[2], room: 4 });

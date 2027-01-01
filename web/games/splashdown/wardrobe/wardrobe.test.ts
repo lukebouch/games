@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { finish } from '../../../kit/steps.ts';
 import { isRobot } from '../../../kit/robots.ts';
 import { POSE, fighter } from '../screen/models.ts';
 import * as P from '../fight/guns.ts';
@@ -120,7 +121,7 @@ for (const [map, { name }] of MAPS.entries()) {
     const { loot } = chartOf(w);
     const bare = bareGround(w);
     const lintels = w.boxes.filter(b => b.panel && b.y0 - b.panel.y0 >= 1.65);
-    const sets = [1, 2, 3].map(seed => setOut(w, dice(seed)));
+    const sets = [1, 2, 3].map(seed => finish(setOut(w, dice(seed))));
     for (const set of sets) {
       assert.equal(set.length, 26);
       assert.equal(new Set(set.map(s => s.hat)).size, set.length);

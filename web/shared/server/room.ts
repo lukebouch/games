@@ -629,7 +629,7 @@ export class Room {
     if (this.plays(p, match)) deliver(this.game!, this.match!, p.id, data);
   }
 
-  tick() {
+  tick(spent = 0) {
     this.forgetGone();
     this.passHost();
     if (this.match && this.keepOpenUntil !== undefined && this.empty > EMPTY_GRACE) this.backToLobby('Everyone left');
@@ -638,9 +638,9 @@ export class Room {
       if (p.asking && this.runs(p)) this.enter(p);
     }
     if (this.next && this.population) this.countDown(this.next);
-    // Waiting to start, the game may get ready for the match its settings make.
+    // Waiting to start, the game may get ready for the match its settings make. `spent` is the ms gone this tick.
     if ((this.phase === 'setup' || this.phase === 'ended') && this.players.some(p => p.connected))
-      this.dirty = this.ahead.prepare(this.game!, this.next?.settings ?? this.settings, this.music) || this.dirty;
+      if (this.ahead.prepare(this.game!, (this.next ?? this).settings, this.music, spent)) this.dirty = true;
     if (this.phase === 'match') this.tickMatch();
     if (++this.ticks % 2 === 0) this.broadcast();
   }

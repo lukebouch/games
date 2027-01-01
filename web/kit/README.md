@@ -27,7 +27,7 @@ deliver(game, match, id, data): void   // what the room does with an input: pars
 - `rules.ts` must export `INFO` and load without the DOM: the build runs it to make the manifest.
 - Take `a` and `seq` off a control before `inbox.push`: controls are spread into views.
 
-If a match takes long to get on screen, `ahead` in the server half deals what the browser needs to know of the next match while the room waits, and `prepare` in the client half gets ready for it. Splashdown does. See `ServerGame.ahead`.
+If a match takes long to get on screen, `ahead` in the server half deals what the browser needs to know of the next match while the room waits, and `prepare` in the client half gets ready for it. The server half's own `prepare` is given the same, to lay the match out a little at a time, so that starting it doesn't hold up the other rooms on its thread. Splashdown does both. See `ServerGame.ahead`.
 
 Own is what `viewFor` returns, for spectators too. A heartbeat (`{}` or nothing) counts as news, so a game like that gives its own `Parse`.
 

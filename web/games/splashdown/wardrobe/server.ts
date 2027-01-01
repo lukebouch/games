@@ -30,9 +30,9 @@ export type Told = {
 type Wish = { hat: number; canopy: number };
 export type Wardrobe = Part & { readonly sites: readonly Taken[]; wish(p: Player, w: Wish): void };
 
-export const wardrobe = (h: Host, occupied: readonly Taken[] = []): Wardrobe => {
+export function* wardrobe(h: Host, occupied: readonly Taken[] = []): Generator<void, Wardrobe> {
   const outfits = Math.floor(h.rnd() * 0x7fffffff);
-  const out = setOut(h.world, h.rnd, occupied);
+  const out = yield* setOut(h.world, h.rnd, occupied);
   const stands = out.flatMap(o => o.p.map(K.mm));
   const hats = new Map<number, number>();
   const cloths = new Map<number, number>();
@@ -122,4 +122,4 @@ export const wardrobe = (h: Host, occupied: readonly Taken[] = []): Wardrobe => 
     },
     view: () => ({ outfits, stands, racks, strewn, hats: flat(hats), cloths: flat(cloths) }),
   };
-};
+}

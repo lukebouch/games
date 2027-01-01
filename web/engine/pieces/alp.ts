@@ -370,8 +370,7 @@ piece('Nature and rock', 'ground', 'Larch', { h: num(10, 6, 15) }, (k, { h }) =>
 
 /** Mountain pine in a low dark mound, 1.15 m: enough to hide behind crouching, not meant to be climbed. */
 piece('Nature and rock', 'ground', 'Dwarf pine', { k: num(1, 0.6, 1.6) }, (k, { k: s }) => {
-  const low = footing(k, -1.3 * s, -s, 1.3 * s, s);
-  k.off(2.6 * s, 0.75 * s - low, 2 * s, '#2d5638', 0, low, 0, { breeze: 0.04 });
+  k.footing(2.6 * s, 0.75 * s, 2 * s, '#2d5638', 0, 0, 0, { breeze: 0.04 });
   k.off(1.8 * s, 0.4 * s, 1.4 * s, '#35633f', 0.15 * s, 0.75 * s, -0.1 * s, { breeze: 0.15 });
   // Lobes sprawl out round it, with pale new shoots on the tips.
   for (const [x, z, w, h, dd] of [

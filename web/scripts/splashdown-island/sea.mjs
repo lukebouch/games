@@ -138,7 +138,7 @@ export const SUNK = [
   coral(212, 94, 5, 'pale', 34),
   coral(230, 0, 7, 'pale', 36, -9),
   kelp(190, -72, 20, 12, 4, 6),
-  arch(240, 14, 1, 12, 4.5, 12),
+  arch(232, 14, 1, 12, 4.5, 12),
   clam(160, 100, 0, 41),
   // ---- The west cove: the kelp, with an air vent in a glade of it
   kelp(-268, 121, 20, 30, 6, 11),
@@ -213,11 +213,11 @@ export const SUNK = [
 ];
 /** Things nobody would think to find down there, each somewhere of its own. */
 SUNK.push(
-  sunk('feast-table', 251, 14, 1, { l: 3 }, 4, 6, undefined, 3),
-  sunk('lantern', 251, 17, 0, undefined, 2, 2, undefined, 1),
+  sunk('feast-table', 247, 22, 1, { l: 3 }, 4, 6, undefined, 3),
+  sunk('lantern', 247, 25, 0, undefined, 2, 2, undefined, 1),
   sunk('station-wagon', 243, 5, 1, { c: '#e8c25a' }, 5, 4, undefined, 2),
   sunk('phone-box', 254, 51, 2, undefined, 3, 3, undefined, 2),
-  sunk('piano', HOLE.x + 2, HOLE.z + 11.3, 2, undefined, 1, 1, -11, 0),
+  sunk('piano', HOLE.x + 2, HOLE.z + 12, 2, undefined, 2, 2, -11, 0),
   sunk('street-lamp', HOLE.x + 4.5, HOLE.z + 10.6, 0, undefined, 1, 1, -11, 0),
 );
 /** Rocks that come up out of the deep: their middle, how far they reach and how high they stand. */

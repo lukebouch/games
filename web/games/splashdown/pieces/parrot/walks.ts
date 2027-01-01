@@ -12,7 +12,7 @@ const BONE = ['#f1ead6', '#e4dabf'];
 const FLAGS = ['#e4573d', '#f2c14a', '#2f9fb8', '#f7f1e3', '#5fae4f'];
 
 type P = readonly [x: number, y: number, z: number];
-type Spot = { p: P; ry: number; side: readonly [x: number, z: number]; at: number };
+type Spot = { p: P; ry: number; pitch: number; length: number; side: readonly [x: number, z: number]; at: number };
 
 /** Every so often along a line: where that is, and which way is along and to the side. */
 function along(keys: readonly P[], gap: number, dip: number): Spot[] {
@@ -29,6 +29,8 @@ function along(keys: readonly P[], gap: number, dip: number): Spot[] {
       spots.push({
         p: [a[0] + ux * l * u, y, a[2] + uz * l * u],
         ry: Math.atan2(-uz, ux),
+        pitch: Math.atan2(b[1] - a[1] - dip * 4 * (1 - 2 * u), l),
+        length: l / n,
         side: [-uz, ux],
         at: gone + l * u,
       });
@@ -49,27 +51,48 @@ function floor(k: Kit, keys: readonly P[], w: number, dip: number) {
 }
 
 /** A line of rope at a height over both edges, from post to post. */
-function ropes(k: Kit, spots: readonly Spot[], w: number, high: number, sag: number, off: number) {
+function ropes(
+  k: Kit,
+  spots: readonly Spot[],
+  w: number,
+  high: number,
+  sag: number,
+  off: number,
+  step = 4,
+  flags = false,
+) {
   for (const s of both) {
     const at = (i: number, y: number): P => {
       const q = spots[Math.min(spots.length - 1, i)];
       return [q.p[0] + q.side[0] * s * (w / 2 + off), q.p[1] + y, q.p[2] + q.side[1] * s * (w / 2 + off)];
     };
-    const step = 4;
     for (let i = 0; i < spots.length - 1; i += step) {
       const [a, b] = [at(i, high), at(i + step, high)];
       const m: P = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - sag, (a[2] + b[2]) / 2];
       link(k, a, m, 0.09, 0.09, ROPE);
       link(k, m, b, 0.09, 0.09, ROPE);
-      link(k, at(i, 0), a, 0.06, 0.06, ROPE);
+      if (step > 1) {
+        link(k, at(i, -0.1), a, 0.06, 0.06, ROPE);
+        if (i + step >= spots.length - 1) link(k, at(i + step, -0.1), b, 0.06, 0.06, ROPE);
+      }
+      if (flags && s > 0)
+        k.deco(0.42, 0.5, 0.05, FLAGS[(i / step) % FLAGS.length], m[0], m[1] - 0.5, m[2], {
+          ry: Math.atan2(a[2] - b[2], b[0] - a[0]),
+          breeze: [0.5, 0.1],
+        });
     }
   }
 }
 
-function planks(k: Kit, spots: readonly Spot[], w: number, long: number) {
+function planks(k: Kit, spots: readonly Spot[], w: number, gap: number) {
   for (const [i, s] of spots.entries()) {
     const more = 0.16 * (hash(i, 3, 41) - 0.5);
-    k.deco(long, 0.12, w + more, PLANKS[Math.floor(hash(i, 5, 41) * 4)], s.p[0], s.p[1] - 0.09, s.p[2], { ry: s.ry });
+    const long = (s.length - gap) / Math.cos(s.pitch);
+    // At a bend the inside corners overlap. Vary the thickness to keep their faces apart.
+    k.deco(long, i % 2 ? 0.13 : 0.12, w + more, PLANKS[Math.floor(hash(i, 5, 41) * 4)], s.p[0], s.p[1] - 0.09, s.p[2], {
+      ry: s.ry,
+      rz: s.pitch,
+    });
   }
 }
 
@@ -82,11 +105,13 @@ function stilts(k: Kit, keys: readonly P[], w: number, lit: boolean) {
       const x = s.p[0] + s.side[0] * e * (w / 2 + 0.12);
       const z = s.p[2] + s.side[1] * e * (w / 2 + 0.12);
       // Where it goes up over a channel nothing stands in the way of a boat.
-      const bed = s.p[1] - low > 1.1 ? s.p[1] - 0.7 : Math.min(k.surface(x, z), s.p[1] - 0.6);
+      const bed = s.p[1] - low > 1.1 ? s.p[1] - 0.7 : Math.min(k.surface(x, z, 'point'), s.p[1] - 0.6);
       const up = 1.05;
       k.off(0.3, s.p[1] + up - bed, 0.3, POST, x, bed, z);
       k.deco(0.4, 0.16, 0.4, BONE[0], x, s.p[1] + up, z);
     }
+    // The crossbeam catches both posts, including the short ones clear of the boat channel.
+    k.deco(0.25, 0.25, w + 0.5, POST, s.p[0], s.p[1] - 0.44, s.p[2], { ry: s.ry });
     if (lit && i % 5 === 2) {
       const [x, z] = [s.p[0] + s.side[0] * (w / 2 + 0.12), s.p[2] + s.side[1] * (w / 2 + 0.12)];
       k.deco(0.12, 1.5, 0.12, POST, x, s.p[1] + 1.1, z);
@@ -95,16 +120,15 @@ function stilts(k: Kit, keys: readonly P[], w: number, lit: boolean) {
       k.lamps.push({ x, y: s.p[1] + 2.4, z, i: 5, night: true });
     }
   }
-  // A beam along under each side carries it across there.
+  // Two stringers carry the planks between the posts, including over the boat channel.
   for (let i = 1; i < keys.length; i++) {
     const [a, b] = [keys[i - 1], keys[i]];
-    if (Math.max(a[1], b[1]) - low < 1.1) continue;
     const l = Math.hypot(b[0] - a[0], b[2] - a[2]);
     const [x, z] = [(-(b[2] - a[2]) / l) * w * 0.42, ((b[0] - a[0]) / l) * w * 0.42];
     for (const e of both)
       link(k, [a[0] + x * e, a[1] - 0.2, a[2] + z * e], [b[0] + x * e, b[1] - 0.2, b[2] + z * e], 0.3, 0.42, POST);
   }
-  ropes(k, spots.length > 1 ? along(keys, 0.9, 0) : [], w, 0.9, 0.16, 0.12);
+  ropes(k, spots, w, 0.9, 0.16, 0.12, 1);
 }
 
 /** Two posts and a beam to walk out under, at an end of a rope bridge. */
@@ -113,7 +137,7 @@ function gate(k: Kit, s: Spot, w: number, y: number, lit: boolean) {
     e => [s.p[0] + s.side[0] * e * (w / 2 + 0.35), s.p[2] + s.side[1] * e * (w / 2 + 0.35)] as const,
   );
   for (const [x, z] of ends) {
-    const foot = Math.min(y - 0.3, Math.max(k.surface(x, z), y - 3));
+    const foot = Math.min(y - 0.3, k.surface(x, z, 'point'));
     k.off(0.45, y + 3 - foot, 0.45, POST, x, foot, z);
     k.deco(0.62, 0.3, 0.62, FLAGS[1], x, y + 3, z);
   }
@@ -128,12 +152,17 @@ function gate(k: Kit, s: Spot, w: number, y: number, lit: boolean) {
 
 /** Ribs of something huge, up from under the deck and in over it. */
 function ribs(k: Kit, keys: readonly P[], w: number) {
+  // A continuous spine carries the deck. The vertebrae and the roots of each rib meet underneath it.
+  for (let i = 1; i < keys.length; i++) {
+    const [a, b] = [keys[i - 1], keys[i]];
+    link(k, [a[0], a[1] - 0.45, a[2]], [b[0], b[1] - 0.45, b[2]], 0.9, 0.8, BONE[0]);
+  }
   const spots = along(keys, 4.4, 0);
   for (const [i, s] of spots.entries()) {
     const swell = 0.75 + 0.45 * Math.sin(((i + 0.5) / spots.length) * Math.PI);
     const out = (w / 2 + 0.5) * (0.9 + 0.3 * swell);
     const line = [
-      [0.4, -1.4],
+      [0.18, -1.2],
       [1, -0.5],
       [1.22, 1.6],
       [1.05, 3.4 * swell + 0.4],
@@ -150,7 +179,7 @@ function ribs(k: Kit, keys: readonly P[], w: number) {
       const [x, , z] = at([1.2, 0]);
       k.off(0.5, 2, 0.5, BONE[1], x, s.p[1] - 0.1, z);
     }
-    k.deco(1.5, 0.7, 1.1, BONE[i % 2], s.p[0], s.p[1] - 1.7, s.p[2], { ry: s.ry });
+    k.deco(1.5, 1.1, 1.1, BONE[i % 2], s.p[0], s.p[1] - 1.7, s.p[2], { ry: s.ry });
   }
 }
 
@@ -182,36 +211,19 @@ piece(
     const sag = look === 'rope' ? dip : 0;
     floor(k, line, w, sag);
     const spots = along(line, look === 'rope' ? 0.62 : 0.9, sag);
-    planks(k, spots, w, look === 'rope' ? 0.5 : 0.84);
+    planks(k, spots, w, look === 'rope' ? 0.1 : 0.05);
     if (look === 'quay') return stilts(k, line, w, lit);
     if (look === 'ribs') {
-      ropes(k, spots, w, 1, 0.12, 0.05);
+      ropes(k, spots, w, 1, 0.12, -0.05);
       return ribs(k, line, w);
     }
-    ropes(k, spots, w, 1.05, 0.12, 0.05);
+    ropes(k, spots, w, 1.05, 0.12, -0.05, 4, true);
     // Two thick ropes under it carry the whole thing.
-    for (let i = 0; i + 6 < spots.length; i += 6) {
+    for (let i = 0; i < spots.length - 1; i += 6) {
       for (const e of both) {
         const at = (s: Spot): P => [s.p[0] + s.side[0] * e * w * 0.36, s.p[1] - 0.1, s.p[2] + s.side[1] * e * w * 0.36];
-        link(k, at(spots[i]), at(spots[i + 6]), 0.16, 0.16, POST);
+        link(k, at(spots[i]), at(spots[Math.min(i + 6, spots.length - 1)]), 0.16, 0.16, POST);
       }
-    }
-    // Pennants, along one side.
-    for (let i = 3; i < spots.length - 2; i += 4) {
-      const s = spots[i];
-      k.deco(
-        0.42,
-        0.5,
-        0.05,
-        FLAGS[(i >> 2) % 5],
-        s.p[0] + s.side[0] * (w / 2 + 0.06),
-        s.p[1] + 0.4,
-        s.p[2] + s.side[1] * (w / 2 + 0.06),
-        {
-          ry: s.ry,
-          breeze: [0.5, 0.1],
-        },
-      );
     }
     gate(k, spots[0], w, line[0][1], lit);
     gate(k, spots[spots.length - 1], w, line[line.length - 1][1], lit);

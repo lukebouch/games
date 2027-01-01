@@ -56,7 +56,9 @@ function flight(
     const X = j ? side * (w / 2 + 0.02) : 0;
     const Z = i ? side * (w / 2 + 0.02) : 0;
     beam(k, [a[0] + X, a[1] + 0.05, a[2] + Z], [b[0] + X, b[1] + 0.05 - rise * 0.4, b[2] + Z], 0.1, 0.34, POLE2);
-    beam(k, [a[0] + X, a[1] + rise + 0.95, a[2] + Z], [b[0] + X, b[1] + 0.95, b[2] + Z], 0.1, 0.1, CREAM);
+    // The posts stand at the tread centres, half a run in from the ends of the rail.
+    const rail = 0.95 + rise / 2;
+    beam(k, [a[0] + X, a[1] + rail, a[2] + Z], [b[0] + X, b[1] + rail, b[2] + Z], 0.12, 0.1, CREAM);
     for (let q = 0; q < n; q += 3)
       k.deco(0.1, 0.95, 0.1, POLE2, x + i * q * run + X, y + rise * (q + 1), z + j * q * run + Z);
   }
@@ -304,7 +306,7 @@ function ticketWindow(k: Kit, h: number) {
     // An awning over it.
     for (let i = 0; i < 5; i++)
       k.deco(0.34, 0.08, 0.7, i % 2 ? CREAM : CORAL, (i - 2) * 0.34, h + 2.2, front + side * 0.28, { rx: side * 0.42 });
-    k.deco(0.42, 0.4, 0.3, side > 0 ? '#2f7de0' : TEAL, 0.1 * side, h + 1.02, 3.4 + side * 0.3);
+    k.deco(0.42, 0.42, 0.3, side > 0 ? '#2f7de0' : TEAL, 0.1 * side, h + 1, 3.4 + side * 0.3);
     k.deco(0.36, 0.34, 0.3, '#f2b98c', 0.1 * side, h + 1.42, 3.4 + side * 0.3);
     k.deco(0.44, 0.1, 0.42, INK, 0.1 * side, h + 1.74, 3.4 + side * 0.33);
     k.deco(0.36, 0.12, 0.3, CORAL, 0.1 * side, h + 1.82, 3.4 + side * 0.3);

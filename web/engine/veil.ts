@@ -27,6 +27,7 @@ import {
   ZeroFactor,
 } from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { unprojection } from './field/depth.ts';
 
 export interface Veil {
   /**
@@ -127,7 +128,7 @@ const VIEW = `
 uniform sampler2D depths;
 uniform vec4 unproj;
 uniform vec2 shift;
-float away(vec2 at) { return unproj.w / (unproj.z + 2. * textureLod(depths, at, 0.).x - 1.); }`;
+float away(vec2 at) { return unproj.w / (unproj.z + textureLod(depths, at, 0.).x); }`;
 
 /** Goes along every line of sight through the veil. */
 const through = (veil: Veil) => `
@@ -269,7 +270,7 @@ export class VeilPass {
     s.depths.value = depths;
     s.size.value.set(w, h);
     s.shift.value.set(p[8], p[9]);
-    s.unproj.value.set(1 / p[0], 1 / p[5], p[10], p[14]);
+    unprojection(cam, s.unproj.value);
     s.toWorld.value.copy(cam.matrixWorld);
     if (this.through.defines.STEPS !== steps) {
       this.through.defines.STEPS = steps;

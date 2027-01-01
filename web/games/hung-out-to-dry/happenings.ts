@@ -1,5 +1,6 @@
 // The one place everything that happens is answered: what is heard, what is said, what is seen and what is felt.
 import * as rules from './rules.ts';
+import { gate, GATES, lapTime } from './rally.ts';
 import * as land from './land.ts';
 import type { Aloft } from './flying/aloft.ts';
 import type { Pilot } from './flying/pilot.ts';
@@ -51,6 +52,8 @@ export class Happenings {
         return this.cut(e, held, show);
       case 'crash':
         return this.crash(e, held, show);
+      case 'gate':
+        return this.gate(e, show);
       case 'bank':
         return this.bank(e, was, held, show);
       case 'pin':
@@ -116,6 +119,20 @@ export class Happenings {
     }
     const { color, team } = plane ?? { color: 0, team: rules.SOLO };
     if (show) moments.crash(at, id, n, sky.all.get(id), { color, team });
+  }
+  private gate(e: Of<'gate'>, show: boolean) {
+    const { me, feed, hud, sky, viewer, speaker, moments } = this.to;
+    const label = e.lap
+      ? `Lap ${e.score / GATES.length} · ${lapTime(e.lap)}`
+      : `Gate ${((e.score - 1) % GATES.length) + 1}`;
+    if (e.id === me || e.id === viewer.watched) {
+      speaker.tell(sounds.bank(e.lap ? 8 : 1));
+      hud.say(label, e.lap ? 'good' : 'quiet');
+      if (show)
+        moments.bank(e.p, e.lap ? 8 : 1, sky.all.get(e.id), this.plane(e.id)?.color ?? 0, gate(e.score - 1).yaw);
+    }
+    if (show && e.lap) feed(`${this.you(e.id)} · ${label}`);
+    if (e.lap) viewer.happened(e.id);
   }
   private bank(e: Of<'bank'>, was: rules.View | null, held: number, show: boolean) {
     const { me, feed, hud, sky, viewer, speaker, colors, moments, pour } = this.to;

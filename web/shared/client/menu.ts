@@ -76,7 +76,8 @@ function goBack(dialog: HTMLDialogElement | null, spots: Spot[]) {
   else spots.find(e => e.id === 'change')?.click();
 }
 const firstOf = (spots: Spot[]) =>
-  spots.find(e => e.classList.contains('go')) ?? spots.find(e => e.id !== 'shuffle' && !ASIDE.includes(e.id));
+  spots.find(e => e.classList.contains('go')) ??
+  spots.find(e => !e.matches('#shuffle,.queue-open') && !ASIDE.includes(e.id));
 
 function use(p: Pad, at: Spot, spots: Spot[], step: Step, dialog: HTMLDialogElement | null) {
   if (at instanceof HTMLInputElement && at.type === 'range' && slide(p, at, step)) return;

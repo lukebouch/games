@@ -29,6 +29,7 @@ import {
 import type { Match, Playlist, ServerGame } from './match.ts';
 import { Music, clock } from './music.ts';
 import { deliver } from '../../kit/game.ts';
+import { Shelf } from './shelf.ts';
 import { Former } from './former.ts';
 import { helpable, supportOf } from './help.ts';
 import type { Player, SavedRoom } from './player.ts';
@@ -88,9 +89,7 @@ export class Room {
   /** A visit can begin and end between samples. Names stay out of the daily server logs. */
   onPresence?: (player: Player, event: 'join' | 'return' | 'disconnect' | 'leave') => void;
 
-  private votes: Record<number, string> = {};
-  private games: ServerGame[];
-  /** Which of those are locked games that a game code opened here. */
+  private readonly shelf: Shelf;
   private unlocked: string[] = [];
   private log: Log;
   /** Keeps a match's journal once it is over, and gives its id. */
@@ -128,7 +127,7 @@ export class Room {
 
   constructor(code: string, games: ServerGame[], now: () => number = clock, log: Log = quiet, keep?: Keep) {
     this.code = code;
-    this.games = games;
+    this.shelf = new Shelf(games);
     this.log = log;
     this.keep = keep;
     this.music = new Music(now);
@@ -157,6 +156,7 @@ export class Room {
       roomSettings: this.roomSettings,
       ...(this.lobbyMessage && { lobbyMessage: this.lobbyMessage }),
       ...(this.unlocked.length && { unlocked: this.unlocked }),
+      ...this.shelf.save(),
       players: savePlayers(this.players),
     };
   }
@@ -177,6 +177,7 @@ export class Room {
       if (g) r.saved.set(id, { ...defaultsOf(g.info.settings), ...cleanSettings(g.info.settings, picks) });
     }
     r.unlocked = (saved.unlocked ?? []).filter(id => games.some(g => g.info.id === id));
+    r.shelf.restore(saved);
     Object.assign(r.roomSettings, cleanSettings(ROOM_SETTINGS, saved.roomSettings));
     if (saved.lobbyMessage) r.setLobbyMessage('admin', saved.lobbyMessage);
     r.game = games.find(g => g.info.id === saved.game) ?? null;
@@ -308,7 +309,7 @@ export class Room {
       gone: forGood ? Infinity : 0,
       ...(forGood && { voice: 0, asking: undefined }),
     });
-    delete this.votes[p.id];
+    this.shelf.forget(p.id);
     if (this.seated.has(p.id)) this.match?.leave(p.id);
     if (!forGood) this.onPresence?.(p, 'disconnect');
     this.dirty = true;
@@ -346,25 +347,24 @@ export class Room {
 
   /** Adds locked games to those it can pick, for as long as it is open and whoever is host. */
   unlock(games: ServerGame[]) {
-    const more = games.filter(g => !this.games.includes(g));
-    if (!more.length) return;
-    this.games = [...this.games, ...more];
-    this.unlocked = [...this.unlocked, ...more.map(g => g.info.id)];
+    const opened = this.shelf.unlock(games);
+    if (!opened.length) return;
+    this.unlocked.push(...opened);
     this.dirty = true;
   }
-
+  queueGames(p: Player, revision: number, games: string[]) {
+    if (!this.host || !this.runs(p) || !p.connected || (this.phase !== 'pick' && this.phase !== 'setup')) return;
+    if (this.shelf.replace(revision, games)) this.dirty = true;
+  }
   vote(p: Player, game: string) {
     if (!this.host || this.phase !== 'pick' || this.runs(p) || !p.connected) return;
-    if ((this.votes[p.id] ?? '') === game || (game && !this.games.some(g => g.info.id === game))) return;
-    if (game) this.votes[p.id] = game;
-    else delete this.votes[p.id];
-    this.dirty = true;
+    if (this.shelf.vote(p.id, game)) this.dirty = true;
   }
 
   /** `picks` are the remembered settings of whoever picks it, used the first time this room opens the game. */
   pick(p: Player, id: unknown, picks?: unknown) {
     if (!this.runs(p) || this.phase === 'match') return;
-    const game = this.games.find(g => g.info.id === id);
+    const game = this.shelf.find(id);
     if (!game && id !== '') return;
     this.game = game ?? null;
     this.match = this.views = null;
@@ -412,7 +412,7 @@ export class Room {
   private begin() {
     const seats = this.playlist?.capacity ?? seatsFor(this.game!.info, this.settings);
     if (this.population < this.game!.info.players[0]) return;
-    this.votes = {};
+    this.shelf.start(this.game!.info.id);
     this.seated = new Set();
     this.former.clear();
     this.seats = seats;
@@ -492,7 +492,7 @@ export class Room {
     const q = this.players.find(q => q.id === id && q.connected);
     if (!q) return false;
     this.host = q.id;
-    delete this.votes[q.id];
+    this.shelf.forget(q.id);
     // Made host, and the host is always let into the call.
     if (q.asking) this.enter(q);
     this.dirty = true;
@@ -684,7 +684,7 @@ export class Room {
     const host = successor(this.players, this.keepOpenUntil !== undefined) ?? this.host;
     if (this.host === host) return;
     this.host = host;
-    delete this.votes[host];
+    this.shelf.forget(host);
     this.dirty = true;
   }
 
@@ -787,7 +787,7 @@ export class Room {
       music: this.music.cues,
       clock: this.music.now(),
       players: shownPlayers(this.players),
-      ...(this.phase === 'pick' && this.host && { votes: this.votes }),
+      ...this.shelf.view(this.host, this.phase),
       ...(this.match && { seated: [...this.seated] }),
       ...(this.next && { next: { label: this.next.label, seconds: Math.ceil(this.countdown * TICK) } }),
       ...(!this.playlist && this.journal && { journal: this.journal }),

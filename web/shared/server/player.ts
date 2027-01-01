@@ -1,6 +1,6 @@
 // What a room knows of each person in it, and what it keeps through a restart.
 import type { KeepOpenUntil } from '../monitor.ts';
-import { MAX_PLAYERS, type Checked, type Person, type Settings, type VoiceState } from '../protocol.ts';
+import { MAX_PLAYERS, type Checked, type GameQueue, type Person, type Settings, type VoiceState } from '../protocol.ts';
 
 /**
  * `slow` says their connection has too much still on its way to take more views now. They are sent the next one whole
@@ -40,6 +40,7 @@ export type SavedRoom = {
   roomSettings?: Settings;
   lobbyMessage?: string;
   unlocked?: string[];
+  queue?: GameQueue;
   players: { id: number; name: string; color: number; token: string; trusted?: boolean; trim?: number }[];
 };
 

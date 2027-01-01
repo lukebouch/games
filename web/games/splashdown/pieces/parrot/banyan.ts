@@ -2,6 +2,7 @@
 import { type Kit } from '../../../../engine/kit.ts';
 import { both, link } from '../../../../engine/pieces/parts.ts';
 import { piece } from '../piece.ts';
+import { pendant } from '../supports.ts';
 import { hut, THATCH, WOOD } from './huts.ts';
 import { hash, lerp, sculpt, smooth, table, TAU } from './sculpt.ts';
 
@@ -51,7 +52,10 @@ function crown(k: Kit) {
     k.off(s, 2.1, s * 0.86, LEAF[i % 4], x, y, z);
     k.off(s * 0.7, 1.1, s * 0.62, LEAF[(i + 3) % 4], x + 0.4, y + 2.1, z - 0.3);
     if (i % 2) k.deco(s * 0.6, 0.9, s * 0.6, LEAF[(i + 1) % 4], x, y - 0.8, z);
-    if (ring)
+    if (ring) {
+      // Hang moss from the actual underside of this branch's leaves.
+      const l = 1.5 + 3 * hash(i, 9, 61);
+      k.deco(0.35, l, 0.35, LEAF[i % 4], x + s * 0.28, y - l, z - s * 0.18, { breeze: [0.4, 0] });
       link(
         k,
         [Math.cos(a) * 3, 12.5, Math.sin(a) * 3],
@@ -60,10 +64,11 @@ function crown(k: Kit) {
         0.8,
         BARK[i % 3],
       );
+    }
   }
 }
 
-/** Roots it has let down from its boughs to stand on, and moss that never reached the ground. */
+/** Roots it has let down from its boughs to stand on. */
 function props(k: Kit) {
   for (let i = 0; i < 16; i++) {
     const a = (i / 16) * TAU + 0.4 * hash(i, 4, 61);
@@ -74,12 +79,6 @@ function props(k: Kit) {
     const w = 0.5 + 0.5 * hash(i, 6, 61);
     k.off(w, 15 - g, w, BARK[i % 3], x, g, z);
     k.deco(w * 2, 0.8, w * 2, BARK[(i + 1) % 3], x, g + 0.4, z, { ry: i });
-  }
-  for (let i = 0; i < 26; i++) {
-    const a = hash(i, 7, 61) * TAU;
-    const r = 12 + 7 * hash(i, 8, 61);
-    const l = 1.5 + 3 * hash(i, 9, 61);
-    k.deco(0.35, l, 0.35, LEAF[i % 4], Math.cos(a) * r, 14.8 - l, Math.sin(a) * r, { breeze: [0.4, 0] });
   }
 }
 /** Where people go by: the stair, the ropes and the huts. */
@@ -94,20 +93,25 @@ const keep = (x: number, z: number) =>
 /** From one deck to another of the same height, along one axis. */
 function rope(k: Kit, x: boolean, from: number, to: number, across: number) {
   const n = Math.round((to - from) / 0.6);
+  const height = (u: number) => TOWN - 2.4 * u * (1 - u);
   const at = (u: number, y: number, v: number) => (x ? ([u, y, v] as const) : ([v, y, u] as const));
   for (let i = 0; i < n; i++) {
     const u = (i + 0.5) / n;
-    const y = TOWN - 0.6 * 4 * u * (1 - u);
+    const y = height(u);
     const [px, py, pz] = at(lerp(from, to, u), y - 0.18, across);
     const l = (to - from) / n - 0.03;
     k.box(x ? l : 1.9, 0.18, x ? 1.9 : l, WOOD[i % 3], px, py, pz);
-    if (i % 4) continue;
-    const v = Math.min(1, (i + 4) / n);
-    const w = TOWN - 0.6 * 4 * v * (1 - v);
-    for (const s of both) {
-      link(k, at(lerp(from, to, i / n), y + 1, across + s), at(lerp(from, to, v), w + 1, across + s), 0.08, 0.08, ROPE);
-      const [qx, qy, qz] = at(lerp(from, to, u), y - 0.05, across + s);
-      k.deco(0.06, 1, 0.06, ROPE, qx, qy, qz);
+  }
+  // Both the handrail and the rope carrying the slats meet each upright at the same station.
+  for (const s of both) {
+    const point = (i: number, dy: number) => at(lerp(from, to, i / n), height(i / n) + dy, across + s * 0.9);
+    for (let i = 0; i <= n; i++) {
+      if (i < n && i % 4) continue;
+      k.deco(0.085, 1.18, 0.085, ROPE, ...point(i, -0.18));
+      if (i === n) break;
+      const j = Math.min(i + 4, n);
+      link(k, point(i, -0.14), point(j, -0.14), 0.12, 0.12, ROPE);
+      link(k, point(i, 0.96), point(j, 0.96), 0.08, 0.08, ROPE);
     }
   }
 }
@@ -134,7 +138,7 @@ function perch(k: Kit, x: number, z: number, gaps: ['n' | 'e' | 's' | 'w', numbe
   });
   k.deco(3, 0.04, 3, c, x, TOWN, z);
   k.off(1, 0.8, 1, c, x - 2, TOWN, z + 2);
-  k.lamp(x, TOWN + 2.4, z, 5);
+  k.lamp(x, TOWN + 2.5, z, 5);
 }
 
 /** The banyan and everything in it: 50 metres across, with its stair up from the west on its south side. */
@@ -146,7 +150,7 @@ piece('Landmarks', 'ground', 'Banyan town', {}, k => {
   k.off(3.4, 0.7, 0.9, WOOD[2], 1.8, 0, -3);
   k.off(0.9, 0.7, 2.4, WOOD[2], 3.4, 0, 2.6);
   k.ladder(-2.5, -1, 0, TOWN, 's', ROPE);
-  k.lamp(1, 4.6, 0, 8);
+  pendant(k, 1, 4.6, 0, 8, 5.5);
   // The town's deck.
   const R = 11;
   k.slab([-R, -R, R, R], TOWN, WOOD[2], [[-3.5, -1, -1.5, 0.2]], 0.5);
@@ -221,6 +225,7 @@ piece('Landmarks', 'ground', 'Banyan town', {}, k => {
   k.ladder(0, 3.6, BOUGH, NEST, 's', ROPE);
   for (let i = 0; i < 14; i++) {
     const a = (i / 14) * TAU;
+    if (Math.abs(a - Math.PI / 2) < 0.45) continue; // The ladder through the edge of the nest.
     k.deco(2.2, 0.4, 0.4, THATCH[i % 4], Math.cos(a) * 3.8, NEST - 0.4 + 0.3 * (i % 3), Math.sin(a) * 3.8, {
       ry: -a + 1.3,
     });
@@ -234,7 +239,7 @@ piece('Landmarks', 'ground', 'Banyan town', {}, k => {
       glow: true,
       breeze: 0.1,
     });
-    k.deco(0.04, BOUGH + 0.4 - y, 0.04, ROPE, Math.cos(a) * r, y + 0.6, Math.sin(a) * r);
+    k.deco(0.04, 19.5 - (y + 0.6), 0.04, ROPE, Math.cos(a) * r, y + 0.6, Math.sin(a) * r);
     if (i % 3 === 0) k.lamps.push({ x: Math.cos(a) * r, y, z: Math.sin(a) * r, i: 6, night: true });
   }
 });

@@ -1,0 +1,338 @@
+/* ---- the end: the winner's colour over the whole screen, the best three on a podium, and the host's buttons in a bar along the bottom ---- */
+.hud-podium {
+  inset: var(--above-podium, var(--over-top, 0px)) 0 calc(var(--over-end, 0px) + var(--below, 0px));
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  z-index: 5;
+  pointer-events: auto;
+  overflow: auto;
+  font-family: var(--display);
+}
+.hud-podium section {
+  min-height: 100%;
+  box-sizing: border-box;
+  padding: clamp(0.65rem, 2.4cqh, 1.6rem) clamp(0.45rem, 2cqw, 1rem);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(0.6rem, 2.5cqh, 1.4rem);
+  text-align: center;
+  background:
+    radial-gradient(#0000 1.5px, #0002 2px) 0 0/9px 9px,
+    linear-gradient(var(--w), color-mix(in srgb, var(--w) 55%, #20283a));
+  animation: podium-in 0.35s ease-out;
+}
+@keyframes podium-in {
+  from {
+    opacity: 0;
+    scale: 1.04;
+  }
+}
+.hud-podium header {
+  display: grid;
+  gap: 0.3rem;
+  justify-items: center;
+}
+.hud-podium h2 {
+  font: 400 clamp(2rem, min(12cqh, 11cqw), 8rem)/0.95 var(--display);
+  letter-spacing: 0;
+  text-shadow: 0 0.07em 0 var(--ink);
+  overflow-wrap: anywhere;
+}
+.hud-podium .you {
+  font: 800 clamp(0.85rem, 2.4cqh, 1.3rem) var(--body);
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+  padding: 0.2em 0.8em;
+  background: var(--ink);
+}
+.hud-podium .you.won {
+  color: #ffcf3f;
+}
+.hud-podium .tally {
+  display: flex;
+  gap: 0.5em;
+  font-size: clamp(1.5rem, 5cqh, 3rem);
+  background: var(--ink);
+  padding: 0 0.5em;
+}
+.hud-podium .tally b + b::before {
+  content: '–';
+  color: #fff;
+  margin-right: 0.5em;
+}
+.hud-podium .about {
+  font: 600 clamp(0.8rem, 2.2cqh, 1.1rem) var(--body);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  opacity: 0.85;
+}
+.hud-podium .steps {
+  flex: 1 0 auto;
+  max-width: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: clamp(0.4rem, 1.5cqw, 1.2rem);
+}
+.hud-podium .step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  width: clamp(7.5rem, 18cqw, 14rem);
+}
+.hud-podium .step.away {
+  opacity: 0.55;
+}
+.hud-podium .step canvas,
+#stage .hud-podium .step canvas {
+  width: min(70%, 15cqh);
+  height: auto;
+  margin-bottom: -0.4rem;
+  filter: drop-shadow(0 6px 0 #0003);
+}
+.hud-podium .step div {
+  width: 100%;
+  box-sizing: border-box;
+  border: 5px solid var(--ink);
+  display: grid;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.1rem;
+  padding: 0.6rem 0.4rem;
+  box-shadow: inset 0 -0.5rem 0 #0002;
+}
+.hud-podium .step b {
+  font-size: clamp(1.6rem, 6cqh, 3.4rem);
+  line-height: 1;
+}
+.hud-podium .step b.in {
+  font-size: clamp(1.2rem, 4cqh, 2.2rem);
+  white-space: nowrap;
+}
+.hud-podium .step span {
+  font: 800 1.05rem var(--body);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hud-podium .step small {
+  font: 600 0.9rem var(--body);
+  opacity: 0.85;
+}
+.hud-podium .step span i {
+  margin-right: 0.3em;
+}
+.hud-podium .s1 div {
+  min-height: clamp(5.5rem, 20cqh, 12rem);
+}
+.hud-podium .s2 div {
+  min-height: clamp(4.5rem, 14cqh, 8.5rem);
+}
+.hud-podium .s3 div {
+  min-height: clamp(3.5rem, 10cqh, 6rem);
+}
+.hud-podium .step.me div {
+  outline: 4px solid #ffcf3f;
+  outline-offset: 2px;
+}
+.hud-podium ol {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem;
+  max-width: min(64rem, 96%);
+}
+.hud-podium li {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  background: var(--ink);
+  padding: 0.25em 0.7em;
+  font: 700 0.95rem var(--body);
+  border-left: 0.4em solid var(--c);
+}
+.hud-podium li i {
+  font-style: normal;
+  opacity: 0.6;
+  margin-right: 0.2em;
+}
+.hud-podium li b {
+  margin-left: 0.4em;
+  color: #ffcf3f;
+}
+.hud-podium li.me {
+  outline: 3px solid #ffcf3f;
+}
+.hud-podium li.away {
+  opacity: 0.55;
+}
+/* A short screen keeps only the podium's blocks, above the room's bar where that comes down to the bottom. */
+@container (max-height:480px) {
+  .hud-podium .step canvas,
+  #stage .hud-podium .step canvas {
+    display: none;
+  }
+  .hud-podium :is(.s1, .s2, .s3) div {
+    min-height: 0;
+  }
+  .hud-podium .s1 div {
+    padding-block: 1rem;
+  }
+}
+@container (max-width: 540px) {
+  .hud-podium {
+    & .step div {
+      padding-inline: 0.18rem;
+      border-width: 3px;
+    }
+    & .step span,
+    & .step small {
+      font-size: clamp(0.78rem, 3.6cqw, 1rem);
+    }
+    & .step b {
+      font-size: 1.55rem;
+    }
+    & li {
+      font-size: 0.82rem;
+      padding-inline: 0.4em;
+    }
+  }
+}
+@container (max-height: 500px) and (min-width: 480px) {
+  .hud-podium {
+    & header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 0.16rem 0.75rem;
+    }
+    & h2 {
+      font-size: clamp(1.7rem, min(10cqh, 7cqw), 4rem);
+    }
+    & .about {
+      flex-basis: 100%;
+    }
+    & .tally {
+      font-size: 1.25rem;
+    }
+  }
+}
+
+/* The scoreboard scrolls between the room bar and the match actions.
+   followOverlays measures both, even when there is a second line of buttons. */
+[data-screen='game']:has(.hud-podium:not([hidden])) {
+  /* Turning a phone or switching inputs can move a bar without resizing it. */
+  &:not([data-tv]) #game {
+    --above-podium: var(--over-bar, 0px);
+  }
+  & #bar {
+    background: #20283a;
+  }
+  & #bar::before {
+    display: none;
+  }
+  & #champ {
+    display: none;
+  }
+  /* A match ended early has no podium and keeps the usual result card. */
+  &[data-phase='ended'] #end {
+    inset: auto 0 var(--below, 0px);
+    translate: none;
+    width: auto;
+    max-width: none;
+    max-height: min(52%, max(4rem, 100% - var(--above-podium, var(--over-top, 0px)) - var(--below, 0px) - 6rem));
+    margin: 0;
+    padding: clamp(0.5rem, 1.5cqh, 0.9rem) max(0.5rem, env(safe-area-inset-right)) clamp(0.5rem, 1.5cqh, 0.9rem)
+      max(0.5rem, env(safe-area-inset-left));
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: #20283a;
+    color: #f4ecd6;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 0.65rem;
+    overflow: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    & :is(#endbtns:not([hidden]), #endjournal:not(:empty)) {
+      display: contents;
+    }
+    & #endbtns[hidden] {
+      display: none;
+    }
+    & .go {
+      grid-column: auto;
+      order: 1;
+    }
+    & button {
+      min-width: 0;
+      min-height: 2.75rem;
+    }
+    @media (max-width: 860px), (max-height: 500px) {
+      gap: 0.5rem;
+      & button {
+        font-size: 0.87rem;
+        padding: 0.3em 0.55em;
+        line-height: 1.18;
+      }
+      &:has(#endbtns:not([hidden])) {
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(0, 1fr);
+        align-items: stretch;
+      }
+    }
+    @media (max-width: 469px) {
+      &:has(#endbtns:not([hidden])) {
+        grid-auto-flow: row;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      & .go {
+        order: 0;
+      }
+      & #endbtns:has(> :nth-child(4)) ~ #endjournal button,
+      & #endturns {
+        grid-column: 1/-1;
+      }
+    }
+  }
+  @media (max-width: 860px) {
+    &:not([data-watching]) #bar {
+      padding: 0.2rem 0.3rem;
+      gap: 0.3rem;
+      justify-content: center;
+      flex-wrap: wrap;
+      & :is(#mark, #place, #clock),
+      & #title:not(:has(#net)) {
+        display: none;
+      }
+      & #tools {
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 0.25rem;
+      }
+      & #tools button {
+        font-size: 0.8rem;
+        min-height: 2.4rem;
+        padding-inline: 0.45em;
+      }
+    }
+  }
+  @media (max-height: 500px) {
+    &.touch:not(.pad, [data-watching]) {
+      & #game {
+        --above-podium: 0px;
+        --below: var(--over-bar, 2.9rem);
+      }
+      & #bar {
+        left: env(safe-area-inset-left);
+      }
+    }
+  }
+}

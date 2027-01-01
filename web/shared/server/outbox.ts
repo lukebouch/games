@@ -1,7 +1,10 @@
 import type { Line } from './line.ts';
 import type { Traffic } from './traffic.ts';
 
-/** Bytes waiting to go out to a browser beyond which it is sent no views, and beyond which it is let go. */
+/**
+ * Bytes waiting to go out to a browser beyond which it is sent no views, and beyond which it is let go. A message counts
+ * in full until it is compressed, a moment after it is sent, and then as what is left of it.
+ */
 export const SLOW = 16_384;
 const MOST_BUFFERED = 1 << 20;
 /** How long a connection may stay slow before it is let go. The browser comes back in on a new one. */

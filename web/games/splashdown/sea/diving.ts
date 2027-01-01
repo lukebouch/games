@@ -27,6 +27,8 @@ type Way = {
   since: number;
   /** Ticks of trying another way, and which. */ veer: number;
   by: number;
+  /** Where it was headed to clear the dock, kept until its head reaches the surface. */
+  escape?: { x: number; z: number };
   /** The breath it had a tick ago. */ breath: number;
 };
 /**
@@ -72,7 +74,11 @@ class Diving implements Part {
     const down = low && !fills(b, way) && b.y > (seaAt(w, b.x, b.z, b.tide)?.y ?? Infinity) - BELOW;
     way.breath = b.breath ?? Infinity;
     this.check(way, b);
-    if (to) way.yaw = Math.atan2(b.x - to.x, b.z - to.z);
+    // The way ashore may turn straight back onto the boards. Finish rising in the opening first.
+    if (low) way.escape = to ?? undefined;
+    else if (!b.swim?.under) way.escape = undefined;
+    const goal = way.escape ?? to;
+    if (goal) way.yaw = Math.atan2(b.x - goal.x, b.z - goal.z);
     const go = way.yaw + (way.veer > 0 ? way.by : 0);
     if (way.veer > 0) way.veer--;
     // Out from under it they come up before they go on, or the way round a corner of it leads them back beneath.

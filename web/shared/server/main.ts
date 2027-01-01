@@ -10,7 +10,7 @@ import { DeployFeed } from './deploy.ts';
 import { Directory } from './directory.ts';
 import type { Shelf } from './host.ts';
 import { Journals } from './journals.ts';
-import { visitor } from './limits.ts';
+import { compressedIn, visitor } from './limits.ts';
 import type { FromRooms, Link } from './link.ts';
 import { errorOf, logger, type Log } from './log.ts';
 import { Overview } from './overview.ts';
@@ -28,8 +28,19 @@ for (const on of ['uncaughtException', 'unhandledRejection'] as const)
   });
 
 /** `DIST_DIR` is only for tests. Without `ADMIN_PASSWORD` there is no admin page, and nothing is measured for one. */
-const { ADMIN_PASSWORD, DIST_DIR, GAME_CODES, LOG_DIR, RELEASES_DIR, ROOM_WORKERS, TURN_KEY_API_TOKEN, TURN_KEY_ID } =
-  process.env;
+const {
+  ADMIN_PASSWORD,
+  DIST_DIR,
+  GAME_CODES,
+  LOG_DIR,
+  MOST_COMPRESSED,
+  RELEASES_DIR,
+  ROOM_WORKERS,
+  TURN_KEY_API_TOKEN,
+  TURN_KEY_ID,
+} = process.env;
+/** Without any, or if that makes no sense, every room runs on this thread, beside the connections. */
+const workers = workersIn(ROOM_WORKERS);
 const requestedPort = Number(process.env.PORT ?? 3000);
 const besideLogs = (name: string) => (LOG_DIR ? join(LOG_DIR, name) : undefined);
 
@@ -71,6 +82,7 @@ const connections = new Connections({
   log,
   gameCodes: (GAME_CODES ?? '').split(',').map(gameCodeOf).filter(Boolean),
   adminPassword: ADMIN_PASSWORD,
+  compressed: compressedIn(MOST_COMPRESSED, workers ?? 0),
 });
 const version = () => ({ build: site.build, serverBuild: site.server });
 
@@ -96,8 +108,6 @@ function introduce(link: Link) {
   if (relay) link.post({ t: 'relay', relay, until: relays!.until });
 }
 
-/** Without any, or if that makes no sense, every room runs on this thread, beside the connections. */
-const workers = workersIn(ROOM_WORKERS);
 if (workers === null)
   log('error', 'workers.ignored', {
     why: `ROOM_WORKERS is a whole number from 0 to ${MOST_WORKERS}`,

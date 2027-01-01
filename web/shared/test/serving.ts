@@ -106,8 +106,8 @@ export async function say(port: number, msg: object, endpoint = '/ws') {
 export const join = (name: unknown, code: unknown) => ({ t: 'join', protocol: PROTOCOL, name, code, token: '' });
 
 /** A connection that keeps everything it hears, having said one thing. */
-export async function connect(port: number, msg: object) {
-  const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
+export async function connect(port: number, msg: object, endpoint = '/ws') {
+  const ws = new WebSocket(`ws://127.0.0.1:${port}${endpoint}`);
   const all: any[] = [];
   const closed = once(ws, 'close').then(([code]) => code as number);
   ws.on('message', d => all.push(JSON.parse(String(d))));
@@ -134,12 +134,12 @@ type Served = Awaited<ReturnType<typeof serve>>;
 /** A server, and everyone connected to it, gone again afterwards. */
 export async function using(
   rig: Parameters<typeof serve>[0],
-  play: (s: Served & { go: (m: object) => Promise<Client> }) => Promise<void>,
+  play: (s: Served & { go: (m: object, endpoint?: string) => Promise<Client> }) => Promise<void>,
 ) {
   const s = await serve(rig);
   const opened: Client[] = [];
-  const go = async (m: object) => {
-    const c = await connect(s.port, m);
+  const go = async (m: object, endpoint?: string) => {
+    const c = await connect(s.port, m, endpoint);
     opened.push(c);
     return c;
   };

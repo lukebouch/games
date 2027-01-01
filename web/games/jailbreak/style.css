@@ -165,7 +165,10 @@
 .ld-click {
   position: absolute;
   left: 50%;
-  bottom: calc(var(--over-bottom, 0px) + 1.2rem);
+  bottom: calc(var(--over-bottom, 0px) + 6.4rem);
+  width: max-content;
+  max-width: 94%;
+  text-align: center;
   translate: -50% 0;
   z-index: 2;
   pointer-events: none;
@@ -419,17 +422,37 @@
   color: #444;
   font-weight: 500;
 }
+.ld-panel:has(.ld-grid) {
+  width: min(30rem, 94%);
+  top: calc(50% + var(--over-top, 0px) / 2);
+  max-height: calc(100% - var(--over-top, 0px) - 1rem);
+}
 .ld-grid {
   display: grid;
-  grid-template-columns: repeat(9, 46px);
+  grid-template-columns: repeat(9, minmax(0, 1fr));
   gap: 3px;
 }
+.ld-grid .ld-slot {
+  width: min(46px, 100%);
+  height: auto;
+  aspect-ratio: 1;
+  min-width: 0;
+}
+.ld-grid .ld-slot img {
+  max-width: 100%;
+  height: auto;
+}
 .ld-grid.worn {
-  grid-template-columns: repeat(4, 46px);
+  grid-template-columns: repeat(4, minmax(0, 46px));
   margin-bottom: 0.6rem;
 }
 .ld-grid.hot {
   margin-bottom: 0.6rem;
+}
+.ld-panel:has(.ld-offers) {
+  width: min(30rem, 94%);
+  top: calc(50% + var(--over-top, 0px) / 2);
+  max-height: calc(100% - var(--over-top, 0px) - 1rem);
 }
 .ld-offers {
   display: flex;
@@ -439,12 +462,19 @@
 }
 .ld-offer {
   display: grid;
-  grid-template-columns: 32px 1fr auto;
+  grid-template-columns: 32px minmax(0, 1fr) fit-content(45%);
   gap: 0.5rem;
   align-items: center;
   background: #ffffff66;
   padding: 0.3rem 0.45rem;
   border-radius: 4px;
+}
+.ld-offer small {
+  display: block;
+  color: #444;
+  font-size: 0.78rem;
+  font-weight: 500;
+  text-wrap: balance;
 }
 .ld-offer img {
   width: 32px;
@@ -463,15 +493,39 @@
   color: #fff;
   cursor: pointer;
 }
+.ld-buy {
+  background: #217046;
+  border-color: #185331;
+  min-height: 2.25rem;
+}
 .ld-buy.no {
-  background: #8b8b8b;
-  border-color: #666;
-  color: #eee;
+  background: #ccc;
+  border-color: #888;
+  color: #444;
   cursor: default;
 }
 .ld-close {
   background: #555;
   border-color: #333;
+}
+@media (max-width: 440px) {
+  .ld-panel:has(.ld-offers) {
+    padding: 0.55rem;
+  }
+  .ld-offer {
+    grid-template-columns: 24px minmax(0, 1fr) fit-content(43%);
+    gap: 0.38rem;
+    padding: 0.24rem 0.35rem;
+  }
+  .ld-offer img {
+    width: 24px;
+    height: 24px;
+  }
+  .ld-buy {
+    padding-inline: 0.4rem;
+    text-wrap: balance;
+    line-height: 1.2;
+  }
 }
 .ld-tag.npc {
   color: #ffd75a;
@@ -486,8 +540,27 @@
     width: 24px;
     height: 24px;
   }
+  .ld-panel:has(.ld-grid) {
+    padding: 0.55rem;
+    width: min(25rem, 96%);
+    max-width: 96%;
+  }
   .ld-grid {
-    grid-template-columns: repeat(9, 34px);
+    gap: 2px;
+  }
+  .ld-grid.worn {
+    grid-template-columns: repeat(4, minmax(0, 36px));
+  }
+  .ld-hotbar {
+    max-width: calc(100% - 0.8rem);
+    gap: 2px;
+  }
+  .ld-hotbar .ld-slot {
+    min-width: 0;
+  }
+  .ld-hotbar .ld-slot img {
+    max-width: 100%;
+    height: auto;
   }
 }
 .ld-tag[data-note='!']::after {
@@ -509,6 +582,88 @@
 .ld-panel button:focus {
   outline: 3px solid #1f5fd0;
   outline-offset: 1px;
+}
+/* With a shop or tool in reach, leave room for its prompt. */
+[data-game='jailbreak']:has(.ld-aim:not([hidden])) .ld-click {
+  display: none;
+}
+/* Leave the crosshair and action label between the stats and the hotbar in a short window. */
+@media (max-height: 460px) and (orientation: landscape) {
+  [data-game='jailbreak'][data-phase='match']:not([data-watching], [data-tv]):is(:not(.touch), .pad) {
+    #mark,
+    #clock,
+    .ld-toast {
+      display: none;
+    }
+    #bar {
+      padding: 0.24rem 0.5rem;
+      gap: 0;
+    }
+    #tools {
+      grid-area: 1/1/2/-1;
+      gap: 0.3rem;
+      button {
+        padding: 0.25em 0.52em;
+        font-size: 0.88rem;
+      }
+    }
+    /* The pointer prompt uses the same line as the key list. Keep that space reserved
+       when the player takes the mouse so the hotbar stays put. News comes first. */
+    .ld-click {
+      bottom: 0.3rem;
+      font-size: 0.84rem;
+      padding: 0.1rem 0.8rem;
+    }
+    &:has(.ld-toast:not([hidden])) .ld-click {
+      display: none;
+    }
+    &:has(.ld-click:not([hidden])):not(:has(.ld-toast:not([hidden]), .ld-aim:not([hidden]))) #hint {
+      visibility: hidden;
+    }
+    #hint {
+      font-size: 0.84rem;
+      bottom: 0.3rem;
+    }
+    &:has(.ld-toast:not([hidden])) #hint {
+      color: #8ef06a;
+      background: #1c1e22ed;
+    }
+    &:has(.ld-toast.bad:not([hidden])) #hint {
+      color: #ff9286;
+    }
+    .ld-hud {
+      min-width: 0;
+      width: 9rem;
+      font-size: 0.75rem;
+      padding: 0.35rem 0.45rem;
+    }
+    .ld-hearts {
+      font-size: 0.8rem;
+    }
+    .ld-held {
+      bottom: auto;
+      top: calc(var(--over-top, 0px) + 0.4rem);
+      font-size: 0.85rem;
+      max-width: calc(100% - 20rem);
+      text-align: center;
+    }
+    .ld-hotbar {
+      bottom: calc(var(--over-bottom, 0px) + 0.26rem);
+    }
+    .ld-hotbar .ld-slot {
+      width: clamp(1.75rem, 11cqh, 2.6rem);
+      height: clamp(1.75rem, 11cqh, 2.6rem);
+      img {
+        max-width: 100%;
+        height: auto;
+      }
+    }
+    .ld-aim {
+      top: calc(50% + 1.1rem);
+      padding: 0.13rem 0.44rem;
+      font-size: 0.8rem;
+    }
+  }
 }
 /* Two rows of buttons for the right thumb, with the hotbar up out of its way, and tapped to pick from. */
 .touch:not(.pad, [data-watching]) .ld-pads {
@@ -552,8 +707,30 @@
   top: calc(var(--over-top, 0px) + 4.8rem);
   translate: none;
 }
-.touch:not(.pad, [data-watching]) .ld-toast {
-  top: calc(var(--over-top, 0px) + 5.6rem);
+/* The hint already reserves space below the sticks. Put news there so it can never hide the sight. */
+.touch:not(.pad, [data-watching])[data-game='jailbreak'][data-phase='match'] {
+  & .ld-toast {
+    display: none;
+  }
+  @media (max-width: 560px) {
+    & #hint {
+      min-height: 3em;
+      display: grid;
+      align-items: center;
+    }
+  }
+  &:has(.ld-toast:not([hidden])) #hint {
+    background: #1c1e22ed;
+    font-weight: 700;
+    color: #8ef06a;
+  }
+  &:has(.ld-toast.bad:not([hidden])) #hint {
+    color: #ff9286;
+  }
+  & .ld-panel {
+    max-height: calc(100% - var(--over-top, 0px) - var(--over-bottom, 0px) - 1rem);
+    top: calc(50% + (var(--over-top, 0px) - var(--over-bottom, 0px)) / 2);
+  }
 }
 @media (max-width: 800px) {
   .touch:not(.pad, [data-watching]) .ld-hotbar .ld-slot {
@@ -578,7 +755,45 @@
     top: calc(var(--over-top, 0px) + 11.8rem);
     translate: -50% 0;
   }
-  .touch:not(.pad, [data-watching]) .ld-toast {
-    top: calc(var(--over-top, 0px) + 13.4rem);
+}
+@media (orientation: landscape) and (max-height: 460px) {
+  .touch:not(.pad, [data-watching])[data-game='jailbreak'] {
+    & .ld-pads {
+      --thumb: clamp(3rem, 16cqh, 4.4rem);
+      gap: 0.32rem;
+      right: 0.55rem;
+      bottom: calc(var(--over-bottom, 0px) + 0.5rem);
+      grid-template-columns: repeat(2, var(--thumb));
+    }
+    & .ld-pad {
+      width: var(--thumb);
+      height: var(--thumb);
+      font-size: 0.88rem;
+    }
+    & .ld-hud {
+      min-width: 0;
+      width: 9rem;
+      font-size: 0.75rem;
+      padding: 0.35rem 0.45rem;
+    }
+    & .ld-hearts {
+      font-size: 0.8rem;
+    }
+    & .ld-hotbar {
+      left: auto;
+      right: 0.5rem;
+      top: calc(var(--over-top, 0px) + 0.55rem);
+      translate: none;
+      max-width: calc(100% - 10.6rem);
+    }
+    & .ld-held {
+      left: auto;
+      right: 0.7rem;
+      top: calc(var(--over-top, 0px) + 4.1rem);
+      translate: none;
+      font-size: 0.84rem;
+      max-width: calc(100% - 11rem);
+      text-align: right;
+    }
   }
 }

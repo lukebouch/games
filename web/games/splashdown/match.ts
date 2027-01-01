@@ -19,6 +19,7 @@ import { outcome, placeOf } from '../../kit/match/standings.ts';
 import { clamp, lerp, shuffle } from '../../kit/math.ts';
 import { isRobot } from '../../kit/robots.ts';
 import { SPECTATOR, TICK } from '../../shared/protocol.ts';
+import { ahead } from './ahead.ts';
 import { settle } from './arms/pocket.ts';
 import { Barrage } from './barrage.ts';
 import { isGilded, marksOf } from './chests/hoard.ts';
@@ -43,7 +44,7 @@ import { pals } from './pals/server.ts';
 import { isCarried, unaided } from './jumper.ts';
 import { type Host, jumper, plainly, type Part, type Spot } from './parts.ts';
 import { chartOf } from './chart.ts';
-import { USE_ELSE, USE_FIND, type Chute, type Own, type View } from './protocol.ts';
+import { USE_ELSE, USE_FIND, type Ahead, type Chute, type Own, type View } from './protocol.ts';
 import { Crew } from './robots/crew.ts';
 import { Jumps } from './robots/jump.ts';
 import { Falls } from './rescue/falls.ts';
@@ -116,7 +117,7 @@ export class Splashdown implements GameMatch<View, Own, Input> {
   readonly diary: Journal;
   /** How far off anyone can be made out this tick, as a share of how far on a clear day. */
   sight = 1;
-  private readonly ctx: ServerContext<R.Settings>;
+  private readonly ctx: ServerContext<R.Settings, Ahead>;
   private readonly sides: Sides;
   /** It started with someone alone and no robots, so there is nobody to be the last one left of. */
   private readonly alone: boolean;
@@ -138,9 +139,9 @@ export class Splashdown implements GameMatch<View, Own, Input> {
   private asked: { [H in keyof Part]?: readonly Part[] } = {};
   private known = 0;
 
-  /** Visitors only come to the island itself. `how` is what is different about its places. */
+  /** Visitors only come to the island itself. `how` is what is different about its places. See ahead.ts for those. */
   constructor(
-    ctx: ServerContext<R.Settings>,
+    ctx: ServerContext<R.Settings, Ahead>,
     rnd: () => number = Math.random,
     field: World = island(ctx.settings.map),
     town = isIsland(field) ? dealTown(rnd) : [],
@@ -151,8 +152,8 @@ export class Splashdown implements GameMatch<View, Own, Input> {
     const settings = (this.settings = { ...ctx.settings });
     const whole = settings.minutes * 60;
     // Which sky it is comes first, as what the places are like goes by the season.
-    this.sky = pickSky(settings.sky, rnd, ctx.music);
-    const states = how ?? (isIsland(field) ? dealDress(rnd, SKIES[this.sky]) : 0);
+    this.sky = ctx.ahead?.sky ?? pickSky(settings.sky, rnd, ctx.music);
+    const states = how ?? ctx.ahead?.dress ?? (isIsland(field) ? dealDress(rnd, SKIES[this.sky]) : 0);
     this.today = { visitors: parties(town).map(p => p.visitor.id), places: statesOf(states).map(s => s.id) };
     this.world = ownOf(withTown(withDress(field, states), town));
     this.ring = closingRing(this.world, whole * (1 - R.QUIET), rnd);
@@ -793,5 +794,6 @@ export const splashdown = R.GAME.server({
     scoutHunt(w, 1.5);
     if (s.fill && guideOf(w, 2)) ashoreIn(w);
   },
+  ahead,
 });
 export type { Input };

@@ -12,6 +12,8 @@ export type MatchContext = {
   music: Music;
   /** Whether that player is signed in to the admin page, so may do what only admins may in a game. */
   admin?: (id: number) => boolean;
+  /** What `ServerGame.ahead` dealt for this match, for a game that has it. */
+  ahead?: unknown;
 };
 /** A small scoreboard for the admin page. Labels and values are ready to show. */
 export type MatchStats = {
@@ -79,4 +81,10 @@ export type ServerGame = {
   parse?: (data: unknown) => unknown;
   wire?: Wire;
   prepare?(settings: Settings): void;
+  /**
+   * What of a match is dealt while the room still waits to start it, so that browsers, which are told, can get ready
+   * (ClientGame.prepare). It is dealt afresh for each match, and again when one of the settings in `by` changes. `room`
+   * is the same for all of a room's matches. It is only used if that match starts, so it must leave nothing behind.
+   */
+  ahead?: { by: readonly string[]; deal(settings: Settings, room: object): unknown };
 };

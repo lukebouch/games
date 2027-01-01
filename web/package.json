@@ -20,6 +20,7 @@
     "bytes": "node scripts/bytes.ts",
     "load-test": "node scripts/load-test.ts",
     "daylight": "node scripts/paintball-light.ts",
+    "museums": "node scripts/night-shift-pictures.ts",
     "pictures": "node scripts/paintball-pictures.ts",
     "playdate:songs": "node ../scripts/playdate-songs.ts",
     "playdate": "npm run playdate:songs && \"${PLAYDATE_SDK_PATH:-$HOME/Developer/PlaydateSDK}/bin/pdc\" ../playdate/boom-party/source ../playdate/boom-party/BoomParty.pdx",

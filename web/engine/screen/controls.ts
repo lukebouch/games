@@ -381,6 +381,7 @@ export abstract class Controls<Item extends number, Gun extends Item, Prefs exte
     return !this.menu && !this.busy && !this.asleep && this.on() && (this.locked || this.loose || device() !== 'keys');
   }
   set(p: Partial<Prefs>) {
+    if (p.toggleCrouch !== undefined && p.toggleCrouch !== this.prefs.toggleCrouch) this.ducked = false;
     Object.assign(this.prefs, p);
     this.keep(this.prefs);
     this.changed();
@@ -437,11 +438,17 @@ export abstract class Controls<Item extends number, Gun extends Item, Prefs exte
 
   /** What is held this tick. */
   tick(dt: number): Control & { dx: number; go: boolean } {
+    const crouch = this.tapped.has('crouch');
     const r = this.fromKeys();
     const pad = this.pad();
     const steers = this.steers(pad);
     if (pad) this.fromPad(r, pad, steers ? 0 : dt);
     this.fromTouch(r);
+    if (this.prefs.toggleCrouch && device() !== 'touch') {
+      if (this.active && (crouch || pad?.hit('B'))) this.ducked = !this.ducked;
+      if (r.b & JUMP) this.ducked = false;
+      r.b = this.ducked ? r.b | CROUCH : r.b & ~CROUCH;
+    }
     if (steers) {
       r.b &= ~FIRE;
       r.sight = r.zoomed = r.drop = false;

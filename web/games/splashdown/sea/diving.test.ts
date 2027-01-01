@@ -12,7 +12,7 @@ import type { Player } from '../fight/players.ts';
 import { isRobot } from '../../../kit/robots.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import type { Jumper } from '../jumper.ts';
-import { ashoreOf, stranded, towards } from './ashore.ts';
+import { ashoreOf, covered, stranded, towards } from './ashore.ts';
 import { BREATH, LAST } from './swim.ts';
 
 const SEA = -0.6;
@@ -274,3 +274,25 @@ for (const [how, breath] of [
       );
     },
   );
+
+test('a robot clears the boards before turning back to climb out between moored boats', () => {
+  const { m, go } = setup({ fill: 1 });
+  while (!guideOf(m.world, 50));
+  const sea = ashoreOf(m.world, guideOf(m.world, 0)!);
+  const p = m.players.find(p => isRobot(p.id))!;
+  // East end of the dock between the speedboat and the jet ski. Aiming straight back at the edge as
+  // soon as its centre clears the dock sends it back under before it can surface.
+  put(p, 115.7, -2.4, 44.15, { ...UNDER, breath: BREATH });
+  p.shield = 1e6;
+  let clear = false;
+  for (let i = 0; i < 8 * 60 && !p.body.ground; i++) {
+    go(TICK);
+    const b = body(p);
+    if (!b.swim?.under) continue;
+    const low = covered(m.world, sea, b.x, b.z);
+    assert.ok(!clear || !low, 'swam back under the boards before surfacing');
+    if (!low) clear = true;
+  }
+  assert.ok(clear);
+  assert.ok(p.alive && p.body.ground, JSON.stringify(p.body));
+});

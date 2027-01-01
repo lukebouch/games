@@ -281,9 +281,9 @@ export type Checked = {
 /**
  * How someone's page hears one other person in the voice call, short as there may be many: whose, 0 while it connects, 1
  * connected or 2 when it couldn't, which way it goes, the round trip in ms (-1 if unknown), the percentage of sound
- * lost lately, and 1 if any is arriving. The way is a letter for each end, theirs first: h for its own address, s or p
- * for one seen from outside, r for the relay and ? for unknown. `level` is where this listener has the other's volume,
- * from 0 to 100. A page from before it was said leaves it out.
+ * lost lately, and 1 if any is arriving or, as they are muted, none has to. The way is a letter for each end, theirs
+ * first: h for its own address, s or p for one seen from outside, r for the relay and ? for unknown. `level` is where
+ * this listener has the other's volume, from 0 to 100. A page from before it was said leaves it out.
  */
 export type VoiceLink = [
   id: number,

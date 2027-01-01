@@ -45,6 +45,7 @@ export async function serve(threads = 0): Promise<ServerUnderTest> {
       ADMIN_PASSWORD: randomUUID(),
       GAME_CODES: GAME_CODE,
       ROOM_WORKERS: String(threads),
+      MOST_COMPRESSED: process.env.MOST_COMPRESSED,
     },
     stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
   });

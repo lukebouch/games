@@ -9,6 +9,7 @@ const RUST = '#a5562f';
 
 const BARN_WIDE = 12;
 const BARN_LONG = 16;
+const EAVES = 5.3; // Two metres of headroom over the loft and its ladder.
 const BARN_X = BARN_WIDE / 2;
 const BARN_Z = BARN_LONG / 2;
 const TRIM = '#f7f1e3';
@@ -23,13 +24,13 @@ function hay(k: Kit, x: number, y: number, z: number, w = 1.6, d = 1.1) {
 
 function barnWalls(k: Kit, walls: string) {
   for (const side of both) {
-    k.wall('x', 0, side * (BARN_Z - 0.2), BARN_WIDE, 5, GREAT_DOOR, walls, 0, 0.4, TRIM);
+    k.wall('x', 0, side * (BARN_Z - 0.2), BARN_WIDE, EAVES, GREAT_DOOR, walls, 0, 0.4, TRIM);
     k.wall(
       'z',
       side * (BARN_X - 0.2),
       0,
       BARN_LONG - 0.8,
-      5,
+      EAVES,
       side < 0 ? [win(-5), door(0), win(5)] : [win(-5), win(0), win(5)],
       walls,
       0,
@@ -38,7 +39,7 @@ function barnWalls(k: Kit, walls: string) {
     );
   }
   for (const i of both) {
-    for (const j of both) k.deco(0.5, 5, 0.5, TRIM, i * (BARN_X - 0.18), 0, j * (BARN_Z - 0.18));
+    for (const j of both) k.deco(0.5, EAVES, 0.5, TRIM, i * (BARN_X - 0.18), 0, j * (BARN_Z - 0.18));
   }
 }
 
@@ -46,7 +47,7 @@ function barnWalls(k: Kit, walls: string) {
 function gambrelRoof(k: Kit, walls: string) {
   for (const [i, [w, h]] of (
     [
-      [BARN_WIDE + 1.4, 0.6],
+      [BARN_WIDE + 1.4, 5.6 - EAVES],
       [BARN_WIDE - 0.2, 0.7],
       [BARN_WIDE - 1.6, 0.7],
       [BARN_WIDE - 3.2, 0.6],
@@ -54,7 +55,7 @@ function gambrelRoof(k: Kit, walls: string) {
       [BARN_WIDE - 8.6, 0.4],
     ] as const
   ).entries()) {
-    const y = [5, 5.6, 6.3, 7, 7.6, 8.1][i];
+    const y = [EAVES, 5.6, 6.3, 7, 7.6, 8.1][i];
     k.off(w, h, BARN_LONG + 1, i % 2 ? '#565f70' : '#626c7e', 0, y, 0);
     if (w > 5) {
       for (const side of both) k.deco(w - 1.6, h, 0.1, walls, 0, y, side * (BARN_Z + 0.5));
@@ -135,13 +136,16 @@ function stalls(k: Kit) {
     [3, IRON],
     [3.8, RUST],
   ] as const) {
-    k.deco(0.07, 1.7, 0.07, C.wood, -5.5, 0.8, z, { rx: 0.1 });
-    k.deco(0.07, 0.4, 0.4, c, -5.5, 0.6, z);
+    k.deco(0.07, 2.45, 0.07, C.wood, -5.5, 0.2, z, { rx: 0.1 });
+    k.deco(0.09, 0.4, 0.4, c, -5.5, 0, z - 0.12);
   }
 }
 
 /** A red barn with hay lofts either side, its great doors open north and south, 16 m by 12. */
 piece('Buildings', 'ground', 'Red barn', { walls: colour('#b5382c') }, (k, { walls }) => {
+  // Packed earth, worn lighter between the two great doors.
+  k.tint(-BARN_X, -BARN_Z, BARN_X, BARN_Z, '#a87d52');
+  k.tint(-2, -BARN_Z, 2, BARN_Z, '#c29867');
   barnWalls(k, walls);
   gambrelRoof(k, walls);
   barnDoors(k, walls);
@@ -152,12 +156,12 @@ piece('Buildings', 'ground', 'Red barn', { walls: colour('#b5382c') }, (k, { wal
   k.deco(0.9, 0.3, 0.9, '#565f70', 0, 9.3, 0);
   k.deco(0.07, 1.3, 0.07, IRON, 0, 9.5, 0);
   k.deco(0.06, 0.4, 0.9, '#f2c14a', 0, 10.4, 0);
-  k.hang(0, 4.9, 2, 0.8);
-  k.hang(0, 4.9, -2, 0.8);
+  for (const side of both) k.hang(0, EAVES, side * 2, 1.2);
 });
 
 /** A steel silo to climb, with a door at its foot. */
 piece('Buildings', 'ground', 'Silo', { h: num(9, 6, 13, 0.5) }, (k, { h }) => {
+  k.tint(-2, -2, 2, 2, '#a08c72');
   const c = '#c3ccd6';
   const r = 2.3;
   const e = 0.7;
@@ -182,7 +186,7 @@ piece('Buildings', 'ground', 'Silo', { h: num(9, 6, 13, 0.5) }, (k, { h }) => {
   }
   k.off(4.8, 0.4, 4.8, '#b5382c', 0, h + 2.6, 0);
   k.off(3, 0.5, 3, '#c9473a', 0, h + 3, 0);
-  k.deco(1.2, 0.5, 1.2, '#b5382c', 0, h + 3.5, 0);
+  k.off(1.4, 0.5, 1.4, '#b5382c', 0, h + 3.5, 0);
   k.box(2, 0.5, 2, '#e0bd55', -0.5, 0, -0.6);
   k.box(1.2, 0.95, 1.2, '#efd27a', -0.8, 0, -0.9);
 });

@@ -13,18 +13,16 @@ import { guideOf } from '../../engine/nav.ts';
 import type { World } from '../../engine/world.ts';
 import type { GameMatch, ServerContext } from '../../kit/game.ts';
 import { endMusic } from '../../kit/match/music.ts';
-import { Phases } from '../../kit/match/phase.ts';
 import { Seats } from '../../kit/match/seats.ts';
 import { outcome, placeOf } from '../../kit/match/standings.ts';
 import { clamp, lerp, shuffle } from '../../kit/math.ts';
 import { isRobot } from '../../kit/robots.ts';
+import { finish } from '../../kit/steps.ts';
 import { SPECTATOR, TICK } from '../../shared/protocol.ts';
+import { ahead } from './ahead.ts';
 import { settle } from './arms/pocket.ts';
 import { Barrage } from './barrage.ts';
-import { isGilded, marksOf } from './chests/hoard.ts';
-import { closingRing } from './closing.ts';
 import { deal as dealDress, statesOf } from './dress/deal.ts';
-import { withDress } from './dress/world.ts';
 import { board, heightOver, step, type Jumper } from './drop.ts';
 import * as P from './fight/guns.ts';
 import * as K from './fight/messages.ts';
@@ -32,33 +30,32 @@ import * as G from './fight/numbers.ts';
 import { REWIND, ago, newPlayer, type Bait, type Flying, type Player } from './fight/players.ts';
 import { inRing, type Ring } from './fight/ring.ts';
 import { Finds } from './finds.ts';
-import { STANDS, flightOver, ticksOf, type Flight } from './flight.ts';
-import { KINDS, WORN, deal, gunWith, hideKeys } from './gear.ts';
-import { hostOf } from './host.ts';
+import { STANDS, ticksOf, type Flight } from './flight.ts';
+import { WORN, gunWith } from './gear.ts';
+import { countdown, hostOf } from './host.ts';
 import { scoutHunt } from './hunt/server.ts';
-import { island, isIsland, isPlayable } from './island.ts';
+import { island, isIsland } from './island.ts';
 import { Journal } from './journal.ts';
-import { openIsland, type Opened } from './opening.ts';
-import { pals } from './pals/server.ts';
+import { groundOf, layOut } from './layout.ts';
+import type { Opened } from './opening.ts';
 import { isCarried, unaided } from './jumper.ts';
 import { type Host, jumper, plainly, type Part, type Spot } from './parts.ts';
-import { chartOf } from './chart.ts';
-import { USE_ELSE, USE_FIND, type Chute, type Own, type View } from './protocol.ts';
+import { USE_ELSE, USE_FIND, type Ahead, type Chute, type Own, type View } from './protocol.ts';
 import { Crew } from './robots/crew.ts';
 import { Jumps } from './robots/jump.ts';
 import { Falls } from './rescue/falls.ts';
 import { kept } from './rescue/step.ts';
+import { prepare, take, type Ready } from './ready.ts';
 import * as R from './rules.ts';
 import { ashoreIn } from './sea/ashore.ts';
 import { DAYS as SKIES } from './skies/days.ts';
-import { pick as pickSky } from './skies/skies.ts';
+import { pick as pickSky, played } from './skies/skies.ts';
 import './sound/music.ts';
 import { leavesOf } from './steeds/ground.ts';
-import { stock } from './stock.ts';
 import { scoutToys } from './toys/toys.ts';
-import { DAYS, dayFor } from './twists/days.ts';
+import { DAYS } from './twists/days.ts';
 import { fightOf, flightView, ownFight, statsOf } from './view.ts';
-import { deal as dealTown, parties, withTown } from './visitors/town.ts';
+import { deal as dealTown, parties } from './visitors/town.ts';
 import { read, type Input } from './wardrobe/wish.ts';
 import { scoutShore } from './wave/coming.ts';
 
@@ -69,16 +66,6 @@ const ACTIVE = K.FIRE | K.JUMP | K.USE;
 /** Ticks after it has left that browsers are told how long ago the plane set off. */
 const AFTER = 1200;
 
-/** A world that is this match's alone, for what stands about in it only this time. */
-const ownOf = (w: World): World => (w.under ? w : { ...w, under: w });
-/** What there is to find at each of LOOT this time. `day` is one of DAYS, which may swap some of it. */
-function findsFor(w: World, day: number, rnd: () => number) {
-  const { swap } = DAYS[day];
-  const chart = chartOf(w);
-  const loot = stock(deal(chart.loot.length, rnd), rnd, chart);
-  const swapped = loot.map(n => (n && swap ? 1 + KINDS.indexOf(swap(KINDS[n - 1], rnd)) : n));
-  return hideKeys(swapped, marksOf(w, 'chest').filter(isGilded).length, rnd);
-}
 type Having<H extends keyof Part> = Part & Required<Pick<Part, H>>;
 
 export class Splashdown implements GameMatch<View, Own, Input> {
@@ -100,7 +87,7 @@ export class Splashdown implements GameMatch<View, Own, Input> {
   /** Who is visiting and what is different about the places, for the log. */
   readonly today: { visitors: string[]; places: string[] };
   /** Its `left` is in ticks. */
-  readonly phase = new Phases<K.Phase>('ready', G.ticks(G.COUNTDOWN));
+  readonly phase = countdown();
   ticks = 0;
   readonly barrage: Barrage;
   readonly finds: Finds;
@@ -116,7 +103,7 @@ export class Splashdown implements GameMatch<View, Own, Input> {
   readonly diary: Journal;
   /** How far off anyone can be made out this tick, as a share of how far on a clear day. */
   sight = 1;
-  private readonly ctx: ServerContext<R.Settings>;
+  private readonly ctx: ServerContext<R.Settings, Ahead>;
   private readonly sides: Sides;
   /** It started with someone alone and no robots, so there is nobody to be the last one left of. */
   private readonly alone: boolean;
@@ -138,24 +125,34 @@ export class Splashdown implements GameMatch<View, Own, Input> {
   private asked: { [H in keyof Part]?: readonly Part[] } = {};
   private known = 0;
 
-  /** Visitors only come to the island itself. `how` is what is different about its places. */
+  /**
+   * Visitors only come to the island itself. `how` is what is different about its places. See ahead.ts for those.
+   * `ready` is the island laid out for this match already, with all of that settled.
+   */
   constructor(
-    ctx: ServerContext<R.Settings>,
+    ctx: ServerContext<R.Settings, Ahead>,
     rnd: () => number = Math.random,
     field: World = island(ctx.settings.map),
     town = isIsland(field) ? dealTown(rnd) : [],
     how?: number,
+    ready?: Ready,
   ) {
     this.ctx = ctx;
     this.rnd = rnd;
     const settings = (this.settings = { ...ctx.settings });
-    const whole = settings.minutes * 60;
     // Which sky it is comes first, as what the places are like goes by the season.
-    this.sky = pickSky(settings.sky, rnd, ctx.music);
-    const states = how ?? (isIsland(field) ? dealDress(rnd, SKIES[this.sky]) : 0);
-    this.today = { visitors: parties(town).map(p => p.visitor.id), places: statesOf(states).map(s => s.id) };
-    this.world = ownOf(withTown(withDress(field, states), town));
-    this.ring = closingRing(this.world, whole * (1 - R.QUIET), rnd);
+    const sky = ready?.ground.sky ?? ctx.ahead?.sky ?? pickSky(settings.sky, rnd, ctx.music);
+    const states = how ?? ctx.ahead?.dress ?? (isIsland(field) ? dealDress(rnd, SKIES[sky]) : 0);
+    const ground = ready?.ground ?? finish(groundOf({ field, sky, states, town }, settings, rnd));
+    this.sky = sky;
+    this.world = ground.world;
+    this.land = ground.land;
+    this.ring = ground.ring;
+    this.today = {
+      visitors: parties(ground.town).map(p => p.visitor.id),
+      places: statesOf(ground.states).map(s => s.id),
+    };
+    played(ctx.music, sky);
     this.barrage = new Barrage(this);
 
     this.teams = settings.party !== R.SOLO;
@@ -171,34 +168,21 @@ export class Splashdown implements GameMatch<View, Own, Input> {
     const robots = this.robotsFor(people.length);
     this.alone = people.length === 1 && !robots;
     seatRobots(this.seats, robots, { names: G.ROBOTS, sideOf: () => (this.teams ? this.smaller() : G.SOLO), rnd });
-    this.crew = robots ? this.hire(whole) : null;
+    this.crew = robots ? this.hire(settings.minutes * 60) : null;
     for (const p of this.seats.robots) order.push(this.players.indexOf(p));
     for (const i of order) this.enter(this.players[i]);
     this.song = ctx.music.cue('island').seed;
 
-    this.land = { ...this.world };
-    this.flight = flightOver(field.w, field.d, rnd);
+    const layout = ready?.layout ?? finish(layOut(ground, settings, this.host()));
+    this.flight = layout.flight;
     this.long = ticksOf(this.flight);
-    this.day = dayFor(settings.twist, rnd);
-    this.finds = new Finds(this, findsFor(this.world, this.day, rnd));
-    const host = this.host();
-    this.opened = openIsland(host, {
-      island: isPlayable(field) ? field : null,
-      world: this.world,
-      flight: this.flight,
-      states,
-      town,
-      day: this.day,
-      sky: this.sky,
-      seconds: whole,
-      room: ctx.music,
-      smocks: this.finds.smocks,
-    });
+    this.day = layout.day;
+    this.finds = new Finds(this, layout);
+    this.opened = layout.opened;
     this.falls = new Falls(this, this.opened);
     this.parts = this.opened.parts;
-    // The small animals that take to people find room among everything else, and are the last that G is for.
-    this.parts = [...this.parts, pals(host, this.opened.taken, this.opened.herds)];
-    this.marks.prepare();
+    this.marks.prepare(layout.landings);
+    ready?.begin(this);
     for (const p of shuffle([...this.players], rnd)) this.takeOff(p);
     this.lookOut();
     this.diary = new Journal(this);
@@ -248,7 +232,7 @@ export class Splashdown implements GameMatch<View, Own, Input> {
   }
   /** What the parts of the island may do in this match. */
   host(): Host {
-    return hostOf(this);
+    return hostOf(() => this, this);
   }
   /** People are all on one of the two sides. */
   get together() {
@@ -783,15 +767,20 @@ export class Splashdown implements GameMatch<View, Own, Input> {
 
 export const splashdown = R.GAME.server({
   input: read,
-  start: ctx => new Splashdown(ctx),
+  start: ctx =>
+    new Splashdown(ctx, undefined, undefined, undefined, undefined, take(ctx.ahead, ctx.settings, ctx.failed)),
   wire: K.wire as never,
-  prepare: s => {
+  prepare: (s, ahead, spent = 0) => {
     const w = island(s.map);
     scoutShore(w);
     leavesOf(w);
-    scoutToys(w, 1.5);
-    scoutHunt(w, 1.5);
     if (s.fill && guideOf(w, 2)) ashoreIn(w);
+    const toys = scoutToys(w, 1.5);
+    // The match itself comes before finding all there is to hunt for, which one can begin without.
+    if (ahead && !prepare(ahead, s, toys, spent)) return;
+    if (toys) scoutHunt(w, 1.5);
+    else scoutToys(w, 1.5);
   },
+  ahead,
 });
 export type { Input };

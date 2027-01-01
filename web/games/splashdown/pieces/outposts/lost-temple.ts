@@ -106,12 +106,15 @@ function templeWalls(k: Kit) {
         0.34,
         u => (side === 's' && Math.abs(u) < 2.3) || ((side === 'e' || side === 'w') && i === 0 && Math.abs(u) < 1.6),
       );
+      const width = 2.6 + 2 * hash(i, which, 150);
+      const offset = (hash(i, which, 149) - 0.5) * half;
+      const centre = offset + (side === 's' ? Math.sign(offset) * 3.4 : i ? 0 : 5);
       ivy(
         k,
         side,
         half,
-        (hash(i, which, 149) - 0.5) * half + (side === 's' ? Math.sign(hash(i, which, 149) - 0.5) * 3.4 : i ? 0 : 5),
-        2.6 + 2 * hash(i, which, 150),
+        Math.sign(centre) * Math.min(Math.abs(centre), half - width / 2),
+        width,
         (i + 1) * TIER,
         2.2,
         i * 4 + which + 9,

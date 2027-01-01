@@ -64,7 +64,7 @@ export class Minimap extends FieldMap<Frame> {
     for (const p of of('line')) drawLine(plan, p, k);
     drawRing(plan, f.ring);
     if (f.next) drawNext(plan, f.next);
-    this.names.draw(plan, f.names, spots, k);
+    plan.labels = this.names.draw(plan, f.names, spots, k);
     for (const p of spots) drawSpot(plan, p, k);
     for (const p of of('crate')) drawCrate(plan, p);
     for (const p of of('cross')) drawCross(plan, p);

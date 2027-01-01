@@ -125,7 +125,7 @@ export class Aloft {
   tick(controls: physics.Control) {
     const sent = this.ahead.tick(controls);
     const { me, crashed } = this.ahead;
-    if (me && !crashed) {
+    if (me && !crashed && !this.told?.rally) {
       this.reach(me, sent.seq);
       this.bring(me, sent.seq);
     }

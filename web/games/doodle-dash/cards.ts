@@ -1,9 +1,9 @@
 // What covers the canvas between turns: the words to choose from, how the turn went, and the final scores.
 import type { PlayerView } from './rules.ts';
-import type { Seen } from './seen.ts';
+import { podiumOf, type Seen } from './seen.ts';
 import { COLORS } from '../../shared/protocol.ts';
 import { ranked } from '../../kit/match/standings.ts';
-import { button, el, show } from '../../kit/ui/dom.ts';
+import { button, el, keyed, show, text } from '../../kit/ui/dom.ts';
 
 const MEDALS = ['🥇', '🥈', '🥉'];
 
@@ -22,6 +22,7 @@ export class Cards {
   readonly all = [this.choose, this.reveal, this.podium];
   /** The words that there are buttons for. */
   private offered = '';
+  private readonly update = keyed();
 
   constructor(asks: Asks) {
     this.asks = asks;
@@ -33,22 +34,25 @@ export class Cards {
     show(this.podium, phase === 'over');
     if (phase === 'choose') this.offer(s);
     else this.offered = '';
-    if (phase === 'reveal') {
-      this.word.textContent = mask;
-      const order = ranked(
-        players,
-        p => p.turnScore,
-        p => p.score,
-      );
-      this.scores.replaceChildren(...order.map(p => this.turnOf(p)));
-    }
-    if (phase === 'over') {
-      this.final.replaceChildren(...ranked(players, p => p.score).map((p, i) => this.placeOf(p, i)));
-    }
+    if (phase !== 'reveal' && phase !== 'over') return;
+    if (phase === 'reveal') text(this.word, mask);
+    const rows = players.map(p => [p.id, this.asks.nameOf(p.id), p.color, p.score, p.turnScore]);
+    this.update(phase, rows, () => {
+      if (phase === 'reveal') {
+        const order = ranked(
+          players,
+          p => p.turnScore,
+          p => p.score,
+        );
+        this.scores.replaceChildren(...order.map(p => this.turnOf(p)));
+      } else {
+        this.final.replaceChildren(...podiumOf(players).map(({ player, place }) => this.finalRow(player, place)));
+      }
+    });
   }
   private offer({ v, own, drawing }: Seen) {
     const words = (drawing && own.choices) || null;
-    this.title.textContent = words ? 'Choose a word to draw!' : `${v.drawerName} is choosing a word...`;
+    text(this.title, words ? 'Choose a word to draw!' : `${v.drawerName} is choosing a word...`);
     // The buttons stay the same ones, or a click on one could be lost.
     const offered = words ? words.join('|') : 'wait';
     if (offered === this.offered) return;
@@ -59,9 +63,9 @@ export class Cards {
     const cls = p.turnScore > 0 ? 'dd-scored' : '';
     return el('li', cls, ...this.who(p), el('span', 'dd-spts', `+${Math.max(0, p.turnScore)}`));
   }
-  private placeOf(p: PlayerView, i: number) {
-    const rank = el('span', 'dd-rank', MEDALS[i] ?? `#${i + 1}`);
-    return el('li', i ? '' : 'dd-winner', rank, ...this.who(p), el('span', 'dd-spts', `${p.score} pts`));
+  private finalRow(p: PlayerView, place: number | null) {
+    const rank = el('span', 'dd-rank', place === null ? '–' : (MEDALS[place - 1] ?? `#${place}`));
+    return el('li', place === 1 ? 'dd-winner' : '', rank, ...this.who(p), el('span', 'dd-spts', `${p.score} pts`));
   }
   private who({ id, color }: PlayerView) {
     const { myId, nameOf } = this.asks;

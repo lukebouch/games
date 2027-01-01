@@ -1,6 +1,8 @@
 // The whole field from above, over a darkened game: whoever is known to be where, and whatever a game marks on it.
 import { drawWorld, INK } from '../from-above.ts';
 import type { World } from '../world.ts';
+import type { Box as Label } from '../labels.ts';
+import { dotNames } from './dot-names.ts';
 
 /** Someone to put on the map. `yaw` 0 looks north, up the map. */
 export type Dot = {
@@ -40,6 +42,8 @@ export type Plan = {
   /** All of the field, and as much of it as is shown. */
   all: Box;
   shown: Box;
+  /** Where earlier layers have written, in canvas pixels, so player names can go around them. */
+  labels?: readonly Label[];
   x(metres: number): number;
   y(metres: number): number;
 };
@@ -205,7 +209,25 @@ export function drawRing({ g, s, u, all, x, y }: Plan, ring: Circle) {
 }
 
 /** Everyone, with you on top of everyone else. */
-export function drawDots({ g, u, x, y }: Plan, dots: readonly Dot[]) {
+export function drawDots({ g, u, x, y, shown, labels = [] }: Plan, dots: readonly Dot[]) {
+  if (dots.some(d => d.name)) {
+    const [left, top, w, h] = shown;
+    const points = dots.map(d => ({ x: (x(d.x) - left) / u, y: (y(d.z) - top) / u, name: d.name }));
+    g.save();
+    g.translate(left, top);
+    g.scale(u, u);
+    g.font = '700 9px sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.lineJoin = 'round';
+    g.lineWidth = 3;
+    g.strokeStyle = INK;
+    g.fillStyle = '#fff';
+    const occupied = labels.map(p => ({ x: (p.x - left) / u, y: (p.y - top) / u, w: p.w / u, h: p.h / u }));
+    const tags = dotNames(points, w / u, h / u, text => g.measureText(text).width, occupied);
+    for (const tag of tags) inkedText(g, tag.text, tag.x, tag.y);
+    g.restore();
+  }
   for (const d of [...dots].sort((a, b) => +(a.kind === 'me') - +(b.kind === 'me'))) {
     g.save();
     g.translate(x(d.x), y(d.z));
@@ -246,16 +268,6 @@ function drawOther(g: CanvasRenderingContext2D, d: Dot) {
   g.lineWidth = foe ? 2.5 : 1.5;
   g.strokeStyle = foe ? '#fff' : INK;
   g.stroke();
-  if (!d.name) return;
-  g.font = '700 9px sans-serif';
-  g.textAlign = 'center';
-  g.textBaseline = 'top';
-  g.lineJoin = 'round';
-  g.lineWidth = 3;
-  g.strokeStyle = INK;
-  g.strokeText(d.name, 0, 7);
-  g.fillStyle = '#fff';
-  g.fillText(d.name, 0, 7);
 }
 
 /**

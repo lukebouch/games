@@ -7,9 +7,9 @@ import type { View } from '../../games/splashdown/picture.ts';
 import { folder, onPage, web } from '../browser.ts';
 
 const views: Record<(typeof MAPS)[number]['file'], View> = {
-  island: { from: [308, 125, 321], to: [144, 12, 117], fov: 43 },
+  island: { from: [380, 222, 388], to: [103, 5, 98], fov: 37 },
   cinder: { from: [247, 216, -25], to: [-4, 37, -22], fov: 38 },
-  parrot: { from: [-253, 115, 60], to: [-79, 1, -68], fov: 42 },
+  parrot: { from: [-357, 189, 49], to: [-68, 2, -43], fov: 36 },
 };
 
 const out = folder(join(web, 'games/splashdown/pictures'));

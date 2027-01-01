@@ -154,9 +154,9 @@ function sternDeck(k: Kit) {
 
 /** Down in the hold: ribs, beams under the deck, and the cargo along its sides. */
 function sternHold(k: Kit) {
-  for (let x = -12.4; x < -1.8; x += 2.1) {
+  for (let x = -12.4; x < BREAK; x += 2.1) {
     for (const side of both) {
-      if (!(side > 0 && x > -7.3 && x < -2.3))
+      if (x + 1.05 < BREAK && !(side > 0 && x > -7.3 && x < -2.3))
         k.deco(0.26, MAIN_DECK - 1.1, 0.22, RIB, x + 1.05, 0.8, side * (HALF_WIDTH - 0.44));
     }
     if (x < -12.6 || x > -10.4) k.deco(0.24, 0.24, 7.4, RIB, x, MAIN_DECK - 0.54, 0);
@@ -170,7 +170,7 @@ function sternHold(k: Kit) {
   k.crate(-2.5, 3.1, 1.2, HOLD);
   barrel(k, -12.4, 2.5, HOLD);
   for (let i = 0; i < 3; i++)
-    k.deco(1.3, 0.1, 0.7, SAIL[i % 3], -9.6 + i * 0.05, 2.1 - Math.abs(i - 1) * -0.12, 2.9 - i * 0.3, {
+    k.deco(1.3, 0.1, 0.7, SAIL[i % 3], -9.6 + i * 0.05, HOLD + Math.abs(i - 1) * 0.08, 2.9 - i * 0.3, {
       rx: 0.2 * (i - 1),
     });
   k.deco(0.3, 0.4, 0.3, LAMP, -10.4, 2.2, 1.4, { glow: true });
@@ -272,9 +272,9 @@ function cabinFurniture(k: Kit) {
       0.1 + 0.16 * hash(i, 1, 275),
       0.3,
       i % 3 ? GILT : '#ffe08a',
-      -13.6 + 2.2 * (hash(i, 2, 275) - 0.5),
+      -13.6 + (i % 2 ? 1 : -1) * (i < 8 ? 0.94 + 0.32 * hash(i, 2, 275) : hash(i, 2, 275)),
       MAIN_DECK,
-      -3.2 + 1.2 * hash(i, 3, 275),
+      i < 8 ? -3.2 + 1.2 * hash(i, 3, 275) : -1.65 + 0.45 * hash(i, 3, 275),
       { ry: i },
     );
   k.deco(0.3, 0.44, 0.3, LAMP, -12.7, CABIN_CEILING - 0.75, 1.6, { glow: true });
@@ -383,9 +383,9 @@ function sternBoards(k: Kit) {
   k.deco(0.12, 1.5, 1.5, GILT, -10.94, 6.2, 0, { rx: 0.785 });
   k.deco(0.16, 1.2, 1.2, LAMP, -10.94, 6.35, 0, { rx: 0.785, glow: true });
   for (const q of [0, 1.571]) k.deco(0.2, 1.5, 0.09, RIB, -10.94, 6.2, 0, { rx: q });
-  boards(k, 'w', 16.62, {
-    from: -3.9,
-    to: 3.9,
+  boards(k, 'w', 16.42, {
+    from: -3.4,
+    to: 3.4,
     bottom: 0.2,
     top: 2.1,
     seed: 22,
@@ -409,7 +409,8 @@ function sternCarvings(k: Kit) {
     k.deco(3.5, 0.12, 0.36, GILT, -13.4, POOP_ROOF + 0.92, side * 4);
   }
   for (let i = 0; i < 4; i++) k.deco(0.1, 1.5, 0.12, OAK[2], -11.5, POOP_ROOF + 0.35, 0, { rx: (i * TAU) / 8 });
-  k.off(0.3, 0.7, 0.3, RIB, -11.8, POOP_ROOF + 0.25, 0);
+  k.off(0.3, 0.9, 0.3, RIB, -11.8, POOP_ROOF + 0.25, 0);
+  k.deco(0.5, 0.17, 0.17, GILT, -11.6, POOP_ROOF + 1, 0);
   k.off(0.5, 4, 0.4, RIB, -16.7, -0.6, 0);
   k.deco(0.12, 0.3, 8.5, GILT, STERN - 0.06, 5.72, 0);
   k.deco(0.16, 0.9, 0.9, GILT, STERN - 0.06, 2.2, 0, { rx: 0.785 });
@@ -546,7 +547,7 @@ function bowHull(k: Kit) {
 
 /** The figurehead, a mermaid under the bowsprit, holding up a star. */
 function figurehead(k: Kit) {
-  beam(k, [13.4, 4.7, BOW_MIDDLE], [17.1, 6.7, BOW_MIDDLE], 0.4, 0.4, RIB, true);
+  beam(k, [12.1, 4, BOW_MIDDLE], [17.1, 6.7, BOW_MIDDLE], 0.4, 0.4, RIB, true);
   k.deco(0.5, 0.24, 0.5, GILT, 16.2, 6.1, BOW_MIDDLE, { rz: 0.5 });
   k.deco(0.62, 1.1, 0.74, '#e8b48a', FIGUREHEAD + 0.4, 2.5, BOW_MIDDLE, { rz: -0.24 });
   k.deco(0.5, 0.56, 0.52, '#f0c49c', FIGUREHEAD + 0.78, 3.62, BOW_MIDDLE);
@@ -656,8 +657,8 @@ function galleonGrowth(k: Kit) {
     [-9.8, MAIN_DECK, -3.2],
     [-3.2, MAIN_DECK, 2.8],
     [-12, POOP_ROOF + 0.25, 2.4],
-    [5, 3.26, 2.6],
-    [12, 4.8, 0.6],
+    [bowAt(1), 3.1 + BOW[1][1], 2.6],
+    [bowAt(4), 3.1 + BOW[4][1], BOW_MIDDLE],
   ])
     weed(k, x, y, z, 1.3, Math.round(x + 40), 3);
   for (const [x, y, z, s] of [
@@ -675,9 +676,9 @@ function galleonGrowth(k: Kit) {
   for (const [s, v, u, y] of [
     ['s', HALF_WIDTH, -12, 1.2],
     ['n', HALF_WIDTH, -9.2, 1.4],
-    ['s', HALF_WIDTH + BOW_MIDDLE, 5, 1],
-    ['n', 3.4, 5.8, 1.2],
-    ['n', HALF_WIDTH, -2.6, 1.8],
+    ['s', BOW[0][0] + BOW_MIDDLE, bowAt(0), 1.5],
+    ['n', BOW[0][0] - BOW_MIDDLE, bowAt(0), 1.6],
+    ['n', HALF_WIDTH, -4.2, 1.8],
   ] as const)
     barnacles(k, s, v, u, y, 0.8, 8, Math.round(u + 30));
   hanging(k, 's', HALF_WIDTH, -9, 2.6, MAIN_DECK + 0.2, 1.1, 41);
@@ -717,5 +718,5 @@ piece('Landmarks', 'ground', 'Sunken galleon', {}, k => {
   k.mark('loot', -12.4, POOP_FLOOR, 1.6);
   k.mark('loot', -8.2, HOLD, 0.3);
   k.mark('loot', 9.6, 0.74, BOW_MIDDLE);
-  k.mark('loot', 1, 0, -0.4);
+  k.mark('loot', -0.8, 0, -0.4);
 });

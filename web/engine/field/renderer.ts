@@ -1,5 +1,5 @@
 // The field's WebGL, and word of what goes wrong with it.
-import { PCFShadowMap, WebGLRenderer } from 'three';
+import { PCFShadowMap, type PerspectiveCamera, type Scene, WebGLRenderer } from 'three';
 import { report } from '../../shared/client/report.ts';
 
 /** How many times the graphics card has stopped since the page loaded. */
@@ -21,7 +21,7 @@ function gpuOf(gl: WebGLRenderer) {
 export function fieldRenderer(
   canvas: HTMLCanvasElement,
   name: string,
-  { lost, restored }: { lost(): boolean; restored(): void },
+  { longSight, lost, restored }: { longSight: boolean; lost(): boolean; restored(): void },
 ) {
   // Why the browser won't give a context, which three only writes in the console.
   canvas.addEventListener('webglcontextcreationerror', e =>
@@ -37,6 +37,7 @@ export function fieldRenderer(
     alpha: false,
     stencil: false,
     powerPreference: 'high-performance',
+    reversedDepthBuffer: longSight,
   });
   gl.shadowMap.enabled = true;
   gl.shadowMap.type = PCFShadowMap;
@@ -52,4 +53,13 @@ export function fieldRenderer(
   });
   canvas.addEventListener('webglcontextrestored', restored);
   return gl;
+}
+
+/** Reserve the nearest 5% of the depth range for hands without flushing the depth buffer. */
+export function drawHands(gl: WebGLRenderer, near: Scene, cam: PerspectiveCamera) {
+  const ctx = gl.getContext();
+  if (gl.capabilities.reversedDepthBuffer) ctx.depthRange(0.95, 1);
+  else ctx.depthRange(0, 0.05);
+  gl.render(near, cam);
+  ctx.depthRange(0, 1);
 }

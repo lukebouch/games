@@ -1,8 +1,9 @@
 // Finds reachable ground for things on the outlying islands. Run by neighbours.mjs when rebuilding their levels.
-import { fits } from '../../engine/body.ts';
+import { level } from '../../games/splashdown/parklife/ground.ts';
 import { buildNav, flood, nodeAt } from '../../engine/nav.ts';
 import { cast, lieAt, overlaps, waterAt } from '../../engine/world.ts';
-import { isClear, layout } from '../../games/splashdown/drops/supply.ts';
+import { bareGround } from './bare.ts';
+import { HIGH, isClear, layout } from '../../games/splashdown/drops/supply.ts';
 import { rideAt } from './reach.ts';
 
 const { abs, hypot, round, min } = Math;
@@ -41,24 +42,9 @@ function reachable(nav) {
   return good;
 }
 
-// Spare the ends of rides and all the things pressing G could be for. Don't bury a find in foliage.
+// Spare the ends of rides and all the things pressing G could be for.
 function free(w, { x, y, z }) {
   if (overlaps(w, x - 0.6, y + 0.04, z - 0.6, x + 0.6, y + 1.8, z + 0.6)) return false;
-  const { start, ids } = w.grid;
-  const c = (z + w.d / 2) * w.w + x + w.w / 2;
-  for (let i = start[c]; i < start[c + 1]; i++) {
-    const b = w.boxes[ids[i]];
-    if (
-      b.deco &&
-      b.y1 > y + 0.25 &&
-      b.y0 < y + 1.8 &&
-      x >= b.x0 - 0.5 &&
-      x <= b.x1 + 0.5 &&
-      z >= b.z0 - 0.5 &&
-      z <= b.z1 + 0.5
-    )
-      return false;
-  }
   return !(w.marks ?? []).some(
     m =>
       (abs(m.x - x) < 5 &&
@@ -72,6 +58,7 @@ function free(w, { x, y, z }) {
 export function survey(w) {
   const nav = buildNav(w);
   const good = reachable(nav);
+  const bare = bareGround(w);
   const clear = (x, y, z) => {
     const i = nodeAt(nav, x, y, z, 0.3);
     return i >= 0 && good[i] && !nav.wet[i] && !nav.off[i] && !nav.low[i] && abs(nav.y[i] - y) < 0.07;
@@ -83,8 +70,10 @@ export function survey(w) {
     if (x % 1 || z % 1 || !good[i] || nav.off[i] || nav.low[i] || nav.wet[i]) continue;
     const y = cents(nav.y[i]);
     const p = { x, y, z };
-    if (y < -0.4 || !fits(w, x, y + 0.01, z) || waterAt(w, x, y - 0.4, z) !== undefined || !free(w, p)) continue;
+    if (y < -0.4 || waterAt(w, x, y - 0.4, z) !== undefined || !free(w, p)) continue;
     if (!clear(x - 0.5, y, z) || !clear(x + 0.5, y, z) || !clear(x, y, z - 0.5) || !clear(x, y, z + 0.5)) continue;
+    // A player can balance on one corner of a step. A pickup needs all eight sides supported.
+    if (!level(w, p, 0.65) || !bare(p, 0.65)) continue;
     const roof = cast(w, x, y + 1.8, z, 0, 1, 0, 140);
     const up = y > lieAt(w, x, z) + 2;
     floors.push({ ...p, up, indoors: !!roof && roof.dist <= 6, open: !roof });
@@ -92,9 +81,9 @@ export function survey(w) {
   const drops = p =>
     [p, ...layout(p)].every(([x, y, z]) => {
       const i = nodeAt(nav, x, y, z, 0.75);
-      return i >= 0 && good[i] && !nav.wet[i] && waterAt(w, x, y + 0.05, z) === undefined;
+      return i >= 0 && good[i] && !nav.wet[i] && level(w, { x, y, z }, 0.65);
     });
-  return { floors, drops };
+  return { floors, drops, bare };
 }
 
 // Keep a good distance between finds, counting a storey up as a little further than a walk of the same length.
@@ -149,13 +138,15 @@ export function finds(floors, places) {
   return all.map(spot);
 }
 
-export function clearings(w, { floors, drops }, loot) {
+export function clearings(w, { floors, drops, bare }, loot) {
   const kept = [];
   for (const p of floors) {
-    if (!p.open || p.x % 2 || p.z % 2 || kept.some(q => off(p, q) < 21)) continue;
+    // A whole flat footprint often fits only on one of the metres between the old grid points.
+    if (!p.open || kept.some(q => off(p, q) < 21)) continue;
     if (loot.some(([x, , z]) => abs(x - p.x) < 3 && abs(z - p.z) < 3)) continue;
     const at = spot(p);
-    if (isClear(w, at) && drops(at) && !rideAt(w, p.x, p.z)) kept.push(p);
+    if (isClear(w, at) && level(w, p, 2.2) && bare(p, 2.2) && bare(p, 0.8, HIGH) && drops(at) && !rideAt(w, p.x, p.z))
+      kept.push(p);
   }
   return kept.map(spot);
 }

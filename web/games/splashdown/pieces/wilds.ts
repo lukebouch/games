@@ -4,6 +4,7 @@ import { C, type Kit, hash } from '../../../engine/kit.ts';
 import { both } from '../../../engine/pieces/parts.ts';
 import { choice, num, yes } from '../../../engine/pieces/piece.ts';
 import { piece } from './piece.ts';
+import { support } from './supports.ts';
 
 const TAU = Math.PI * 2;
 const pick = <T>(l: readonly T[], r: number) => l[Math.floor(r * l.length) % l.length];
@@ -31,7 +32,7 @@ piece(
     const cs = gold ? ['#e0a92e', '#f2c53f', '#ffdb66'] : ['#7fb84a', '#97cc58', '#b4de72'];
     const r = (n: number) => hash(seed, n, 61);
     const trunk = (x: number, z: number, t: number, w: number, lean: number) => {
-      k.footing(w, t, w, '#f1ece0', x, 0, z);
+      support(k, w, t, w, '#f1ece0', x, z);
       for (let y = 0.4, i = 0; y < t - 0.5; y += 0.55 + 0.5 * r(i + 20), i++) {
         const s = r(i + 40) < 0.5 ? -1 : 1;
         if (i % 2) k.deco(w * 0.7, 0.07, 0.03, '#3a3632', x, y, z + s * (w / 2 + 0.01));
@@ -89,7 +90,7 @@ piece(
         0.4,
         cs[i % 3],
         d * Math.cos(a),
-        k.surface(d * Math.cos(a), d * Math.sin(a)) + 0.02,
+        k.surface(d * Math.cos(a), d * Math.sin(a), 'point') - 0.0035 * (i + 1),
         d * Math.sin(a),
         { ry: a },
       );
@@ -181,25 +182,34 @@ piece(
         const r = (s: number) => hash(i + seed * 7, j, s);
         const x = ((i + 0.5) * w) / nx - w / 2 + 0.4 * (r(81) - 0.5);
         const z = ((j + 0.5) * d) / nz - d / 2 + 0.4 * (r(82) - 0.5);
-        const g = k.surface(x, z);
+        const g = k.surface(x, z, 'point');
         const t = h * (0.78 + 0.4 * r(83));
         const a = r(84) * 1.5;
         const s = 1.55 + 0.4 * r(85);
         k.veil(s, t * 0.66, s, leaf[n++ % 3], x, g - 0.1, z, { ry: a, breeze: [0, 0.25] });
-        k.veil(
-          s * 0.72,
-          t * 0.42,
-          s * 0.72,
-          leaf[(n + 1) % 4],
-          x + 0.3 * (r(86) - 0.5),
-          g + t * 0.58,
-          z + 0.3 * (r(87) - 0.5),
-          { ry: a + 0.5, breeze: [0.25, 0.5] },
-        );
+        const cx = x + 0.3 * (r(86) - 0.5);
+        const cz = z + 0.3 * (r(87) - 0.5);
+        k.veil(s * 0.72, t * 0.42, s * 0.72, leaf[(n + 1) % 4], cx, g + t * 0.58, cz, {
+          ry: a + 0.5,
+          breeze: [0.25, 0.5],
+        });
         for (let b = 0; b < 4; b++) {
           const q = r(88 + b) * TAU;
           const y = t * (0.25 + 0.6 * r(92 + b));
-          k.deco(0.2, 0.18, 0.2, bits[b % 2], x + s * 0.5 * Math.cos(q), g + y, z + s * 0.5 * Math.sin(q), { ry: q });
+          // Put berries on the face of whichever tier they grow from, including the offset of the crown.
+          const upper = y >= t * 0.58;
+          const angle = q + a + (upper ? 0.5 : 0);
+          const radius = (s * (upper ? 0.36 : 0.5)) / Math.max(Math.abs(Math.sin(angle)), Math.abs(Math.cos(angle)));
+          k.deco(
+            0.2,
+            0.18,
+            0.2,
+            bits[b % 2],
+            (upper ? cx : x) + radius * Math.cos(q),
+            g + y,
+            (upper ? cz : z) + radius * Math.sin(q),
+            { ry: q, breeze: upper ? 0.35 : 0.18 },
+          );
         }
         k.deco(s * 0.42, 0.22, s * 0.42, leaf[3], x, g + t * 0.98, z, { ry: a + 0.2, breeze: 0.5 });
       }
@@ -209,7 +219,7 @@ piece(
 
 /** Bracken over your head, on arching stems. */
 piece('Nature and rock', 'ground', 'Bracken', { k: num(1, 0.6, 1.6), seed: num(1, 0, 99, 1) }, (k, { k: n, seed }) => {
-  const g = k.surface(0, 0);
+  const g = k.surface(0, 0, 'point');
   k.veil(1.3 * n, 0.75 * n, 1.3 * n, '#3c7a3e', 0, g - 0.1, 0, { ry: 0.6 });
   for (let i = 0; i < 9; i++) {
     const a = (i / 9) * TAU + hash(i, seed, 95);
@@ -232,7 +242,7 @@ export const stalks = (
   // Robots see no farther into it than people do, without so many stalks.
   for (const [x, z] of cells) {
     const h = { corn: 2.1, reeds: 1.8, bamboo: 2.2, straw: 1.4 }[look];
-    k.veil(0.62, h, 0.62, '#7fa53a', x, k.surface(x, z), z, { hide: true });
+    k.veil(0.62, h, 0.62, '#7fa53a', x, k.surface(x, z, 'point'), z, { hide: true });
   }
   for (const [x0, z0] of cells) {
     for (let i = 0; i < 2; i++) {
@@ -241,7 +251,7 @@ export const stalks = (
       const r = (s: number) => hash(X + i * 531, Z + seed * 3, s);
       const x = x0 + 0.5 * (i - 0.5) + 0.25 * (r(101) - 0.5);
       const z = z0 + 0.7 * (r(102) - 0.5);
-      const g = k.surface(x, z);
+      const g = k.surface(x, z, 'point');
       const a = r(103) * 3;
       if (look === 'corn') {
         const h = 2 + 0.55 * r(104);
@@ -264,20 +274,24 @@ export const stalks = (
         if (r(106) < 0.6) k.veil(0.16, 0.4, 0.16, '#ffd23c', x + 0.18, g + h * 0.5, z + 0.1, { rz: -0.3 });
       } else if (look === 'reeds') {
         const h = 1.7 + 0.7 * r(104);
-        for (let j = 0; j < 4; j++)
+        for (let j = 0; j < 4; j++) {
+          const xx = x + 0.42 * (r(121 + j) - 0.5);
+          const zz = z + 0.5 * (r(125 + j) - 0.5);
           k.veil(
             0.17,
             h * (1 - 0.13 * j),
             0.05,
             pick(['#7f9f4a', '#92b255', '#6d8c40', '#a3c062'], r(105 + j)),
-            x + 0.42 * (r(121 + j) - 0.5),
-            g - 0.3,
-            z + 0.5 * (r(125 + j) - 0.5),
+            xx,
+            k.surface(xx, zz, 'point') - 0.3,
+            zz,
             { ry: a + j, rz: 0.3 * (r(107 + j) - 0.5), breeze: [0, 0.8] },
           );
+        }
         if (r(109) < 0.45) {
-          k.veil(0.05, h + 0.2, 0.05, '#7f8f4a', x, g - 0.3, z + 0.15, { breeze: [0, 0.8] });
-          k.veil(0.15, 0.42, 0.15, '#7a4a2a', x, g + h - 0.25, z + 0.15, { breeze: 0.8 });
+          const base = k.surface(x, z + 0.15, 'point');
+          k.veil(0.05, h + 0.2, 0.05, '#7f8f4a', x, base - 0.3, z + 0.15, { breeze: [0, 0.8] });
+          k.veil(0.15, 0.42, 0.15, '#7a4a2a', x, base + h - 0.25, z + 0.15, { breeze: 0.8 });
         }
       } else if (look === 'bamboo') {
         const h = 5 + 2.5 * r(104);
@@ -296,17 +310,20 @@ export const stalks = (
         if (r(110) < 0.5) k.veil(0.9, 1.1, 0.7, '#6aa446', x, g - 0.1, z, { ry: a, breeze: [0, 0.4] });
       } else {
         const h = 1.3 + 0.5 * r(104);
-        for (let j = 0; j < 5; j++)
+        for (let j = 0; j < 5; j++) {
+          const xx = x + 0.5 * (r(121 + j) - 0.5);
+          const zz = z + 0.6 * (r(126 + j) - 0.5);
           k.veil(
             0.15,
             h * (1 - 0.12 * j),
             0.05,
             pick(['#d9bd6b', '#c8a654', '#e7d08a', '#b8944a'], r(105 + j)),
-            x + 0.5 * (r(121 + j) - 0.5),
-            g - 0.05,
-            z + 0.6 * (r(126 + j) - 0.5),
+            xx,
+            k.surface(xx, zz, 'point') - 0.18,
+            zz,
             { ry: a + j * 1.3, rz: 0.36 * (r(107 + j) - 0.5), breeze: [0, 0.9] },
           );
+        }
       }
     }
   }
@@ -441,7 +458,7 @@ piece('Landmarks', 'ground', 'Hedge maze', { seed: num(7, 0, 99, 1) }, (k, { see
           0.26,
           ['#f0503c', '#ff8fb0', '#fff3f7'][(e + i + 1) % 3],
           i * 3.3 + 0.4 * Math.cos(e * 1.6),
-          1.15 + 0.1 * e,
+          1.15 + 0.07 * e,
           j * 3.3 + 0.4 * Math.sin(e * 1.6),
         );
     }
@@ -497,7 +514,7 @@ piece(
         0.3,
         pick(['#d9bd6b', '#c8a654', '#b9a04a'], hash(i, seed, 117)),
         x,
-        k.surface(x, z) + 0.02 + 0.01 * (i % 3),
+        k.surface(x, z, 'point') - 0.01 * (i % 3),
         z,
         { ry: -a + Math.PI / 2 },
       );
@@ -515,18 +532,18 @@ piece(
     const cs = ['#f0503c', '#ffcf3f', '#ff8fb8', '#ffffff', '#8f5fd0', '#ff9438'];
     for (let z = -d / 2 + 0.6, j = 0; z < d / 2; z += 1.2, j++) {
       for (let x = -w / 2; x < w / 2 - 0.1; x += 2) {
-        const g = k.surface(x + 1, z);
         const c = cs[(j + seed) % cs.length];
         const n = Math.min(2, w / 2 - x);
+        const g = k.surface(x + n / 2, z, 'point');
         k.deco(n, 0.34, 0.5, '#4f9a42', x + n / 2, g, z, { breeze: 0.1 });
         for (let i = 0; i < n * 2.5; i++)
           k.deco(
             0.22,
-            0.26,
+            0.26 + 0.12 * hash(i + Math.round(x), j, 119),
             0.24,
             c,
             x + 0.2 + i * 0.4,
-            g + 0.34 + 0.12 * hash(i + Math.round(x), j, 119),
+            g + 0.32,
             z + 0.22 * (hash(i, j + Math.round(x), 120) - 0.5),
             { breeze: 0.3 },
           );
@@ -632,17 +649,17 @@ piece(
       k.deco(w * 0.78, h * 0.42, d + 0.24, cs[(i + 1) % 4], x, Math.max(y, -0.2), z);
       if (look === 'mossy') {
         k.deco(w * 0.62, 0.12, d * 0.6, MOSS[i % 3], x - w * 0.1, h + 0.14, z);
-        k.deco(w * 0.3, 0.7, 0.1, MOSS[(i + 1) % 3], x + w * 0.2, h - 0.6, z + d / 2 + 0.1);
+        k.deco(w * 0.3, 0.7, 0.1, MOSS[(i + 1) % 3], x + w * 0.2, h - 0.6, z + d / 2 + 0.03);
       }
     };
     const e = 2.1 + 0.3 * r(1);
     rock(2.6 + r(2), 2.3, 3.4, -e - 0.4, 0, 0);
     rock(2.4, 2.4, 3 + r(3), e + 0.3, 0.3, 1);
     k.box(5.2 + r(4), 1.1, 3 + 0.4 * r(5), cs[2], 0.1, 2.4, 0.1);
-    k.deco(4.2, 0.4, 2.5, cs[3], -0.2, 3.4, 0);
+    k.box(4.2, 0.4, 2.5, cs[3], -0.2, 3.4, 0);
     k.deco(5.6, 0.5, 2.3, cs[0], 0.1, 2.6, 0.1);
     if (look === 'mossy') {
-      k.deco(2.6, 0.14, 1.7, MOSS[0], 0.4, 3.76, 0);
+      k.box(2.6, 0.14, 1.7, MOSS[0], 0.4, 3.76, 0);
       for (let i = 0; i < 5; i++)
         k.deco(0.35, 0.5 + 0.7 * r(i + 20), 0.08, MOSS[i % 3], -1.4 + i * 0.7, 1.9 - 0.4 * r(i + 20), 1.72);
     }
@@ -664,15 +681,15 @@ piece('Landmarks', 'ground', 'Standing stones', { r: num(8, 5, 12) }, (k, { r })
     const h = i === 4 ? 1 : 3 + 0.9 * hash(i, 3, 133);
     const along = Math.abs(Math.cos(a)) > 0.7;
     const y = low(x, z);
-    const g = k.surface(x, z);
+    const g = k.surface(x, z, 'point');
     const w = along ? 0.9 : 1.5;
     const d = along ? 1.5 : 0.9;
     if (i === 4) {
-      k.box(3.2, 0.9, 1.1, ROCK[1], x, g - 0.1, z);
+      k.footing(3.2, 0.9, 1.1, ROCK[1], x, g - 0.1, z, { off: false });
       k.deco(1.4, 0.12, 0.7, MOSS[1], x + 0.5, g + 0.78, z);
       continue;
     }
-    k.off(w, h - y + g, d, ROCK[i % 4], x, y, z);
+    k.footing(w, h - y + g, d, ROCK[i % 4], x, y, z);
     k.deco(w + 0.12, h * 0.4, d * 0.8, ROCK[(i + 1) % 4], x, g + 0.3, z);
     k.deco(w * 0.7, 0.25, d + 0.12, MOSS[i % 3], x, g + h - 0.2, z);
     k.deco(w + 0.14, 0.5, d + 0.14, MOSS[(i + 1) % 3], x, g - 0.1, z);
@@ -681,9 +698,9 @@ piece('Landmarks', 'ground', 'Standing stones', { r: num(8, 5, 12) }, (k, { r })
       0.5,
       along ? 0.5 : 0.05,
       '#bfe3ff',
-      x - Math.cos(a) * (w / 2 + (along ? 0.07 : 0)) * (along ? 1 : 0),
+      along ? x - Math.sign(Math.cos(a)) * (w / 2 + 0.015) : x,
       g + h * 0.55,
-      z - Math.sin(a) * (d / 2 + (along ? 0 : 0.03)) * (along ? 0 : 1),
+      along ? z : z - Math.sign(Math.sin(a)) * (d / 2 + 0.015),
       { rx: along ? 0.78 : 0, rz: along ? 0 : 0.78 },
     );
   }
@@ -755,7 +772,7 @@ piece(
           0.3,
           pick(G, hash(i, j, seed + 212)),
           x + 0.5 * (hash(i, j, seed + 213) - 0.5),
-          h - 0.6 - j * 1.5 - hash(i, j, seed + 214),
+          Math.max(h - l - 0.16, h - 0.6 - j * 1.5 - hash(i, j, seed + 214)),
           0.2,
           { ry: hash(i, j, 215), breeze: 0.2 },
         );

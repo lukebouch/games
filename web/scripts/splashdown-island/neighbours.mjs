@@ -22,7 +22,7 @@ export function populate({ level, places }) {
   chart.loot = finds(surveyOf.floors, places);
   chart.clearings = clearings(w, surveyOf, chart.loot);
   assert(chart.loot.length >= 200 && chart.clearings.length >= 32);
-  chart.park = parks(w, surveyOf.floors, chart);
+  chart.park = parks(w, surveyOf, chart);
   charted(w, { ...level, chart });
   assert(standsOf(w).every(Boolean), 'An activity is blocked');
   console.log(

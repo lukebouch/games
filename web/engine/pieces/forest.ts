@@ -9,7 +9,7 @@ export const SLATE = '#394a56';
 /** A clear trunk below the boughs, even on a hillside. */
 piece('Nature and rock', 'ground', 'Fir', { h: num(10, 6, 15) }, (k, { h }) => {
   const w = h * 0.1;
-  k.off(w, h * 0.8 + 1, w, TIMBER, 0, -1, 0);
+  k.footing(w, h * 0.8 + 1, w, TIMBER, 0, -1, 0);
   for (const [i, c] of ['#2a5f45', '#2f6b46', '#387a4c', '#43875a'].entries()) {
     const d = (4.6 - i) * w;
     k.off(d, h * 0.16, d, c, 0, h * (0.39 + i * 0.15), 0, { breeze: 0.15 + i * 0.28 });

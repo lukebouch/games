@@ -1,4 +1,5 @@
 // Works out the ground from the world: once in full, and after that only where something has been added on top.
+import { finish } from '../../../kit/steps.ts';
 import { watersAt, type Box, type Water, type World } from '../../../engine/world.ts';
 import { inTheWay, hasRailway } from '../railway/line.ts';
 import { DESERT, EDGE, GRASS, OTHER, ROCK, SAND, SNOW, WIDEST, WOODS, cellAt, type Land } from './ground.ts';
@@ -67,6 +68,10 @@ const OPEN = 255;
 const LITTLE = 0.65;
 /** The least room overhead of anywhere that isn't in the way, in tenths of a metre. */
 const LOW = 22;
+/** Between one step and the next: boxes put up for a match, any others or metres, and rows of metres measured. */
+const BOXES = 256;
+const MANY = 8192;
+const ROWS = 32;
 /** How high water stands where there is none. */
 const DRY = -1000;
 
@@ -74,18 +79,20 @@ const DRY = -1000;
 type Rect = [x0: number, z0: number, x1: number, z1: number];
 
 const known = new WeakMap<object, Land>();
-export function landOf(w: World): Land {
+export const landOf = (w: World): Land => known.get(w.grid) ?? finish(landInSteps(w));
+/** The same, a little at a time. */
+export function* landInSteps(w: World): Generator<void, Land> {
   // Copies of a world share its grid, and one with visitors on it has another of its own.
   const had = known.get(w.grid);
   if (had) return had;
   const { under } = w;
   const added = under && under.grid !== w.grid && w.boxes.length >= under.boxes.length;
-  const l = added ? patch(w, under, landOf(under)) : survey(w);
+  const l = added ? yield* patch(w, under, yield* landInSteps(under)) : yield* survey(w);
   known.set(w.grid, l);
   return l;
 }
 
-function survey(w: World): Land {
+function* survey(w: World): Generator<void, Land> {
   const n = w.w * w.d;
   const { cap } = w.terrain;
   const l: Land = {
@@ -99,7 +106,10 @@ function survey(w: World): Land {
     of: new Uint8Array(n),
     thick: new Uint8Array(n),
   };
-  for (const o of w.boxes) grow(l, w, o);
+  for (const [i, o] of w.boxes.entries()) {
+    grow(l, w, o);
+    if (i % MANY === 0) yield;
+  }
   const kinds = { ...CAPS };
   for (const [colour, cover] of Object.entries(w.undergrowth ?? {})) {
     if (colour) kinds[colour] ??= grown[cover] ?? OTHER;
@@ -107,14 +117,18 @@ function survey(w: World): Land {
   for (let c = 0; c < n; c++) {
     stand(l, w, c);
     l.of[c] = kinds[cap[c]] ?? OTHER;
+    if (c % MANY === 0) yield;
   }
-  for (const q of w.water) flood(l, q);
-  measure(l, [0, 0, l.w - 1, l.d - 1], hasRailway(w));
+  for (const q of w.water) {
+    flood(l, q);
+    yield;
+  }
+  yield* measure(l, [0, 0, l.w - 1, l.d - 1], hasRailway(w));
   return l;
 }
 
 /** The land of a world with more on it than `under`, whose own is `base`: looks again only at what that touches. */
-function patch(w: World, under: World, base: Land): Land {
+function* patch(w: World, under: World, base: Land): Generator<void, Land> {
   const l: Land = {
     ...base,
     y: base.y.slice(),
@@ -124,8 +138,10 @@ function patch(w: World, under: World, base: Land): Land {
     water: base.water.slice(),
     thick: base.thick.slice(),
   };
+  yield;
   const touched: Rect[] = [];
   for (let i = under.boxes.length; i < w.boxes.length; i++) {
+    if (i % BOXES === 0) yield;
     const o = w.boxes[i];
     grow(l, w, o);
     if (o.deco) continue;
@@ -139,6 +155,7 @@ function patch(w: World, under: World, base: Land): Land {
   }
   if (w.water !== under.water) {
     for (const q of changes(under.water, w.water)) {
+      yield;
       const rect = metresUnder(l, q);
       if (!rect) continue;
       touched.push(rect);
@@ -147,7 +164,10 @@ function patch(w: World, under: World, base: Land): Land {
       });
     }
   }
-  for (const rect of merged(l, touched)) measure(l, rect, hasRailway(w));
+  for (const rect of merged(l, touched)) {
+    yield;
+    yield* measure(l, rect, hasRailway(w));
+  }
   return l;
 }
 /** What is in only one of the two. */
@@ -272,10 +292,11 @@ const blocked = (l: Land, c: number, x: number, z: number): boolean =>
   edge(l, c, c - l.w) ||
   edge(l, c, c + l.w);
 /** Works out how much room there is around each of those metres, with the railway in the way and without. */
-function measure(l: Land, rect: Rect, railway: boolean) {
+function* measure(l: Land, rect: Rect, railway: boolean): Generator<void> {
   const { w: W, d: D, y, wide, open } = l;
   const [x0, z0, x1, z1] = rect;
   for (let z = z0; z <= z1; z++) {
+    if (z % ROWS === 0) yield;
     for (let x = x0; x <= x1; x++) {
       const c = z * W + x;
       const shut = blocked(l, c, x, z);
@@ -284,15 +305,16 @@ function measure(l: Land, rect: Rect, railway: boolean) {
     }
   }
   const inner: Rect = [Math.max(1, x0), Math.max(1, z0), Math.min(W - 2, x1), Math.min(D - 2, z1)];
-  spread(wide, W, inner);
-  spread(open, W, inner);
+  yield* spread(wide, W, inner);
+  yield* spread(open, W, inner);
 }
 /** Down and back up again, each metre one further from the nearest thing than its nearest neighbour. */
-function spread(wide: Uint8Array, W: number, [x0, z0, x1, z1]: Rect) {
+function* spread(wide: Uint8Array, W: number, [x0, z0, x1, z1]: Rect): Generator<void> {
   const near = (c: number, o: number) => {
     if (wide[o] + 1 < wide[c]) wide[c] = wide[o] + 1;
   };
   for (let z = z0; z <= z1; z++) {
+    if (z % ROWS === 0) yield;
     for (let x = x0; x <= x1; x++) {
       const c = z * W + x;
       near(c, c - 1);
@@ -302,6 +324,7 @@ function spread(wide: Uint8Array, W: number, [x0, z0, x1, z1]: Rect) {
     }
   }
   for (let z = z1; z >= z0; z--) {
+    if (z % ROWS === 0) yield;
     for (let x = x1; x >= x0; x--) {
       const c = z * W + x;
       near(c, c + 1);

@@ -13,6 +13,13 @@ import { kit, type Kit, type Picture, type Lessons, type Step, type Tutorial } f
 type Shown = { g: CanvasRenderingContext2D; picture: Picture; kit: Kit; stood?: string };
 const showing = new Map<Element, Shown>();
 const all = new Map<Element, Picture>();
+let shown = () => {};
+/** Runs when a picture comes on screen. */
+export const onPictures = (run: () => void) => {
+  shown = run;
+};
+/** Whether any picture is on screen. */
+export const picturing = () => showing.size > 0;
 const watch = new IntersectionObserver(list => {
   for (const { target, isIntersecting } of list) {
     const picture = all.get(target);
@@ -23,6 +30,7 @@ const watch = new IntersectionObserver(list => {
     const g = (target as HTMLCanvasElement).getContext('2d')!;
     showing.set(target, { g, picture, kit: kit(g, picture.view) });
   }
+  if (picturing()) shown();
 });
 /** Goes up when what was drawn may be wrong or gone: a font arrived, the canvas was lost, or the tab was away. */
 let stale = 0;

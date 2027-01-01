@@ -63,6 +63,8 @@ export type Setting = {
   label: string;
   value: number;
   options: [value: number, text: string, most?: number][];
+  /** A line under the list explaining the selected value. */
+  explain?: Record<number, string>;
   live?: true;
   when?: Record<string, number[]>;
   /** Conditions on individual choices. A choice that no longer applies resets to the default. */

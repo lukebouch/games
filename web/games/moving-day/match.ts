@@ -154,7 +154,7 @@ export class MovingDayMatch implements GameMatch<G.View,G.Own,G.Input> {
     this.seats.addPeople();
     this.seats.staff(robots);
     this.remember();
-    const note=s.notes ? pick(Object.keys(G.NOTES) as G.Note[]) : null;
+    const note=s.notes===1 ? pick(G.noteNames) : G.noteNames.find(k=>G.NOTES[k].id===s.notes) ?? null;
     const items=furnish(h,this.seats.list.length,note), { x,y,z }=items.find(i=>spec(i).soft) ?? items[0];
     this.world={
       movers:this.seats.list,items,panels:housePanels(h).map(()=>0),truck:{x:h.truck.x,go:0},

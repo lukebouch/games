@@ -108,10 +108,14 @@ export type GameEvent = { id: number } & (
   | { e: 'up'; by: number; on: number }
 );
 
+/** A side that somebody began, `name` being theirs, and how many it has still in. */
+export type Camp = { team: number; name: string; left: number };
 type Full = Match.Full<Paint, BallView, Splat>;
 export type View = Match.MatchView<Phase, PlayerView, GameEvent, Full> & {
   /** How many [red, blue] have still in, with sides. */
   teams?: [number, number];
+  /** In an infestation that everyone began alone: each side with anyone still in, the biggest first. */
+  camps?: Camp[];
   /** The ring, the same all match. How far it reaches now is worked out from `left` (ring.ts). */
   ring: Ring;
 };

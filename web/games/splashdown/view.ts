@@ -6,7 +6,7 @@ import { fixed } from '../../shared/delta.ts';
 import { TICK } from '../../shared/protocol.ts';
 import type { MatchStats } from '../../shared/server/match.ts';
 import { gunBits, mm, type Own as FightOwn, type PlayerView, type View as FightView } from './fight/messages.ts';
-import { RING_OUT, TEAM_NAMES } from './fight/numbers.ts';
+import { RING_OUT } from './fight/numbers.ts';
 import type { Player } from './fight/players.ts';
 import type { Splashdown } from './match.ts';
 import { jumper } from './parts.ts';
@@ -44,18 +44,18 @@ export function fightOf(m: Splashdown, clock: number): FightView {
     left: mm(m.phase.left * TICK),
     players: m.players.map(p => playerView(m, p)),
     events: [],
-    ...(m.teams ? { teams: m.left } : {}),
+    ...(m.split ? { teams: m.left } : {}),
+    ...(m.camps && { camps: m.camps }),
     ring: { x: mm(ring.x), z: mm(ring.z), r: mm(ring.r), s: mm(ring.s), stages: ring.stages },
     ...(m.phase.is('over') ? { won: m.won } : {}),
     ...(barrage.nades.length ? { nades: barrage.nadeViews() } : {}),
     ...(barrage.sentries.list.length ? { sentries: barrage.sentries.view() } : {}),
   };
 }
-/** The plane, and everyone in it, on the way down or on wings. */
+/** The plane, and everyone in it, on the way down. */
 export function flightView(m: Splashdown) {
   const aboard: number[] = [];
   const air: number[] = [];
-  const gliding: number[] = [];
   for (const p of m.players) {
     if (!p.alive) continue;
     const b = jumper(p);
@@ -63,9 +63,9 @@ export function flightView(m: Splashdown) {
     else if (b.air) {
       const { open, head, nose, bank, left, right } = b.air;
       air.push(p.id, cents(open), cents(head), cents(nose), cents(bank), cents(left), cents(right));
-    } else if (b.glide) gliding.push(p.id);
+    }
   }
-  return { flight: fixed(m.flight), ...m.aloft, aboard, air, chutes: m.chutes, gliding } satisfies Partial<View>;
+  return { flight: fixed(m.flight), ...m.aloft, aboard, air, chutes: m.chutes } satisfies Partial<View>;
 }
 
 export function ownFight(p: Player): FightOwn {
@@ -98,13 +98,13 @@ export function statsOf(m: Splashdown): MatchStats {
   return {
     facts: {
       Map: m.world.name,
-      Sides: SETTINGS.party.options[m.teams ? party : SOLO][1],
+      Sides: SETTINGS.party.options[m.split ? party : SOLO][1],
       ...(m.infests && { Mode: 'Infestation' }),
       Surprise: DAYS[m.day].name,
       Weather: SKIES[m.sky].name,
       Phase: m.phase.name,
       'Time left': mmss(m.phase.left * TICK),
-      ...(m.teams && { 'Red still in': red, 'Blue still in': blue }),
+      ...(m.split && { 'Red still in': red, 'Blue still in': blue }),
       'Still in': m.players.filter(p => !p.fate).length,
       Robots: m.seats.robots.length,
     },
@@ -112,7 +112,7 @@ export function statsOf(m: Splashdown): MatchStats {
       id: p.id,
       name: m.nameOf(p),
       stats: {
-        ...(m.teams && { Team: TEAM_NAMES[p.team] }),
+        ...(m.teams && { Team: m.camping.nameOf(p.team) }),
         Status: statusOf(p),
         Soaked: p.splats,
         ...(p.alive && { Wetness: `${Math.round(m.wetness(p) * 100)}%` }),

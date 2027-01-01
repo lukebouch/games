@@ -21,7 +21,7 @@ import type { Gun, Item } from '../fight/numbers.ts';
 import { Hotbar, type Slots } from './hotbar.ts';
 import { boardOf, endOf, topScores, type Top } from './hud-scores.ts';
 import { middleWords, type Looking } from './hud-words.ts';
-import { colorOf } from './look.ts';
+import { badgeOf, colorOf } from './look.ts';
 import { POSE, fighter } from './models.ts';
 
 /**
@@ -263,7 +263,7 @@ export class Hud {
   }
   private who(v: View, id: number): Who {
     const p = v.players.find(q => q.id === id);
-    return { name: this.name(id), team: p?.team ?? -1, color: colorOf(p) };
+    return { name: this.name(id), team: badgeOf(p), color: colorOf(p) };
   }
 
   // ---- the names over their heads, as hud-page.ts puts them up ----

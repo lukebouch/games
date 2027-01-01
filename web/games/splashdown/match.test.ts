@@ -219,12 +219,12 @@ test('a golden gun takes over from a plain one, holding twice as much', () => {
   go(0.5, hold(G.RIFLE));
   assert.ok(me.weapon.gold);
 });
-test('boots jump high, and wings open once, high up', () => {
+test('spring boots jump high', () => {
   const { m, go, me, body, put } = landed();
-  put('smock', 'boots', 'wings', 'radar');
+  put('smock', 'boots', 'radar');
   go(1);
   assert.ok(me.alive);
-  assert.ok(m.finds.smocks.has(1) && body.boots && body.wings && body.radar);
+  assert.ok(m.finds.smocks.has(1) && body.boots && body.radar);
   // Out in the open, on the flat by Boardwalk Park.
   Object.assign(body, { x: 120, z: 100, y: 60, vx: 0, vy: 0, vz: 0 });
   go(4);
@@ -232,22 +232,14 @@ test('boots jump high, and wings open once, high up', () => {
   let top = 0;
   go(TICK, { b: K.JUMP });
   for (let i = 0; i < 60; i++) {
-    go(TICK, { b: i > 5 && i < 8 ? K.JUMP : 0 });
+    go(TICK);
     top = Math.max(top, body.y - y);
   }
   assert.ok(top > 2.3 && top < 3.2, `${top}`);
-  assert.ok(body.wings, 'a hop does not use them up');
-  Object.assign(body, { y: y + 40, ground: false });
-  go(0.2);
-  go(TICK, { b: K.JUMP, pitch: -0.4 });
-  assert.ok(body.glide);
-  assert.ok(m.view().gliding.includes(1));
-  go(15, { pitch: -0.4 });
-  assert.ok((body.ground || body.swim) && !body.glide && !body.wings);
 });
-test('prediction replays changing guns, reloading from what is left, and wings exactly, without touching what the server sent', () => {
+test('prediction replays changing guns, and reloading from what is left exactly, without touching what the server sent', () => {
   const { m, go, me, body, put } = landed();
-  put('rifle', 'boots', 'wings');
+  put('rifle', 'boots', 'climbers');
   go(1, { b: K.holding(G.PISTOL) });
   Object.assign(body, { x: 120, z: 100, y: 60, ground: false });
   const sent = structuredClone({ ...body, ...me.weapon });
@@ -286,7 +278,7 @@ test('no gun is quicker to run with than another, and each thing carried slows t
   assert.ok(Math.abs(run(G.MACHINE) - two) < 1e-9);
   assert.equal(me.weapon.gun, G.MACHINE);
   assert.ok(Math.abs(run(G.RPG) - two) < 1e-9);
-  put('grenades', 'grenades', 'grenades', 'smock', 'sentry', 'boots', 'wings', 'radar');
+  put('grenades', 'grenades', 'grenades', 'smock', 'sentry', 'boots', 'climbers', 'radar');
   go(2);
   const all = run(G.PISTOL);
   assert.ok(all < two && two < bare && all > bare * 0.85, `${bare} ${two} ${all}`);

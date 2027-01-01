@@ -225,7 +225,7 @@ test('it carries off what lies about, and all of it comes to lie somewhere else,
   Object.assign(body, { y: 10.5 });
   m.finds.loot.fill(0);
   m.finds.dropped = [
-    [150, 1, 235, 'wings'],
+    [150, 1, 235, 'climbers'],
     [165, 1, 240, 'radar'],
     [164, 10.5, 217.5, 'boots'],
   ].map(([x, y, z, kind], i) => ({ id: 900 + i, kind, p: [x, y, z] })) as typeof m.finds.dropped;
@@ -236,7 +236,7 @@ test('it carries off what lies about, and all of it comes to lie somewhere else,
   const of = (kind: string) => m.finds.dropped.filter(d => d.kind === kind);
   assert.equal(m.view().adrift.length, 0);
   for (const [kind, x, z] of [
-    ['wings', 150, 235],
+    ['climbers', 150, 235],
     ['radar', 165, 240],
   ] as const) {
     assert.ok(of(kind).length >= 1);

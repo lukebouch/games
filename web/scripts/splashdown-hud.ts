@@ -16,6 +16,7 @@ const LAPTOP: [number, number] = [1024, 600];
 const LAND: [number, number] = [844, 390];
 const TALL: [number, number] = [390, 780];
 const play = {
+  mini: true,
   feed: true,
   tags: true,
   say: 'Golden key found',
@@ -27,7 +28,7 @@ const play = {
     radio: 'Ranger Radio: a great wave is coming in from the west. Get off the beach.',
     lesson: 'Press Q to swap your Drencher for the Long Shot',
   },
-  worn: ['Wings', 'Spring boots'],
+  worn: ['Climbing boots', 'Spring boots'],
 };
 const robotsWin: Scene = {
   end: true,
@@ -37,6 +38,7 @@ const robotsWin: Scene = {
   own: { out: 'splat', by: -2 },
 };
 const down: Scene = {
+  mini: true,
   own: { felled: 1, by: -2 },
   state: {
     idle: true,
@@ -57,13 +59,26 @@ const SCENES: Record<string, Scene> = {
   'play-big': { ...play, size: [2560, 1440] },
   'play-laptop': { ...play, size: LAPTOP },
   plain: { tags: true },
-  solo: { solo: true, tags: true },
+  solo: { solo: true, tags: true, mini: true },
+  camps: {
+    solo: true,
+    tags: true,
+    mini: true,
+    v: {
+      camps: [
+        { team: 5, name: 'Turnip’s side', left: 9 },
+        { team: 2, name: 'Amy’s side', left: 6 },
+      ],
+    },
+    own: { down: 90, by: -2 },
+    state: { alive: false, infests: true },
+  },
   infested: { tags: true, v: { teams: [14, 10] }, own: { down: 90, by: -2 }, state: { alive: false, infests: true } },
   drop: { state: { idle: true, status: '109 m up · 18 left · The ring closes in 3:08' } },
   hit: { hit: 'out' },
   wet: { hit: 'wet', state: { gap: 26 } },
   ready: { v: { phase: 'ready', left: 3 }, state: { status: 'Clear noon · Pick a place to land' } },
-  warn: { own: { outside: 420 }, state: { way: 'It is behind you' }, day: 5 },
+  warn: { mini: true, own: { outside: 420 }, state: { way: 'It is behind you' }, day: 5 },
   out: {
     own: { out: 'splat', by: -2, back: undefined },
     state: { alive: false, cam: true, watch: { id: -2, more: true, turns: 'Be a seagull' } },
@@ -86,6 +101,7 @@ const SCENES: Record<string, Scene> = {
   scores: { state: { scores: true } },
   'scores-solo': { solo: true, state: { scores: true } },
   said: { said: true, sketch: true },
+  'land-sketch': { ...play, sketch: true, touch: true, size: LAND },
   menu: { menu: true },
   'menu-slow': { menu: true, slow: true, day: 8 },
   options: { menu: true, options: true, day: 5 },
@@ -124,7 +140,7 @@ const SCENES: Record<string, Scene> = {
         },
       ],
       [`${n}-down`, { ...down, touch: true, size }],
-      [`${n}-warn`, { touch: true, size, own: { outside: 420 }, state: { way: 'It is behind you' } }],
+      [`${n}-warn`, { touch: true, mini: true, size, own: { outside: 420 }, state: { way: 'It is behind you' } }],
     ]),
   ),
 };

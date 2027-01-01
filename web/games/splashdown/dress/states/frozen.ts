@@ -666,7 +666,7 @@ export const frozen: State = {
   finds: [
     [-118, ICE_TOP + 0.14, -31, ['hook', 'smoke', 'pad']],
     [-132, ICE_TOP + 0.14, -14, ['fins', 'tent', 'grenades']],
-    [BISON[0], ICE_TOP + 4.4, BISON[2] + 1.5, ['sniper', 'boots', 'wings'], 'up'],
+    [BISON[0], ICE_TOP + 4.4, BISON[2] + 1.5, ['sniper', 'boots', 'climbers'], 'up'],
     [COCOA[0], ICE_TOP + 0.32, COCOA[2], ['smock', 'bubbles', 'jets']],
   ],
   answers: [{ at: [BAND[0], BAND[1] + 1.5, BAND[2]], r: 1.2, sound: scrape, lasts: 2.4 }],

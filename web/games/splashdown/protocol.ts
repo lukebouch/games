@@ -88,8 +88,7 @@ export type View = K.View &
     air: number[];
     /** Where each canopy came down. */
     chutes: Chute[];
-    /** Who flies on wings they found, and who wears a smock. */
-    gliding: number[];
+    /** Who wears a smock. */
     smocks: number[];
     /** What lies at each place in LOOT: 0 for nothing, or one more than its place in KINDS. */
     loot: number[];

@@ -42,7 +42,7 @@ export const contents = (rnd: () => number): Kind[] => [
   pick(
     [
       'rpg',
-      'wings',
+      'climbers',
       'boots',
       'radar',
       'sentry',

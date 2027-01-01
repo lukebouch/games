@@ -111,8 +111,7 @@ test('a robot fights for the side it is on now', () => {
   assert.ok(m.crew!.mates(bot).includes(me));
 });
 
-test('it takes sides, and otherwise one life is all there is', () => {
-  assert.ok(!setup({ party: R.SOLO, mode: R.INFEST, fill: 0 }, 2).m.infests);
+test('otherwise one life is all there is', () => {
   const { me, soak, foes } = infestation({ mode: R.LAST });
   const [foe] = foes(me);
   // Once down and once for good (rescue/).
@@ -120,4 +119,73 @@ test('it takes sides, and otherwise one life is all there is', () => {
   assert.equal(foe.fate, 'splat');
   assert.notEqual(foe.team, me.team);
   assert.equal(me.splats, 1);
+});
+
+// ---- With every one of them standing alone at first
+const alone = (settings: Partial<R.Settings> = {}, people = 4) => infestation({ party: R.SOLO, ...settings }, people);
+
+test('alone, each begins a side of their own, and whoever they soak through joins it', () => {
+  const { m, go, me, soak, foes } = alone();
+  assert.ok(m.infests);
+  assert.equal(new Set(m.players.map(p => p.team)).size, 4);
+  assert.equal(m.view().teams, undefined);
+  assert.deepEqual(
+    m.view().camps!.map(c => [c.name, c.left]),
+    [1, 2, 3, 4].map(n => [`P${n}’s side`, 1]),
+  );
+  const [a, b] = foes(me);
+  soak(me, a);
+  assert.equal(a.fate, '');
+  assert.equal(a.team, me.team);
+  go(LIE + 0.05);
+  assert.ok(a.alive);
+  assert.equal(a.body.side, me.team);
+  const [first] = m.view().camps!;
+  assert.deepEqual([first.name, first.left], ['P1’s side', 2]);
+  // Whoever joined brings others over to the same side.
+  soak(a, b);
+  assert.equal(b.team, me.team);
+  assert.ok(m.phase.is('play'));
+});
+
+test('alone, it is over once everyone is on one side, which wins by the name of whoever began it', () => {
+  const { m, me, soak, foes } = alone({}, 3);
+  const [a, b] = foes(me);
+  soak(me, a);
+  soak(me, b);
+  m.tick();
+  assert.ok(m.phase.is('over'));
+  assert.deepEqual(m.won, ['P1’s side']);
+});
+
+test('alone, the biggest side wins once time is up, and level ones play on', () => {
+  const { m, go, me, soak, foes } = alone();
+  m.phase.left = 1;
+  go(0.2);
+  assert.ok(m.phase.is('play'), 'one a side');
+  soak(me, foes(me)[0]);
+  m.tick();
+  assert.ok(m.phase.is('over'));
+  assert.deepEqual(m.won, ['P1’s side']);
+});
+
+test('alone, robots begin sides too, and fight for the one they are on', () => {
+  const { m, go, me, soak } = alone({ fill: 1 }, 1);
+  assert.equal(new Set(m.players.map(p => p.team)).size, m.players.length);
+  for (const p of m.players) if (isRobot(p.id)) assert.equal(m.crew!.robot(p).team, p.team);
+  const bot = m.players.find(p => isRobot(p.id))!;
+  soak(me, bot);
+  go(LIE + 0.05);
+  assert.equal(m.crew!.robot(bot).team, me.team);
+  assert.ok(m.crew!.mates(bot).includes(me));
+});
+
+test('alone, whoever comes before it starts gets a side as well', () => {
+  const { m } = setup({ party: R.SOLO, mode: R.INFEST, fill: 1 }, 1);
+  m.join(9, 3);
+  assert.equal(new Set(m.players.map(p => p.team)).size, m.players.length);
+  for (const p of m.players) {
+    assert.equal(p.body.side, p.team);
+    if (isRobot(p.id)) assert.equal(m.crew!.robot(p).team, p.team);
+  }
 });

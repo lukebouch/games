@@ -21,6 +21,7 @@ import { finish } from '../../kit/steps.ts';
 import { SPECTATOR, TICK } from '../../shared/protocol.ts';
 import { ahead } from './ahead.ts';
 import { settle } from './arms/pocket.ts';
+import { Camps } from './camps.ts';
 import { Barrage } from './barrage.ts';
 import { deal as dealDress, statesOf } from './dress/deal.ts';
 import { board, heightOver, step, type Jumper } from './drop.ts';
@@ -74,8 +75,9 @@ export class Splashdown implements GameMatch<View, Own, Input> {
   readonly world: World;
   /** The island with this match's own things standing about on it, for whatever keeps people out of them. */
   readonly land: World;
-  /** Two sides, or everyone alone. */
+  /** Anyone may have others on their side, and `split` is that there are two of those from the start. */
   readonly teams: boolean;
+  readonly split: boolean;
   /** Whoever is soaked through joins the side that did it, rather than going out. */
   readonly infests: boolean;
   readonly ring: Ring;
@@ -115,6 +117,7 @@ export class Splashdown implements GameMatch<View, Own, Input> {
   private readonly jumps = new Jumps(this);
   /** Which of STANDS each person started from. */
   private readonly stands = new Map<number, number>();
+  readonly camping = new Camps(this);
   /** What is plainest to press G or Q for, for each person, as `Own.use` tells them, looked into every few ticks. */
   private readonly meant = new Map<number, string>();
   /** Ticks since the plane set off, which one it did at, and how long it is in the air. */
@@ -155,19 +158,21 @@ export class Splashdown implements GameMatch<View, Own, Input> {
     played(ctx.music, sky);
     this.barrage = new Barrage(this);
 
-    this.teams = settings.party !== R.SOLO;
+    this.teams = R.hasSides(settings);
+    this.split = settings.party !== R.SOLO;
     this.infests = R.infests(settings);
-    this.seats = new Seats(ctx, newPlayer, [], this.teams ? undefined : G.MOST);
+    this.seats = new Seats(ctx, newPlayer, [], this.split ? undefined : G.MOST);
     this.seats.addPeople();
     const { people } = this.seats;
     // Settled here for the whole match, whoever comes and goes: friends only make one side if as many robots as that
     // find room on the other.
     const together = settings.party === R.TOGETHER && !(settings.fill > 0 && people.length * 2 > G.MOST);
-    this.sides = { teams: this.teams, together, most: G.MOST };
+    this.sides = { teams: this.split, together, most: G.MOST };
     const order = dealSides(people, this.sides, rnd);
     const robots = this.robotsFor(people.length);
     this.alone = people.length === 1 && !robots;
-    seatRobots(this.seats, robots, { names: G.ROBOTS, sideOf: () => (this.teams ? this.smaller() : G.SOLO), rnd });
+    seatRobots(this.seats, robots, { names: G.ROBOTS, sideOf: () => (this.split ? this.smaller() : G.SOLO), rnd });
+    this.camping.pitch();
     this.crew = robots ? this.hire(settings.minutes * 60) : null;
     for (const p of this.seats.robots) order.push(this.players.indexOf(p));
     for (const i of order) this.enter(this.players[i]);
@@ -251,6 +256,9 @@ export class Splashdown implements GameMatch<View, Own, Input> {
   get aloft() {
     return { aloft: Math.min(this.flying, this.long + AFTER), since: this.since };
   }
+  get camps() {
+    return this.camping.all;
+  }
   /** How wet they are, 0 to 1. */
   wetness(p: Player) {
     return this.opened.soak.of(p.id);
@@ -299,6 +307,8 @@ export class Splashdown implements GameMatch<View, Own, Input> {
     if (seat) this.drop(seat);
     const p = this.seats.newcomer(id, color);
     p.team = team;
+    // A robot may have had to change colour for them.
+    if (!late) this.camping.pitch();
     this.diary.note('join', p, seat);
     if (late) this.eliminate(p, 'late');
     return p;
@@ -518,7 +528,7 @@ export class Splashdown implements GameMatch<View, Own, Input> {
     const remaining = this.players.filter(p => !p.fate);
     // The clock stays at zero in overtime. Only solo practice ends on time.
     // An infestation could go back and forth for ever, so there the bigger side wins once time is up.
-    const isUp = this.alone || (this.infests && this.left[0] !== this.left[1]);
+    const isUp = this.alone || (this.infests && this.camping.leads());
     const isDecided =
       (isUp && !this.phase.left) || (!this.alone && new Set(remaining.map(p => this.sideOf(p))).size <= 1);
     // Robots alone play to a decision. In a room, it stops when the last person is out.
@@ -730,7 +740,7 @@ export class Splashdown implements GameMatch<View, Own, Input> {
     const here = this.players.filter(p => (isRobot(p.id) || this.seats.person(p.id)) && p.fate !== 'late');
     const left = (side: number) => (this.teams ? here.filter(p => p.team === side && !p.fate).length : 0);
     return lastSides(here, p => this.sideOf(p), left).map(side =>
-      this.teams ? G.TEAM_NAMES[side] : this.nameOf(this.find(side)!),
+      this.teams ? this.camping.nameOf(side) : this.nameOf(this.find(side)!),
     );
   }
 

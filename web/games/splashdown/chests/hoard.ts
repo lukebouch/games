@@ -52,7 +52,7 @@ const GUNS: Odds = [
 ];
 const GEAR: Odds = [
   ['smock', 7],
-  ['wings', 5],
+  ['climbers', 5],
   ['boots', 5],
   ['radar', 4],
   ['hook', 4],
@@ -68,7 +68,7 @@ const DIVING: Odds = [
   ['smock', 5],
   ['jets', 3],
   ['hook', 3],
-  ['wings', 2],
+  ['climbers', 2],
   ['key', 1.5],
 ];
 const GOLD: Odds = [
@@ -78,7 +78,7 @@ const GOLD: Odds = [
   ['goldPistol', 2],
 ];
 const BEST: Odds = [
-  ['wings', 5],
+  ['climbers', 5],
   ['jets', 6],
   ['scuba', 4],
   ['hook', 5],
@@ -174,7 +174,7 @@ const WET: Odds = [
   ['grenades', 4],
   ['smock', 5],
   ['sentry', 2],
-  ['wings', 3],
+  ['climbers', 3],
   ['boots', 1.5],
   ['radar', 2],
   ['scuba', 9],
@@ -196,7 +196,7 @@ const HIGH: Odds = [
   ['grenades', 5],
   ['smock', 7],
   ['sentry', 3],
-  ['wings', 8],
+  ['climbers', 8],
   ['boots', 4],
   ['radar', 4],
   ['jets', 5],

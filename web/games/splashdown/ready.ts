@@ -11,7 +11,7 @@ import { island, isIsland } from './island.ts';
 import { groundOf, layOut, type Ground, type Layout } from './layout.ts';
 import type { Splashdown } from './match.ts';
 import type { Ahead } from './protocol.ts';
-import { SOLO, type Settings } from './rules.ts';
+import { hasSides, type Settings } from './rules.ts';
 import { deal as dealTown } from './visitors/town.ts';
 
 /**
@@ -37,7 +37,7 @@ export type Ready = {
 };
 
 /** What it goes by of the settings, besides those that `Ahead` does. It is given no others. */
-const needs = ({ minutes, twist, party }: Settings) => ({ minutes, twist, teams: party !== SOLO });
+const needs = (s: Settings) => ({ minutes: s.minutes, twist: s.twist, teams: hasSides(s) });
 type Needs = ReturnType<typeof needs>;
 const keyOf = (settings: Settings) => JSON.stringify(needs(settings));
 

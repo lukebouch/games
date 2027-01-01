@@ -36,12 +36,18 @@ export const ROBOTS = [
   'Teapot',
 ];
 
-/** Team 0 is red and team 1 blue. Without sides everyone is team -1. */
+/**
+ * Team 0 is red and team 1 blue. Without sides everyone is team -1. In an infestation with every man standing, each
+ * begins on a side of their own, which goes by their colour (campOf).
+ */
 export const RED = 0;
 export const BLUE = 1;
 export const SOLO = -1;
 export const TEAM_COLORS = ['#f0503c', '#2f7de0'];
 export const TEAM_NAMES = ['Red', 'Blue'];
+/** The side that somebody of that colour begins, and the colour of a side begun like that, or null of any other. */
+export const campOf = (color: number) => color + 2;
+export const campColor = (team: number) => (team >= 2 ? team - 2 : null);
 
 /** Seconds of countdown in the plane, and that the scores stay up. */
 export const COUNTDOWN = 3;
@@ -100,8 +106,6 @@ export const isOdd = (g: Gun | undefined): g is Odd => g !== undefined && g >= O
 /** What a gun is like, called after the plain guns they work like: gear.ts NAMES says what everyone calls them. */
 export type GunSpec = Flight & {
   name: string;
-  /** How hard firing it on wings lifts them. */
-  lift: number;
   /** Balls it holds, ticks between two, and ticks to fill it again. */
   hopper: number;
   fire: number;
@@ -151,7 +155,6 @@ const ROCKET_MARKS = 150;
 export const GUNS: readonly GunSpec[] = [
   {
     name: 'Rifle',
-    lift: 1,
     hopper: 30,
     fire: 10,
     reload: ticks(2),
@@ -169,7 +172,6 @@ export const GUNS: readonly GunSpec[] = [
   },
   {
     name: 'Sniper',
-    lift: 2.2,
     hopper: 5,
     fire: ticks(1.25),
     reload: ticks(4),
@@ -187,7 +189,6 @@ export const GUNS: readonly GunSpec[] = [
   },
   {
     name: 'Pistol',
-    lift: 1,
     hopper: 15,
     fire: 9,
     reload: ticks(0.8),
@@ -205,7 +206,6 @@ export const GUNS: readonly GunSpec[] = [
   },
   {
     name: 'Machine Gun',
-    lift: 1,
     hopper: 85,
     fire: 4,
     reload: ticks(3),
@@ -223,7 +223,6 @@ export const GUNS: readonly GunSpec[] = [
   },
   {
     name: 'RPG',
-    lift: 3,
     hopper: 1,
     fire: ticks(0.9),
     reload: ticks(3.2),

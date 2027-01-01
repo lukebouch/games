@@ -55,7 +55,7 @@ test('any day may come up, most of them with a surprise, and one that is asked f
 
 test('what everyone has on a day is on them from the start, and isn’t left lying about when they go out', () => {
   for (const [name, worn] of [
-    ['Wings Day', 'wings'],
+    ['Climbing Day', 'climbers'],
     ['Spring Day', 'boots'],
     ['Hook Day', 'hook'],
     ['Jetpack Day', 'jets'],

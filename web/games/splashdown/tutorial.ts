@@ -40,6 +40,7 @@ function sidesWin(s: Settings) {
   const wins = infests(s)
     ? 'The side that has everyone wins, or the bigger one when time runs out.'
     : 'Your side wins if anyone on it is still in at the end.';
+  if (s.party === SOLO) return `Everyone starts **alone**. ${wins}`;
   if (s.party !== TOGETHER || !s.fill) return wins;
   return `${wins} With more than **${G.MOST / 2} people**, friends are split into two sides.`;
 }
@@ -97,14 +98,14 @@ const more = (s: Settings): Tutorial['more'] => ({
     'Another of a gun you carry is more water for it.',
     'Every gun is as quick to run with, but the more you carry, the slower you go, by a little.',
     'Whoever goes out leaves what they had, and the water in it, where they fell.',
-    `Wings open when you ${by('press [Space]', 'press [A]', 'tap [Jump]')} in the air, off a cliff or a roof.`,
+    `In climbing boots, ${by('hold [Space]', 'hold [A]', 'hold [Jump]')} and push at a wall or a cliff to go up it.`,
     `Once you are out, ${by('[A] and [D], or a click,', '[Left] and [Right]', 'the arrows at the bottom')} change who you watch.`,
     `Out early? ${by('Press [Space]', 'Press [A]', 'Tap [Gull fry hunt]')} to fly. Collect three helpings of fries together to fill a basket.`,
   ],
 });
 
 function lastStep(s: Settings): Step {
-  if (s.party === SOLO)
+  if (s.party === SOLO && !infests(s))
     return { title: 'Be the last one in', text: `${SOAKS} The last one still in wins.`, picture: SOLE };
   if (infests(s)) return { title: 'Win them all over', text: `${INFESTS} ${sidesWin(s)}`, picture: SIDE };
   return { title: 'Be the last side in', text: `${downed()} ${sidesWin(s)}`, picture: SIDE };
@@ -149,7 +150,7 @@ export function tutorial(s: Settings): Tutorial {
       title: 'Look for rare finds',
       text: lines(
         '**Golden guns** hold twice as much and reload twice as fast. A **raincoat** takes the first of a soaking for',
-        'you, **wings** fly you once from somewhere high, **spring boots** jump over walls, a **radar** shows who is near',
+        'you, **climbing boots** take you up walls and cliffs, **spring boots** jump over walls, a **radar** shows who is near',
         'on your map, and a **sentry** guards wherever you set it down. **Supply drops** always bring a golden gun:',
         'follow the orange smoke, but so will everyone else.',
       ),

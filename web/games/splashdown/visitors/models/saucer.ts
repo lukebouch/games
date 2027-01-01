@@ -411,7 +411,7 @@ export const saucer: Visitor = {
   },
   finds: [
     [X + 0.1, DECK, Z + 0.4, ['goldRifle', 'goldMachine', 'goldSniper']],
-    [X, 0, Z - 4, ['jets', 'wings']],
+    [X, 0, Z - 4, ['jets', 'climbers']],
     [8.9, 1.06, 0.2, ['smock', 'hook']],
     [2.6, 0, 7.4, ['paint', 'grenades']],
   ],

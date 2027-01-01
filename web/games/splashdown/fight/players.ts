@@ -4,7 +4,7 @@ import { startAs, type Fighter } from '../../../engine/match/fighters.ts';
 import { Inbox } from '../../../engine/inbox.ts';
 import { newBody, newWeapon, type Body, type Weapon } from './guns.ts';
 import { CROUCH, ITEM, ZOOM, type Fate } from './messages.ts';
-import { BEHIND, SOLO, ticks, type Gun, type GunSpec } from './numbers.ts';
+import { BEHIND, campColor, SOLO, ticks, type Gun, type GunSpec } from './numbers.ts';
 
 export { ago } from '../../../engine/match/fighters.ts';
 
@@ -37,6 +37,9 @@ export type Player = Fighter & {
   /** In any other match: how often they have been soaked through. */
   downs: number;
 };
+/** What their paint is told as: their side, or the colour of whoever began it, or without sides their own. */
+export const paintOf = (teams: boolean, { team, color }: Pick<Player, 'team' | 'color'>) =>
+  teams ? (campColor(team) ?? team) : color;
 /** Where something stands, and whose it is. */
 export type Bait = { id: number; by: number; x: number; y: number; z: number };
 export type Flying = AnyFlying<Gun, GunSpec>;

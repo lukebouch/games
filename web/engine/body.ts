@@ -28,6 +28,8 @@ export type Body = {
   /** Ticks left for another press of jump to count as the second of a double tap. */
   tap?: number;
   ride?: { car: number; tick: number };
+  /** They have something on their feet to climb walls in, even where the map allows none (World.sheer). */
+  climbers?: true;
   /** How fast they run, as a share of RUN, whatever they carry. Without it, that goes by what they carry. */
   pace?: number;
   x: number;
@@ -180,7 +182,7 @@ export function step(w: World, b: Body, k: K.Control, pace = 1, wings = false, t
   walk(w, b, 0, b.vx * TICK, h, steps);
   walk(w, b, 2, b.vz * TICK, h, steps);
   hem(w, b);
-  const free = !w.sheer && !lift && !ladder && !b.crouch;
+  const free = (!w.sheer || b.climbers) && !lift && !ladder && !b.crouch;
   if (free && k.b & K.JUMP && fwd > 0.3 && facesWall(w, b, dx, dz, k.yaw, h)) {
     b.climb = true;
     b.vy = G.CLIMB;

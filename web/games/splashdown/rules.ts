@@ -33,10 +33,9 @@ export const SETTINGS = {
     label: 'Game mode',
     value: LAST,
     options: [
-      [LAST, 'Last side in'],
+      [LAST, 'Last in wins'],
       [INFEST, 'Infestation'],
     ],
-    when: { party: [TOGETHER, SIDES] },
   },
   minutes: {
     label: 'Match length',
@@ -79,8 +78,10 @@ export const SETTINGS = {
 } satisfies Record<string, Setting>;
 export type Settings = Record<keyof typeof SETTINGS, number>;
 export const defaults = () => defaultsOf(SETTINGS) as Settings;
-/** Whether whoever is soaked through gets up again on the side that did it, rather than going out. It takes sides. */
-export const infests = (s: Settings) => s.mode === INFEST && s.party !== SOLO;
+/** Whether whoever is soaked through gets up again on the side that did it, rather than going out. */
+export const infests = (s: Settings) => s.mode === INFEST;
+/** Whether anyone can have others on their side: with every man standing, only as an infestation spreads. */
+export const hasSides = (s: Pick<Settings, 'party' | 'mode'>) => s.party !== SOLO || s.mode === INFEST;
 
 /** How much of a match goes by before the ring starts to close, at the least: time to land and look around. */
 export const QUIET = 0.3;
@@ -114,7 +115,7 @@ export const INFO: GameInfo = {
     'It is a water fight: every hit soaks you a bit more, you dry off when you are left alone for a few seconds, and',
     'once you are soaked through you are out. A raincoat takes the first of it. You land with a Squirter and little',
     'water, so look for more: carry up to three water guns, fill them by standing in any water or from a jug anywhere',
-    'else, and find golden guns, wings, a jetpack or a grappling hook. Take a boat, a buggy, a zip line or a submarine',
+    'else, and find golden guns, climbing boots, a jetpack or a grappling hook. Take a boat, a buggy, a zip line or a submarine',
     'to get about, dive to sunken ruins, open treasure chests, go fishing, and mind the bears. No two days there are',
     'the same: the weather, the season, the visitors and what lies where all change, and once in a while a great wave',
     'comes in. The ring closes in stages, so keep inside the next one. One life each, with friends on one side against',

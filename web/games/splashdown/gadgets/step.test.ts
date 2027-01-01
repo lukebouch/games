@@ -231,7 +231,7 @@ test('the same controls come out the same from any view of it, as a browser carr
     { hook: true },
     { jets: true },
     { jets: true, hook: true, fins: true },
-    { jets: true, wings: true },
+    { jets: true, climbers: true },
   ] as Partial<Jumper>[]) {
     let b = put(4, 3, 0, extra);
     let a = structuredClone(b);

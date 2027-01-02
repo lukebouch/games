@@ -16,6 +16,7 @@ import type { Talk, Voice } from './voice.ts';
 import { openVoiceTest } from './voicetest.tsx';
 import { CastTv } from './tv.tsx';
 import { GameCode } from './unlock.tsx';
+import { Results } from './Results.tsx';
 import { Journal } from './match.tsx';
 import { mayChange, type In } from './choices.ts';
 import { GameSettings, openRoomSettings } from './settings.tsx';
@@ -49,6 +50,7 @@ export function Party({ s, room, v }: In & { v: Voice }) {
       {!s.spectating && <HomeTip />}
       <button id="roomfold" aria-expanded={open} aria-controls="party-room" onClick={() => setOpen(!open)}>
         {`Room · ${n} ${n === 1 ? 'player' : 'players'}`}
+        {room.results && ` · ${room.results.length} ${room.results.length === 1 ? 'result' : 'results'}`}
         <span aria-hidden="true">{open ? '▴' : '▾'}</span>
       </button>
       <div id="party-room" class={open || s.isTv ? 'open' : ''}>
@@ -71,6 +73,7 @@ export function Party({ s, room, v }: In & { v: Voice }) {
           <button id="openroom" aria-haspopup="dialog" onClick={openRoomSettings}>
             Room settings
           </button>
+          {room.results && <Results key={s.code} results={room.results} />}
           {/* During a call it would take the microphone from it on an iPhone. */}
           {!s.spectating && !v.on && (
             <button id="testvoice" aria-haspopup="dialog" onClick={openVoiceTest}>

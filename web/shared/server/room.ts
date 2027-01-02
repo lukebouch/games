@@ -37,6 +37,7 @@ import { restorePlayers, savePlayers, shownPlayers, welcome, type Player, type S
 import { CANCELLED, MOST_REFUSED, REFUSED } from './limits.ts';
 import { errorOf, quiet, type Log } from './log.ts';
 import { Reports } from './reports.ts';
+import { Results } from './results.ts';
 import { MatchViews } from './views.ts';
 
 export type { Player, SavedRoom } from './player.ts';
@@ -118,6 +119,7 @@ export class Room {
   /** The ticks the match started and finished on. */
   private began = 0;
   private finished = 0;
+  private readonly results = new Results();
   private views: MatchViews | null = null;
   private reports = new Reports();
   /** The last match's journal, if it kept one. */
@@ -713,6 +715,7 @@ export class Room {
       this.next = this.playlist.next();
       this.countdown = BETWEEN_MATCHES / TICK;
     }
+    this.results.finish(this);
     this.write();
   }
 
@@ -786,7 +789,7 @@ export class Room {
       matches: this.matches,
       ...(this.setBy && { setBy: this.setBy }),
       ...(this.unlocked.length && { unlocked: this.unlocked }),
-      result: this.match?.result ?? null,
+      ...this.results.view(this.match),
       music: this.music.cues,
       clock: this.music.now(),
       players: shownPlayers(this.players),

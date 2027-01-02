@@ -1436,7 +1436,8 @@ body:not([data-phase='setup']) #setup {
     grid-column: 1/-1;
     justify-self: center;
   }
-  #openroom {
+  #openroom:not(:has(+ #past)),
+  #past ~ #testvoice {
     grid-column: 1/-1;
   }
   #invite button:where(:not(#invite-card *)) {

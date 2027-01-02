@@ -206,6 +206,7 @@ export const INACTIVE = 4003;
 export const REMOVED = 4005;
 /** How long what one browser says to another to set up a call can be. */
 export const MAX_SIGNAL = 12_000;
+export type RoomResult = { match: number; game: string; result: string; seconds: number };
 /** Sent whenever anything in it changes. `matches` counts those started. */
 export type RoomView = {
   phase: Phase;
@@ -218,6 +219,8 @@ export type RoomView = {
   spectators: number;
   matches: number;
   result: string | null;
+  /** Latest finishes first. Only in the lobby of an ordinary invite room, until the room closes or restarts. */
+  results?: RoomResult[];
   music: Cue[];
   clock: number;
   /** Who has a seat in the match, while there is one. Anyone else in the room only watches it. */

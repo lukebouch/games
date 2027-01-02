@@ -5,6 +5,9 @@ import { Kit } from '../../engine/kit.ts';
 import { freight } from '../../engine/land.ts';
 import { buildLevel } from './level.ts';
 import { MAPS } from './maps/index.ts';
+import { shot, stepBall } from './physics.ts';
+import { EYE, RIFLE } from './rules.ts';
+import { worldNamed } from './testing.ts';
 import { random } from '../../shared/music.ts';
 
 const valley = MAPS.find(m => m.level.surroundings?.base === 'valley')!.level.surroundings!;
@@ -318,4 +321,17 @@ test('falling water hushes on without a break to anyone within earshot, and stop
   for (let i = 1; i < near.length; i++) assert.ok(near[i].t - near[i - 1].t < 3);
   assert.ok(near.every(h => h.side === undefined && h.z === -10));
   assert.deepEqual(listen(new Ambience(w, random(2)), 1, true, { ...ear, z: 30 }), []);
+});
+
+test('a rifle shot from either end of the promenade rings the bee in Skyline Gardens', () => {
+  const w = worldNamed('Skyline Gardens');
+  for (const z of [-24, 24]) {
+    const b = shot(0, EYE, z, z < 0 ? Math.PI : 0, Math.atan2(16 - EYE, 24), 1, 1, RIFLE);
+    let hit;
+    do hit = stepBall(w, b);
+    while (!hit);
+    assert.ok(hit !== 'gone');
+    const heard = new Ambience(w, random(7)).ring([hit.x, hit.y, hit.z], 1);
+    assert.equal(heard?.voice, 'bell');
+  }
 });

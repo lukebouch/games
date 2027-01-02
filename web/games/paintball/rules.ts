@@ -28,6 +28,7 @@ export const MAP_NAMES = [
   'Blast Off',
   'Deep Freeze',
   'Soundcheck',
+  'Skyline Gardens',
 ];
 /** Which of them are for large teams. */
 export const LARGE = [3, 4, 5, 6, 8, 9];

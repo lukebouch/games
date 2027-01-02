@@ -2,7 +2,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { MAPS as ISLANDS } from '../games/splashdown/maps.ts';
 import { FILES } from '../games/paintball/maps/files.ts';
-import { canPlay, LARGE, MAP_NAMES, TEAM_BATTLE } from '../games/paintball/rules.ts';
+import { LARGE, MAP_NAMES } from '../games/paintball/rules.ts';
 import {
   create,
   drawn,
@@ -20,6 +20,7 @@ import {
   watch,
   type Guest,
 } from './kit.ts';
+import { chooseMap } from './paintball-map.ts';
 
 const GAME = /\/assets\/boom-party-.*\.js$/;
 /** Holds up a game's files until told to let them through. */
@@ -344,19 +345,6 @@ test('Splashdown’s instruments wait until the island is in', async ({ visit })
   await drawn(g);
   await expect.poll(() => got.length).toBeGreaterThan(0);
 });
-
-/** Steps the settings' pictures of the maps round to this one, the shorter way. */
-async function chooseMap(g: Guest, name: string) {
-  const all = ['Surprise me', ...MAP_NAMES.filter((_, i) => canPlay(i, TEAM_BATTLE))];
-  const shown = g.page.locator('#showcase h3');
-  const from = all.indexOf((await shown.textContent())!);
-  const to = all.indexOf(name);
-  const ahead = (to - from + all.length) % all.length;
-  const arrow = g.page.getByRole('button', { name: ahead <= all.length / 2 ? 'Next map' : 'Previous map' });
-  for (let i = from; i !== to; i = (i + (ahead <= all.length / 2 ? 1 : -1) + all.length) % all.length)
-    await hit(g, arrow);
-  await expect(shown).toHaveText(name);
-}
 
 test('a paintball match fetches the level of its map with the field, and no other', async ({ visit }) => {
   const host = await visit('Host');

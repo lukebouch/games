@@ -116,7 +116,7 @@ function beach(g: G) {
 }
 
 /** Keep the island props beyond the banks, including when upright on a phone. */
-function free(h: Hole, x: number, y: number, r: number) {
+export function free(h: Hole, x: number, y: number, r: number) {
   return h.route.slice(1).every((p, i) => {
     const a = h.route[i],
       dx = p.x - a.x,

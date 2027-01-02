@@ -2,8 +2,14 @@ import { defineGame } from '../../kit/game.ts';
 import { defaultsOf, type GameInfo, type Setting } from '../../shared/protocol.ts';
 import type { Input } from './input.ts';
 import type { Ball } from './roll.ts';
+import { COURSES } from './courses.ts';
 
 export const SETTINGS = {
+  course: {
+    label: 'Course',
+    value: 0,
+    options: COURSES.map((c, i) => [i, c.name] as const),
+  },
   holes: {
     label: 'Holes',
     value: 6,
@@ -51,7 +57,7 @@ export const INFO: GameInfo = {
   players: [1, 8],
   tagline: 'Mini golf by the sea. Everyone putts at once.',
   about:
-    'Tap a spot or drag back and release. Bank off the edges, skip through the blue tunnels and watch for sand. Balls pass through each other. Six shots per hole. An unfinished hole scores seven. Fewest strokes wins.',
+    'Play Sunny Shoals by day or Lantern Bay after dark. Tap a spot or drag back and release. Bank off the edges, skip through the blue tunnels and watch for sand. Balls pass through each other. Six shots per hole. An unfinished hole scores seven. Fewest strokes wins.',
 };
 export const NAMES = ['Skipper', 'Coral', 'Sailor', 'Shelly', 'Sprat', 'Pearl', 'Sunny', 'Diver'];
 export type Player = {

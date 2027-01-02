@@ -1,4 +1,5 @@
-import { HOLES, LIMIT, MISS } from './course.ts';
+import { courseOf } from './courses.ts';
+import { LIMIT, MISS } from './course.ts';
 import { nameOf } from './names.ts';
 import type { Input, Player, Settings, View } from './rules.ts';
 import { resting, type Shot } from './roll.ts';
@@ -8,6 +9,7 @@ import { ranked } from '../../kit/match/standings.ts';
 import { COLORS } from '../../shared/protocol.ts';
 
 export function panels(ctx: Context<Settings, Input>, open: () => void) {
+  const course = courseOf(ctx.settings);
   const round = el('b'),
     place = el('strong'),
     par = el('span');
@@ -36,9 +38,9 @@ export function panels(ctx: Context<Settings, Input>, open: () => void) {
   function scores(v: View) {
     const row = (...items: HTMLElement[]) => el('div', 'pc-row', ...items);
     const last = v.hole === ctx.settings.holes - 1;
-    const title = last ? 'Final scorecard' : `Up next · ${HOLES[v.hole + 1].name}`;
+    const title = last ? 'Final scorecard' : `Up next · ${course.holes[v.hole + 1].name}`;
     const rows = ranked(v.players, s => -s.score);
-    const holes = HOLES.slice(0, v.hole + 1);
+    const holes = course.holes.slice(0, v.hole + 1);
     card.replaceChildren(
       el('h2', '', title),
       row(el('b', '', 'Hole'), ...holes.map((_, i) => el('span', '', String(i + 1))), el('strong', '', 'All')),
@@ -56,7 +58,7 @@ export function panels(ctx: Context<Settings, Input>, open: () => void) {
   return {
     extent,
     view(v: View, me: Player | undefined) {
-      const h = HOLES[v.hole];
+      const h = course.holes[v.hole];
       text(round, `${v.hole + 1} / ${ctx.settings.holes}`);
       text(place, h.name);
       text(par, 'Par ' + h.par);

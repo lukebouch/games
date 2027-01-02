@@ -2,7 +2,9 @@
 import { COLORS } from '../../shared/protocol.ts';
 import { ranked } from '../../kit/match/standings.ts';
 import { box, CREAM, disc, ellipse, INK, line, scatter, SUN, type G } from './brush.ts';
-import { H, HOLES, MISS, W, type Hole } from './course.ts';
+import type { Course } from './courses.ts';
+import { nightSky } from './lanterns.ts';
+import { H, MISS, W, type Hole } from './course.ts';
 import { green, flag } from './green.ts';
 import { beacon, skiff } from './harbor.ts';
 import type { Player } from './rules.ts';
@@ -48,19 +50,19 @@ function coast(g: G, w: number) {
 }
 
 /** Each column is the green that was played. Keep its flag upright. */
-function miniature(g: G, hole: Hole, i: number, x: number) {
+function miniature(g: G, hole: Hole, i: number, x: number, night: boolean) {
   g.save();
   g.translate(x, 241);
   g.rotate(Math.PI / 2);
   g.scale(0.12, 0.12);
   g.translate(-W / 2, -H / 2);
-  green(g, hole, true);
+  green(g, hole, true, night);
   flag(g, hole, true, i + 1, 0);
   g.restore();
 }
 
-export function postcard(players: Player[], name: (id: number) => string) {
-  const holes = HOLES.slice(0, players[0].card.length);
+export function postcard(players: Player[], name: (id: number) => string, course: Course) {
+  const holes = course.holes.slice(0, players[0].card.length);
   const par = holes.reduce((sum, h) => sum + h.par, 0);
   const w = 546 + holes.length * 74;
   const row = 55,
@@ -87,7 +89,8 @@ export function postcard(players: Player[], name: (id: number) => string) {
   g.beginPath();
   g.roundRect(18, 18, w - 36, 323, 23);
   g.clip();
-  coast(g, w);
+  if (course.night) nightSky(g, w);
+  else coast(g, w);
   g.font = '400 68px ' + display;
   g.textBaseline = 'middle';
   g.lineJoin = 'round';
@@ -98,9 +101,10 @@ export function postcard(players: Player[], name: (id: number) => string) {
   g.fillText('Putter Cove', 62, 84);
   box(g, 63, 133, 287, 43, 22, INK);
   print(holes.length + ' holes  ·  Par ' + par, 206, 155, 24, CREAM);
+  if (course.night) print(course.name, 85, 197, 24, CREAM, 190, true);
   const col = (i: number) => 328 + i * 74;
   holes.forEach((hole, i) => {
-    miniature(g, hole, i, col(i));
+    miniature(g, hole, i, col(i), course.night);
     print(i + 1, col(i), 319, 22, CREAM);
   });
   print('Hole', 55, 319, 22, CREAM, 125, true);
@@ -126,7 +130,7 @@ export function postcard(players: Player[], name: (id: number) => string) {
       print(n, x, cy, 24, good ? CREAM : n === MISS ? '#af3224' : INK);
     });
     print(p.score, w - 147, cy, 28);
-    print(relative(p), w - 68, cy, 23);
+    print(relative(p, holes), w - 68, cy, 23);
   });
   print('Under par', 79, bottom + 37, 20, '#0c7962', 161, true);
   disc(g, 55, bottom + 36, 12, '#0c7962');

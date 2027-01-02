@@ -26,7 +26,7 @@ type Pair = [number, number];
 type Round = [number, number, number];
 const disc = ([x, y, r]: Round): Disc => ({ x, y, r });
 const point = ([x, y]: Pair): Point => ({ x, y });
-function hole(
+export function hole(
   name: string,
   par: number,
   width: number,

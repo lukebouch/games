@@ -71,7 +71,7 @@ function star(g: G, x: number, y: number) {
   g.restore();
 }
 
-export function green(g: G, h: Hole, turned: boolean) {
+export function green(g: G, h: Hole, turned: boolean, night = false) {
   const p = ribbon(h);
   const band = (extra: number, fill: string, z = 0) => {
     g.save();
@@ -82,25 +82,26 @@ export function green(g: G, h: Hole, turned: boolean) {
     g.stroke(p);
     g.restore();
   };
-  band(36, '#99fcd445', 4);
-  band(22, '#ccfff297', 5);
-  band(18, '#0a617a', 9);
-  band(16, '#944032', 7);
-  band(16, INK);
-  band(13, '#f7a45c');
-  band(10, '#ffdfa1');
-  band(4, '#ab6136');
-  band(1, '#316348');
-  band(0, '#368852');
+  band(36, night ? '#6a45ff26' : '#99fcd445', 4);
+  band(22, night ? '#9cefff48' : '#ccfff297', 5);
+  band(18, night ? '#17193c' : '#0a617a', 9);
+  band(16, night ? '#752d50' : '#944032', 7);
+  band(16, night ? '#211d3f' : INK);
+  band(13, night ? '#ff8e6d' : '#f7a45c');
+  band(10, night ? '#ffe091' : '#ffdfa1');
+  band(4, night ? '#a94366' : '#ab6136');
+  band(1, night ? '#1e3752' : '#316348');
+  band(0, night ? '#1d6972' : '#368852');
 
   g.save();
   g.clip(turf(h));
   const grass = g.createLinearGradient(0, 5, 145, H);
-  grass.addColorStop(0, '#84ce65');
-  grass.addColorStop(1, '#48af6b');
+  grass.addColorStop(0, night ? '#49c9a2' : '#84ce65');
+  grass.addColorStop(1, night ? '#128487' : '#48af6b');
   g.fillStyle = grass;
   g.fillRect(0, 0, W, H);
-  for (let x = -H; x < W; x += 108) shape(g, '#eeff9140', x, 0, x + 54, 0, x + 54 + H, H, x + H, H);
+  for (let x = -H; x < W; x += 108)
+    shape(g, night ? '#98ffce32' : '#eeff9140', x, 0, x + 54, 0, x + 54 + H, H, x + H, H);
   const rnd = scatter(h.tee.x);
   for (let i = 0; i < 1000; i++) {
     const x = rnd() * W,

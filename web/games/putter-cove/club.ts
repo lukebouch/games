@@ -5,7 +5,8 @@ import { actions, button, stick } from '../../kit/input/actions.ts';
 import { onLeave } from '../../kit/input/guard.ts';
 import { pointIn } from '../../kit/input/pointer.ts';
 import { clamp, turn } from '../../kit/math.ts';
-import { HOLES, LIMIT, type Point } from './course.ts';
+import { courseOf } from './courses.ts';
+import { LIMIT, type Point } from './course.ts';
 import { aimAt, resting, type Shot } from './roll.ts';
 
 type Drag = Point & { id: number; pulled: boolean };
@@ -33,7 +34,7 @@ export function club(ctx: Context<Settings, Input>, cv: HTMLCanvasElement, open:
     drag = undefined;
     pending = false;
     if (!me || !v) return;
-    shot = aimAt(me.ball, HOLES[v.hole].cup);
+    shot = aimAt(me.ball, courseOf(ctx.settings).holes[v.hole].cup);
   }
   function send() {
     if (!v || !me || !ready() || shot.power < 0.04) return;

@@ -1,4 +1,6 @@
-import { BALL, HOLES, LIMIT, type Hole, type Point } from './course.ts';
+import type { Course } from './courses.ts';
+import { nightSea } from './lanterns.ts';
+import { BALL, LIMIT, type Hole, type Point } from './course.ts';
 import { CREAM, disc, INK, line, SUN, upright, type G } from './brush.ts';
 import { ball, flag, green } from './green.ts';
 import { sea } from './harbor.ts';
@@ -49,7 +51,7 @@ function splash(g: G, h: Hole, t: number) {
   g.restore();
 }
 
-export function board(stage: Stage, name: (id: number) => string) {
+export function board(stage: Stage, name: (id: number) => string, course: Course) {
   const drops = new Map<number, number>();
   let last: Shot | undefined;
   let path: ReturnType<typeof trail> | undefined;
@@ -68,11 +70,12 @@ export function board(stage: Stage, name: (id: number) => string) {
       now: number,
     ) {
       const { w, h, g } = stage;
-      const hole = HOLES[v.hole],
+      const hole = course.holes[v.hole],
         turned = camera.turned;
       stage.still(String(v.hole), camera, base => {
-        sea(base, w, h, camera, hole);
-        green(base, hole, turned);
+        const water = course.night ? nightSea : sea;
+        water(base, w, h, camera, hole);
+        green(base, hole, turned, course.night);
       });
       camera.apply(g);
       const time = still() ? 0 : now;

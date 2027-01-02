@@ -3,6 +3,9 @@ import test from 'node:test';
 import { BALL, HOLES, W, H, type Hole } from './course.ts';
 import { aimAt, ballAt, move, putt, resting, inside, type Ball } from './roll.ts';
 import { trail } from './preview.ts';
+import { COURSES } from './courses.ts';
+
+const greens = COURSES.flatMap(c => c.holes);
 
 test('the guide shows a direction, the first bank or the whole putt without moving the ball', () => {
   for (const h of [HOLES[1], HOLES[3]]) {
@@ -27,9 +30,9 @@ function finish(h: Hole, b: Ball) {
   assert.ok(n < 360);
 }
 
-test('all nine tees, cups and tunnel mouths are on the green with room for the ball', () => {
+test('all tees, cups and tunnel mouths are on the green with room for the ball', () => {
   assert.equal(HOLES.length, 9);
-  for (const h of HOLES) {
+  for (const h of greens) {
     for (const p of h.route) {
       assert.ok(p.x >= h.width / 2 && p.x <= W - h.width / 2, h.name);
       assert.ok(p.y >= h.width / 2 && p.y <= H - h.width / 2, h.name);
@@ -59,8 +62,21 @@ test('the cup lets an overhit ball roll over the lip', () => {
   assert.ok(!b.in);
 });
 
+test('a ball can pass around every buoy with a full simulation step to spare', () => {
+  for (const h of greens) {
+    for (const buoy of h.buoys) {
+      // A full putt moves just under 3.4 units in a quarter tick.
+      const r = BALL + buoy.r + 4;
+      for (let i = 0; i < 96; i++) {
+        const a = (i * Math.PI) / 48;
+        assert.ok(inside(h, { x: buoy.x + r * Math.cos(a), y: buoy.y + r * Math.sin(a) }), h.name);
+      }
+    }
+  }
+});
+
 test('every direction at full power stays inside the bank and eventually stops', () => {
-  for (const h of HOLES)
+  for (const h of greens)
     for (let i = 0; i < 48; i++) {
       const b = ballAt(h.tee);
       putt(b, { angle: (i * Math.PI) / 24, power: 1 });

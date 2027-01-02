@@ -2,6 +2,7 @@
 export const SHELF = [
   'paintball',
   'splashdown',
+  'last-wizard-standing',
   'putter-cove',
   'moving-day',
   'boom-party',

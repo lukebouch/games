@@ -45,6 +45,7 @@ const shows: Record<string, string> = {
   'doodle-dash': 'Doodle Dash',
   'button-bonk': 'Button Bonk',
   'tanks-rebirth': 'Tabletop Live',
+  'last-wizard-standing': 'Battle report',
 };
 const ink = (p: Entry) => (typeof p.color === 'string' ? p.color : COLORS[p.color]);
 

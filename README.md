@@ -378,6 +378,19 @@ Blocky inmates work their way out of prison: farm, mine and smelt for money, buy
 - Trades and inventory moves are a one-off number in the controls (`deal`), used only when a control is new: a repeated one must not trade again.
 - Prices, yields and times are in `items.ts`; the map, the crosshair's ray (`aim`) and pathfinding in `level.ts`. Each browser moves inmates ahead of the server (`predict.ts`), so anything that moves one belongs in `physics.ts`.
 
+## Last Wizard Standing
+
+<img src="web/games/last-wizard-standing/icon.svg" width="64" height="64" alt="">
+
+A first-person battle of six against six between two of five peoples: gnomes, ghouls, elves, dwarfs and goblins. Each side has three wizards, a warrior, a hunter and an assassin. Soldiers come back, and wizards don't. Bring down all three enemy wizards, or have one of yours hold the enemy Wellspring.
+
+- WASD or arrows run, the mouse looks, Space jumps, left click attacks (hold it to charge), right click is the class's second skill, 1 to 3 choose who to come back as, and Tab shows the scores. It needs a mouse and keyboard: on a phone or tablet a robot fights and its player watches.
+- Up to 12 people. They are shared out evenly and given a class by chance, and robots fill every other place. One fights for anyone who is away or silent for 20 seconds.
+- The host chooses the map, or leaves it to chance, and how good the robots are. A chosen or dealt map is fetched while the room waits (`ahead` in `match.ts`).
+- The game was made on its own, in plain scripts, and is in `play/` as it came, with its own three.js, fonts, music and baked light. It isn't formatted or linted. Both halves run its rules from there: the server through `engine.ts`, and browsers in a frame that `screen.ts` opens in the stage.
+- `fair.ts` is the rules with people's controls in them. It puts everyone back where a player saw them while that player strikes or shoots, for up to 0.3 seconds.
+- `play/code/mirror.js` is a browser's own copy of the battle, which runs its own player ahead of the server. It expects rows of changes, and `feed.ts` makes those from the room's views.
+
 ## Tanks Rebirth
 
 <img src="web/games/tanks-rebirth/icon.svg" width="64" height="64" alt="">

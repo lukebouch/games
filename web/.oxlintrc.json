@@ -17,6 +17,7 @@
     "unicorn/no-useless-spread": "off",
     "unicorn/prefer-string-starts-ends-with": "off"
   },
+  "ignorePatterns": ["games/last-wizard-standing/play"],
   "overrides": [
     { "files": ["shared/client/voice.ts"], "rules": { "unicorn/no-thenable": "off" } },
     { "files": ["scripts/splashdown-island/*.mjs"], "rules": { "max-lines": "off" } },

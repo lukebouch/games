@@ -4,16 +4,13 @@ import type { Body } from '../../../engine/screen/bodies.ts';
 import { GLOW } from '../../../engine/screen/lights.ts';
 import type { Fallen } from '../../../engine/screen/shoulder.ts';
 import { gunOf, type PlayerView } from '../fight/messages.ts';
-import { SOLO } from '../fight/numbers.ts';
 import type { Hang } from './given.ts';
-import { colorOf } from './look.ts';
+import { badgeOf, colorOf } from './look.ts';
 import { POSE, fighter, type Pose } from './models.ts';
 import type { Play } from './play.ts';
 
 /** How high their chest is over their feet. */
 const CHEST = 1.25;
-/** How far forward they lie on wings, along the way they go, in radians. */
-const GLIDE = -0.95;
 /** How far down crouching takes what they wear. */
 const SQUAT = 0.45;
 /** How far round somebody any of them may be seen, in metres. */
@@ -61,11 +58,7 @@ export class Figures {
   /** Goes to where they are, the way up they are. On their own feet that is `down` lower. */
   private stand(d: Body, hang: Hang | null, down = 0) {
     const r = this.play.field.things.rig.reset();
-    if (!hang)
-      return r
-        .move(d.x, d.y - down, d.z)
-        .ry(d.yaw)
-        .rx(this.pose.wings ? GLIDE : 0);
+    if (!hang) return r.move(d.x, d.y - down, d.z).ry(d.yaw);
     return r
       .move(d.x, d.y + (hang.up ?? CHEST), d.z)
       .ry(hang.swim ? d.yaw : hang.yaw)
@@ -79,7 +72,7 @@ export class Figures {
     const { isle } = this.play;
     const f = d.out >= 0 ? 0 : d.f;
     pose.c = colorOf(p);
-    pose.team = p.team;
+    pose.team = badgeOf(p);
     pose.wear = isle.dress(p.id);
     pose.stride = d.stride;
     pose.pace = d.pace;
@@ -91,7 +84,6 @@ export class Figures {
     pose.kick = d.kick;
     pose.out = d.out;
     pose.gun = gunOf(d.f);
-    pose.wings = isle.wings(p.id);
   }
   /** Has them hold on, sit or swim as the way they go asks. */
   private bend(d: Body, hang: Hang | null) {
@@ -117,7 +109,7 @@ export class Figures {
     field.light(x, y + 1, z, this.light);
     things.light = this.light;
     lying.c = colorOf(who);
-    lying.team = who?.team ?? SOLO;
+    lying.team = badgeOf(who);
     lying.wear = isle.dress(id);
     lying.crouch = crouch;
     lying.pitch = pitch;

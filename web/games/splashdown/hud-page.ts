@@ -108,7 +108,7 @@ async function put(s: Scene) {
     await document.fonts.ready;
     return;
   }
-  const players = everyone(!!s.solo);
+  const players = everyone(!!s.solo, !!(s.v as { camps?: unknown } | undefined)?.camps);
   if (s.end && s.solo) finish(players, !!s.robots);
   const v = viewOf(s, players);
   const own = { ack: 0, ...(s.own as object) } as K.Own;
@@ -125,7 +125,7 @@ async function put(s: Scene) {
   notes(hud, s);
   if (s.touch) stage.append(...buttons());
   if (s.menu) pause(stage, signal, s);
-  if (s.map) await chart(hud, s);
+  if (s.map || s.mini) await chart(hud, s);
   if (s.options) (document.getElementById('options') as HTMLDialogElement).showModal();
   await document.fonts.ready;
 }
@@ -144,12 +144,12 @@ function page(s: Scene) {
   stage.append(box);
   return stage;
 }
-const everyone = (solo: boolean) =>
+const everyone = (solo: boolean, camps = false) =>
   NAMES.map((n, i) => ({
     id: i ? -i : 1,
     ...(i ? { bot: n } : {}),
     color: i % 8,
-    team: solo ? -1 : i % 2,
+    team: solo ? (camps ? 2 + (i % 2) * 3 : -1) : i % 2,
     splats: 9 - (i >> 1),
     ...(i > 8 ? { out: 1 as const } : {}),
     f: i > 12 ? 0 : K.ALIVE,
@@ -222,7 +222,7 @@ const stateOf = (s: Scene, v: K.View, own: K.Own) =>
     lesson: null,
     total: 720,
     together: false,
-    infests: false,
+    infects: false,
     status: '11 left · The ring closes in 0:52',
     spare: 62,
     carried: carried(s),
@@ -346,7 +346,7 @@ function pause(stage: HTMLElement, signal: AbortSignal, s: Scene) {
   });
 }
 async function chart(hud: Hud, s: Scene) {
-  const map = new Minimap(hud.root);
+  const map = new Minimap(hud.root, s.mini ? 'sd-minimap' : undefined);
   const w = world(s.day ?? 3);
   const spot = (x: number, z: number, c: string, kind = 'spot', name?: string) => ({ x, z, c, kind, name }) as never;
   const f = {
@@ -364,6 +364,7 @@ async function chart(hud: Hud, s: Scene) {
     ],
     ring: { x: 0, z: 0, r: 190 },
     next: { x: -30, z: 20, r: 95 },
+    ...(s.mini ? { near: { x: -40, z: 20, r: 110 } } : {}),
     ...(s.aim
       ? {
           aim: {

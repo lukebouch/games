@@ -3,7 +3,7 @@ import type { Kind as Find } from '../../../gear.ts';
 import { out, type Toy, type Works } from '../../toy.ts';
 
 /** What is worth good shooting. */
-export const GOOD: readonly Find[] = ['boots', 'wings', 'smock', 'radar', 'hook', 'jets', 'sniper', 'sentry'];
+export const GOOD: readonly Find[] = ['boots', 'climbers', 'smock', 'radar', 'hook', 'jets', 'sniper', 'sentry'];
 export const SMALL: readonly Find[] = ['paint', 'grenades', 'paint'];
 
 /**

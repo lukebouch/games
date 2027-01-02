@@ -323,7 +323,7 @@ export const balloons: Visitor = {
   },
   finds: [
     [PX, DECK + 0.16, PZ - 0.2, ['goldRifle', 'goldMachine', 'goldSniper']],
-    [BX + 1.2, 0.03, BZ, ['wings', 'jets']],
+    [BX + 1.2, 0.03, BZ, ['climbers', 'jets']],
     [8.6, 0.9, -3.1, ['smock', 'grenades']],
     [PX, 0, PZ + 0.4, ['paint', 'machine']],
   ],

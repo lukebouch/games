@@ -4,7 +4,8 @@ import { HOT } from '../../../engine/shading.ts';
 import { still } from '../../../kit/canvas/motion.ts';
 import { grenade } from '../gear-models.ts';
 import { gunModel } from '../guns.ts';
-import { SENTRY_ARC } from '../rules.ts';
+import { iceModel } from '../ice-model.ts';
+import { FREEZE_TAG, SENTRY_ARC, THAW } from '../rules.ts';
 import type { Play } from './play.ts';
 import { crab, SANDCASTLE } from './sandcastle.ts';
 import { sentrySpot } from './sentry-spot.ts';
@@ -30,6 +31,15 @@ export class Things {
       if (typeof at !== 'string') kits.drawGuide(at, input.yaw, SENTRY_ARC);
     }
     field.things.light = air;
+    if (match.view.mode === FREEZE_TAG) {
+      for (const { ice, team } of match.view.players) {
+        if (!ice) continue;
+        const [x, y, z] = ice.p;
+        if (!field.inView(x, y + 1, z, 1.7)) continue;
+        const eye = field.cam.position;
+        iceModel(field.things.rig.reset().move(x, y, z), team, Math.atan2(eye.x - x, eye.z - z), ice.warm / THAW);
+      }
+    }
     if (match.world.name === SANDCASTLE) {
       const calm = still();
       for (const mark of match.world.marks ?? []) {

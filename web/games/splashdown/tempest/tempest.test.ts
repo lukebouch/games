@@ -211,7 +211,7 @@ test('it takes up what lies about and lets every bit of it fall somewhere else, 
     Object.assign(far, { x: f.x + (f.x > 0 ? -d : d), z: f.z });
   stand(it, 200, 200);
   m.finds.loot.fill(0);
-  m.finds.dropped = ['rifle', 'smock', 'wings'].map((kind, i) => ({
+  m.finds.dropped = ['rifle', 'smock', 'climbers'].map((kind, i) => ({
     id: 900 + i,
     kind,
     p: [f.x + i, y, f.z],

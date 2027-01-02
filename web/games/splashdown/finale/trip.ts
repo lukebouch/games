@@ -8,7 +8,6 @@ type Place = { name: string; x: number; z: number; r: number };
 const WAYS = {
   balloon: 'went up in a balloon',
   ride: 'rode the Comet',
-  glide: 'flew on wings',
   swim: 'went for a swim',
   drive: 'took something for a drive',
   seat: 'got a lift',
@@ -112,7 +111,7 @@ export type End = {
   gold: number;
   day: string | null;
   /** What sort of day it was, as `sort` has it. */ sky?: string | null;
-  /** Helpings of fries eaten and heads hit as a gull, if they were one. */ gull?: readonly [number, number] | null;
+  /** Helpings of fries eaten as a gull, if they were one. */ gull?: number | null;
 };
 /** One of a few ways to put something. */
 type Say = (...of: string[]) => string;
@@ -145,7 +144,7 @@ export function words(t: Trip, e: End, rnd: () => number): string[] {
   if (e.day || e.sky) lines.push(`It was ${[e.day, e.sky].filter(Boolean).join(', on ')}.`);
   if (e.splats) lines.push(say(`I soaked ${e.splats} of them.`, `Soaked: ${e.splats}. They were very good about it.`));
   lines.push(outcome(e, end, say));
-  if (e.gull) lines.push(asGull(...e.gull));
+  if (typeof e.gull === 'number') lines.push(asGull(e.gull));
   lines.push(say('Wish you were here.', 'See you soon.', 'Same again tomorrow?', 'Water the plants.'));
   return lines;
 }
@@ -170,9 +169,8 @@ function outcome(e: End, end: string, say: Say) {
   return e.fate ? `It ended ${end}.` : say('We nearly had it.', 'So close!');
 }
 /** What they ate and whom they hit. */
-function asGull(fries: number, heads: number) {
+function asGull(fries: number) {
   const ate = fries === 1 ? 'somebody’s fries' : `${fries} helpings of fries`;
-  const whom = heads === 1 ? 'someone' : `${heads} people`;
-  if (!fries) return heads ? `Then I was a seagull, and pooped on ${whom}.` : 'Then I was a seagull.';
-  return `Then I was a seagull, and had ${ate}.${heads ? ` Pooped on ${whom}.` : ''}`;
+  if (!fries) return 'Then I was a seagull.';
+  return `Then I was a seagull, and had ${ate}.`;
 }

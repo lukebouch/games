@@ -16,6 +16,7 @@ import {
   until,
   type Guest,
 } from './kit.ts';
+import { chooseMap } from './paintball-map.ts';
 
 // Wait for the new lighting to draw. The fixture catches shader compiler errors, but WebGL can reject a draw (e.g.
 // sampling an attached texture) with only a warning.
@@ -143,8 +144,7 @@ test('High and Ultra share daylight, and battery saver overrides the saved light
   await create(g);
   await pick(g, 'Paintball');
   await settings(g);
-  await g.page.getByRole('button', { name: 'Previous map' }).click();
-  await expect(g.page.locator('#showcase h3')).toHaveText('Gold Rush Gulch');
+  await chooseMap(g, 'Gold Rush Gulch');
   await start(g);
   const menu = g.page.locator('.pb-menu');
   const box = g.page.locator('#options');
@@ -282,10 +282,7 @@ test('saved Ultra renders Lantern Express at night without fetching daylight', a
   await g.page.evaluate(() => localStorage.setItem('paintball:lighting', '"Ultra"'));
   await pick(g, 'Paintball');
   await settings(g);
-  const previous = g.page.getByRole('button', { name: 'Previous map' });
-  await previous.click();
-  await previous.click();
-  await expect(g.page.locator('#showcase h3')).toHaveText('Lantern Express');
+  await chooseMap(g, 'Lantern Express');
   await g.page.getByRole('combobox', { name: 'Time of day' }).selectOption({ label: 'Night' });
   await start(g);
   await g.page
@@ -362,6 +359,8 @@ test('paintball shows the basics for the device in use, and keeps the rest under
     await expect(more).toHaveAttribute('open');
   };
   await mode('Capture the Flag', 'Capture their flag');
+  await mode('Freeze Tag', 'Thaw a teammate');
+  await expect(page.locator('ol').first()).toContainText('9 seconds');
   await mode('Explore', 'Go underground');
   await mode('Elimination', 'Stay inside the ring');
 

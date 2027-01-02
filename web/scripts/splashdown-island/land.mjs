@@ -11,8 +11,10 @@ import { buildLevel } from '../../games/splashdown/level.ts';
 import { Kit, spin } from '../../engine/kit.ts';
 import { pieceOf } from '../../games/splashdown/pieces/index.ts';
 import { pack } from '../../games/splashdown/pieces/country.ts';
+import { baseOf, bedIn, bridgeBanks, decks } from './props.mjs';
 import { horizon } from './horizon.mjs';
 import { ISLETS, bedCover, seaBed } from './sea.mjs';
+import { winterLine } from '../../games/splashdown/dress/states/castle.ts';
 import { LOOSE as LIGHT } from '../../games/splashdown/visitors/grounds.ts';
 import { GREENS, onGreen } from './greens.ts';
 import { inLane } from './lanes.ts';
@@ -1057,7 +1059,7 @@ for (const s of SITES) {
   if (!retired(s)) pieceOf(s.piece).build(k, s.set);
   k.surface = ground;
   s.parts = k.boxes
-    .filter(b => !b.deco && b.y0 < 2.2 && b.y1 > 0.3)
+    .filter(b => !b.deco && b.y0 < 2.2 && b.y1 > (s.piece === 'graves' ? 0 : 0.3))
     .map(b => {
       const [a, c] = spin(b.x0, b.z0, s.turn);
       const [p, q] = spin(b.x1, b.z1, s.turn);
@@ -2010,7 +2012,8 @@ for (const [c, x, z] of cells()) {
   }
   if (lakeOff[c] < 0) {
     const i = isletIn(x, z);
-    if (i > 0) Y[c] = Math.round(2 * Math.min(LAKE + 5.6, LAKE - 0.4 + i * 0.5));
+    // The cabin and its porch stand on a low, broad crest. The beach drops half a metre at a time to the lake.
+    if (i > 0) Y[c] = Math.round(2 * Math.min(LAKE + 1.6, LAKE - 0.4 + i * 0.5));
     else Y[c] = Math.round(2 * (LAKE - clamp(0.6 - lakeOff[c] * 0.14, 0.6, 1.4)));
     if (Y[c] / 2 < LAKE) wet[c] = LAKE;
   }
@@ -2089,6 +2092,11 @@ for (let t = 0; t < 60; t++) {
     }
   }
   if (!moved) break;
+}
+// Blend the west lip of the cliff houses into the river bank. A metre-wide ridge here traps
+// players between the legs of the railway trestle.
+for (const [c] of cells([-12, 114, -11, 124])) {
+  if (!set[c]) Y[c] = Math.min(Y[c], Math.max(Y[c - 1], Y[c + 1]));
 }
 /** How high whoever goes there is: in the sea they swim. */
 const lie = c => (inland[c] <= 0 ? -2 : Y[c]);
@@ -2939,23 +2947,6 @@ const DIVE = [
   [298, -6, -13, 5, 4.5],
   [305, -6.5, -13, 5, 4.5],
 ];
-/** The floor of whichever cave goes by there. */
-const caveFloor = (x, z) => {
-  let best = 99;
-  let y = 0;
-  for (const { keys } of [...CAVES, { keys: DIVE }]) {
-    const n = near(
-      keys.map(q => [q[0], q[2], q[1]]),
-      x,
-      z,
-    );
-    if (n.off < best) {
-      best = n.off;
-      y = lerp(n.p[2], n.q[2], n.u);
-    }
-  }
-  return Math.round(y * 4) / 4;
-};
 for (const { keys, look, seed: s, vines } of CAVES) {
   for (const q of keys) q[1] ??= Y[cellOf(q[0] + 0.01, q[2] + 0.01)] / 2;
   const line = keys.map(q => [q[0], q[2], q[1], q[3], q[4]]);
@@ -2974,6 +2965,13 @@ for (const { keys, look, seed: s, vines } of CAVES) {
   P('cave', 0, 0, { keys, look, seed: s, ...(vines ? { vines } : {}) }, 0, -Y[cellOf(0.01, 0.01)] / 2);
 }
 P('sea-cave', 0, 0, { keys: DIVE, sea: SEA, seed: 3 }, 0, -floorAt(0, 0));
+// Furnish the dug floor, which steps down a square at a time and can be below the cave's centreline.
+const caves = new Kit({ name: 'Cave floors', w: W, d: D });
+caves.form(0, (x, z) => floorAt(x, z));
+for (const p of green) {
+  if (p.piece === 'cave' || p.piece === 'sea-cave')
+    caves.placed(0, 0, 0, 0, () => pieceOf(p.piece).build(caves, p.set));
+}
 for (const s of SITES) {
   if (s.to) {
     // Measured from its own foot, the way it faces.
@@ -2982,11 +2980,7 @@ for (const s of SITES) {
     for (let i = 0; i < s.turn; i++) [dx, dz] = [dz, -dx];
     s.set = { ...s.set, x: dx, y: floor - (s.deck ?? floorAt(s.x, s.z)), z: dz };
   }
-  const y = s.cave
-    ? caveFloor(s.x, s.z) - floorAt(s.x, s.z)
-    : s.deck === undefined
-      ? s.y
-      : Math.round((s.deck - Y[cellOf(s.x + 0.01, s.z + 0.01)] / 2) * 100) / 100;
+  const y = s.cave ? caves.height(s.x, s.z) - floorAt(s.x, s.z) + (s.piece === 'lantern' ? 0.2 : 0) : s.y;
   const set =
     s.piece !== 'boardwalk-coaster'
       ? s.set
@@ -3008,6 +3002,7 @@ for (const s of SITES) {
     ...(s.turn ? { turn: s.turn } : {}),
     ...(set ? { set } : {}),
     foot: s.foot,
+    deck: s.deck,
   });
 }
 // The wires along the park road, rail where there is a drop beside it, and signs by it.
@@ -3124,7 +3119,8 @@ for (const [r, side, from, to] of [
         piece: 'ivy',
         x: X,
         z: Z,
-        y: 0,
+        // The east and south edges stand on the high side of the drop. Hang the ivy from the cliff top either way.
+        y: Y[c + d] / 2 - Math.min(14, h) - floorAt(X, Z),
         ...(turn ? { turn } : {}),
         set: { w: 3, h: Math.min(14, h), seed: n++ % 40 },
       });
@@ -3169,7 +3165,11 @@ const ARCHES = [
   [246, -80, 14, 9, 0, 'grey'],
 ];
 for (const [x, z, w, h, t, look] of ARCHES) {
-  P('rock-arch', x, z, { w, h, ...(look ? { look } : {}) }, t);
+  const set = { w, h, ...(look ? { look } : {}) };
+  P('rock-arch', x, z, set, t);
+  // w is the opening. Reserve the piers too, so trees and solo starts stay clear of the rock.
+  const [a, b, u, v] = baseOf({ piece: 'rock-arch', turn: t, set });
+  for (const [c] of cells([x + a, z + b, x + u, z + v])) stood[c] = 1;
   stand(x, z, w / 2 + 2);
 }
 for (const [x, z] of SPRINGS)
@@ -3469,12 +3469,13 @@ for (const f of FALLS) {
     'waterfall',
     bx,
     bz,
-    { h: Math.round((f.hi - f.lo) * 2) / 2, w: f.w },
+    { h: Math.round((f.hi - f.lo) * 2) / 2, w: f.w, mist: false },
     f.dir === 's' ? 0 : 3,
     Math.round((f.lo - g) * 100) / 100,
   );
 }
 // Bridges. The covered one stands where the park road goes over the river to town.
+const crossings = [];
 for (const o of over) {
   const { ax, l, X: x, Z: z } = o;
   const covered = Math.hypot(o.x - 35, o.z - 31) < 8;
@@ -3484,15 +3485,18 @@ for (const o of over) {
     const b = (covered ? 8 : o.w + 0.5) / 2 + 1;
     for (const [c] of cells(ax ? [x - a, z - b, x + a, z + b] : [x - b, z - a, x + b, z + a])) stood[c] = 1;
   }
-  P(
-    covered ? 'park-covered-bridge' : 'log-bridge',
-    x,
+  // At Thunder Peaks the road turns south just over the waterfall. Stop the rails before the bend.
+  const bend = x === -151 && z === -156 ? 4 : 0;
+  crossings.push({
+    piece: covered ? 'park-covered-bridge' : 'log-bridge',
+    x: x + bend / 2,
     z,
-    { l, w: covered ? 8 : o.w + 0.5 },
-    ax ? 0 : 1,
-    Math.round((Math.round(o.y * 2) / 2 - Y[cellOf(x + 0.01, z + 0.01)] / 2) * 100) / 100,
-  );
+    set: { l: l - bend, w: covered ? 8 : o.w + 0.5 },
+    ...(ax ? {} : { turn: 1 }),
+    deck: Math.round(o.y * 2) / 2,
+  });
 }
+green.push(...crossings);
 
 {
   // The trestle, over as much of the canyon as the railroad would have to climb down into.
@@ -3790,6 +3794,8 @@ const WIDE = new Map([
     const [ox, oz] = cross ? [0, 0] : [(a + c) / 2 - x, (b + d) / 2 - z];
     const [hw, hl] = cross ? [l, w] : [w, l];
     s.foot = p.foot = [X + ox - hw, Z + oz - hl, X + ox + hw, Z + oz + hl].map(Math.round);
+    // Keep solo spawns and loose craft out of the new site as well.
+    for (const [n] of cells(s.foot)) stood[n] = built[n] = 1;
     s.parts = s.parts.map(q => [q[0] + X - x, q[1] + Z - z, q[2] + X - x, q[3] + Z - z, q[4]]);
     s.x = p.x = X;
     s.z = p.z = Z;
@@ -3800,7 +3806,7 @@ const WIDE = new Map([
     }
     if (s.deck !== undefined) {
       delete s.deck;
-      delete p.y;
+      delete p.deck;
     }
     if (s.flat) {
       const lie = [];
@@ -3978,10 +3984,40 @@ const WIDE = new Map([
     console.log('along the railway', did, 'hollows raised', fillHollows());
     if (did.startsWith('0 ')) break;
   }
+  // Where a bank has been cut through, keep only benches with level ground under both ends.
+  clearOff('on a bank', p => {
+    if (p.piece !== 'bench') return false;
+    const [a, b, u, v] = baseOf(p);
+    return [...cells([p.x + a, p.z + b, p.x + u, p.z + v])].some(([c]) => Y[c] !== Y[cellOf(p.x, p.z)]);
+  });
+  overhead(...winterLine);
+  clearOff('under the winter zip line', p => !under(p.x, p.z, tall(p.piece, p.set)));
+  // A cart leaving the campground cuts across the foot of the bank on its way to the lake.
+  const shortcut = [
+    [-4, -56],
+    [-13, -56],
+    [-22, -58.5],
+    [-26, -60],
+  ];
+  clearOff('on the cart path', (p, r) => near(shortcut, p.x, p.z).off < r + 1.5);
+  // The walks have no walls to keep the undergrowth out.
+  const walks = SITES.filter(s => s.piece === 'plank-walk');
+  clearOff('on the boardwalk', (p, r) => walks.some(s => near(s.set.keys, p.x - s.x, p.z - s.z).off < s.set.w / 2 + r));
+  // The dinosaur's head and the high walks overhang the ground kept clear for their feet.
+  const dino = SITES.find(s => s.piece === 'dinosaur');
+  clearOff(
+    'in the branches',
+    (p, r) =>
+      tall(p.piece, p.set) > 4 &&
+      (near(CANOPY, p.x, p.z).off < r + 1.6 || (p.x < dino.x && p.x > dino.x - 15 && Math.abs(p.z - dino.z) < r + 4)),
+  );
   // Nothing grows on it, or stands so near that a train would brush it, and wires and rails keep off it.
   const offLine = (x, z) => RAIL.near(x, z);
   clearOff('on the line', (p, r) => {
     const n = offLine(p.x, p.z);
+    // Leave the low banks beside a portal clear for anything knocked off the line. Keep the growth up on the hill.
+    if (n.off < 8 + r && RAIL.tunnel(n.at, 4) && !RAIL.tunnel(n.at, -4) && Y[cellOf(p.x, p.z)] / 2 < n.y + 2)
+      return true;
     return n.off < (RAIL.tunnel(n.at) ? 0 : RAIL.station(n.at, n.side) ? 7 : 2.9) + r + (p.piece in TALL ? 1 : 0);
   });
   for (const p of green) {
@@ -4003,16 +4039,18 @@ const WIDE = new Map([
     )
       green.splice(i, 1);
   }
-  // What is left of the mine's own railroad: a siding behind the diner, and the end by the mine.
+  // The mine track now ends before the cut. The engine was moved to a level siding behind the diner.
+  const train = green.find(p => p.piece === 'ore-train');
   for (const p of green) {
-    if (p.piece === 'railroad')
-      p.set = {
-        keys: p.set.keys.filter(([x, z]) => {
-          const X = p.x + x;
-          const Z = p.z + z;
-          return Z < 150 ? X > 4 : Z > 178;
-        }),
-      };
+    if (p.piece !== 'railroad') continue;
+    if (p.z > 150) {
+      p.set.keys = p.set.keys.filter(([, z]) => p.z + z > 191);
+    } else {
+      p.x = train.x;
+      p.z = train.z;
+      p.set.keys = Array.from({ length: 21 }, (_, i) => [(i - 10) * 1.5, 0]);
+      level([p.x - 16, p.z - 3, p.x + 16, p.z + 3], 12, 6);
+    }
   }
   // The old workings are cut in two by the tunnel, and open into it from either side.
   const cave = green.findIndex(p => p.piece === 'cave' && p.set.seed === WORKINGS.seed);
@@ -4141,8 +4179,54 @@ const WIDE = new Map([
   console.log('out of the way of the ramps', gone.length, gone.map(p => `${p.piece} ${p.x},${p.z}`).join('; '));
 }
 
-// ---- On the bed of the sea
-for (const s of bed.flats) P(s.piece, s.x, s.z, s.set, s.turn, (s.deck ?? s.y) - floorAt(s.x, s.z) || undefined);
+// Cut the approaches after the railway and woods, so a change of bank doesn't move trees across the island.
+bridgeBanks(SITES, Y, cells);
+bridgeBanks(crossings, Y, cells, 0);
+decks(SITES, Y, cellOf, cells);
+// The road rounds the lake on a slant. Carry the square end of the bridge back to the bend on a short causeway.
+for (const [c, x, z] of cells([-45, -5, -34, 2])) {
+  if (x < -44 - z || x > -36 - z) continue;
+  Y[c] = Math.max(Y[c], z > 0 ? 22 : z > -2 ? 21 : 20);
+  cover[c] = id.asphalt;
+}
+
+// The outside of the bend at Thunder Peaks drops seven metres. Follow its rim back to the road.
+P('guard-rail', -159.5, -159.5, {
+  keys: [
+    [5, 0],
+    [0, 0],
+    [0, 7],
+  ],
+});
+for (const [c] of cells([-159, -159, -154, -153])) cover[c] = id.asphalt;
+
+// The cut for the mine runs right up to the mill. Keep the bank out from under its stairs.
+for (const [c] of cells([-26, 211, -24, 214])) Y[c] = Math.min(Y[c], Y[cellOf(-30, 209.5)]);
+
+// Finish the small pads after the railway has moved its neighbours and cut its banks.
+for (const p of green) {
+  if (
+    [
+      'beach-huts',
+      'beach-umbrella',
+      'canoe',
+      'graves',
+      'midway-planter',
+      'fish-auction',
+      'vegetable-patch',
+      'station-wagon',
+      'school-bus',
+      'zip-landing',
+      'barrel-store',
+    ].includes(p.piece)
+  )
+    bedIn(p, Y, cellOf, cells);
+}
+// ---- On the bed of the sea. Lights stand on the final bed, including where a deeper channel cut through a flat.
+for (const s of bed.flats) {
+  const y = s.piece === 'street-lamp' ? 0 : s.piece === 'lantern' ? 0.2 : (s.deck ?? s.y) - floorAt(s.x, s.z);
+  P(s.piece, s.x, s.z, s.set, s.turn, y);
+}
 for (const [is, a, b, turn] of LOOSE) {
   // As near there as it floats.
   const deep = is === 'jetski' ? 1.2 : 1.8;
@@ -4252,7 +4336,9 @@ const map = {
         stone: ['#7d8189', '#8f9298', '#757a80', '#9a9c9f', '#868a86', '#6f747c', '#92958f', '#a5a6a6'],
       },
     },
-    ...green.filter(p => !LEFT_OUT.has(`${p.piece} ${p.x} ${p.z}`)).map(({ foot, ...p }) => p),
+    ...green
+      .filter(p => !LEFT_OUT.has(`${p.piece} ${p.x} ${p.z}`))
+      .map(({ foot, deck, ...p }) => (deck === undefined ? p : { ...p, y: r2(deck - floorAt(p.x, p.z)) })),
   ],
 };
 mkdirSync(out, { recursive: true });
@@ -4284,6 +4370,7 @@ writeFileSync(
         x: s.x,
         z: s.z,
         foot: s.foot,
+        deck: s.deck,
       })),
       places: PLACES.map(at),
       stops: STOPS.map(at),

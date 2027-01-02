@@ -11,6 +11,26 @@ function loop(r: Rig, radius: number, width: number, h: number, c: string) {
   for (let i = 0; i < 24; i++) r.push().ry(i * Math.PI / 12).box(radius * .285, h, width, c, 0, 0, radius).pop();
 }
 
+// Paper tiles laid flat so a mover or a sofa can slide right over the orange slice.
+function court(r: Rig, w: number, d: number) {
+  const green = '#268273', pale = '#87c79b', orange = '#f78328';
+  for (const side of [-1,1]) {
+    r.box(w, .012, .09, green, 0, .006, side * (d / 2 - .1));
+    r.box(.09, .012, d - .29, green, side * (w / 2 - .1), .006);
+    for (let i = -2; i <= 2; i++) for (let j = 0; j < 2; j++) {
+      r.push().move((1.72 + j * .75) * side, .006, i * .55).ry(Math.PI / 4);
+      r.box(.34, .012, .34, (j + i) % 2 ? pale : green).pop();
+    }
+  }
+  loop(r, 1.17, .17, .025, orange);
+  for (let i = 0; i < 8; i++) {
+    r.push().ry(i * Math.PI / 4);
+    const color = i % 2 ? '#ff962d' : '#ffb73d';
+    for (let j = 0; j < 4; j++) r.box(.13 + j * .18, .016, .22, color, 0, .008, .27 + .22 * j);
+    r.pop();
+  }
+}
+
 function desk(r: Rig, w: number, h: number) {
   const cream = '#fff3c7', dark = '#243547';
   for (let i = 0; i <= 4 * w; i++)
@@ -86,6 +106,10 @@ export class Lot extends Group {
           strip.box(torn, .021, .041, '#ffedbe', side * (.615 + torn / 2), 0, .041 * j);
         }
         strip.pop();
+      }
+      if (g.kind === 'court') {
+        court(r.push().move(x, z, y), w, d);
+        r.pop();
       }
       if (g.kind === 'deck') for (let j = .42; j < d; j += .42)
         r.box(w, .01, .023, '#e8ebca', x, z + .005, g.y0 + j);

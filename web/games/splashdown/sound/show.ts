@@ -3,7 +3,7 @@
 import { clamp } from '../../../kit/math.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import { ALIVE } from '../fight/messages.ts';
-import { TEAM_NAMES } from '../fight/numbers.ts';
+import { sideOf } from '../screen/look.ts';
 import { planeAt } from '../flight.ts';
 import type { Mine, Show } from '../parts.ts';
 import { ABOARD, AIR, type View } from '../protocol.ts';
@@ -85,7 +85,7 @@ export const showSound: Show = s => {
       }
       if (v.phase === 'over' && v.won) {
         const mine = v.players.find(p => p.id === myId);
-        ears.won = !mine || (v.teams ? v.won.includes(TEAM_NAMES[mine.team]) : !!(mine.f & ALIVE));
+        ears.won = !mine || (v.teams || v.camps ? v.won.includes(sideOf(v, mine) ?? '') : !!(mine.f & ALIVE));
       }
     },
     frame(dt, tick) {

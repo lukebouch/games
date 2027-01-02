@@ -1,5 +1,5 @@
 // The draft island drawn as the game draws it, for land-picture.mjs. Nothing in the game imports it.
-import type { Fog, Mesh } from 'three';
+import type { Fog } from 'three';
 import { bake } from '../../engine/bake.ts';
 import { buildLevel } from '../../games/splashdown/level.ts';
 import { type Level } from '../../engine/level.ts';
@@ -18,7 +18,7 @@ async function open(level: Level, lighting = 'Auto', night = false) {
   const it = bake(w, true);
   let r = it.next();
   while (!r.done) r = it.next();
-  field = new Field(canvas, { name: 'splashdown' });
+  field = new Field(canvas, { name: 'splashdown', longSight: true });
   await field.loadWorld(w, r.value, night, false);
   field.lighting = lighting as typeof field.lighting;
   for (let i = 0; i < 3; i++) {
@@ -36,7 +36,7 @@ async function draw({ from, to, fov = 50, seconds = 0 }: View) {
   const dy = to[1] - from[1];
   const dz = to[2] - from[2];
   // From high up the clouds would only be in the way.
-  for (const m of (field as unknown as { cloudMeshes: Mesh[] }).cloudMeshes) m.layers.set(high ? 1 : 0);
+  field.hideClouds(high);
   cam.far = 2600;
   cam.fov = fov;
   cam.aspect = innerWidth / innerHeight;

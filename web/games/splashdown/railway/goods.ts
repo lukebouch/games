@@ -18,7 +18,7 @@ const FREIGHT: readonly Kind[] = [
   'smock',
   'smock',
   'sentry',
-  'wings',
+  'climbers',
   'boots',
   'radar',
   'jets',

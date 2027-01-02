@@ -1,5 +1,6 @@
 // The quickest way from one place to another, node by node.
 import { type Base, isLarge, type Ladder } from '../world.ts';
+import type { Ids } from './arrays.ts';
 import { inAnyBase, LEAP, MOVES, snugOf, WALK, type Move, type Nav } from './graph.ts';
 import { Heap } from './heap.ts';
 
@@ -29,10 +30,10 @@ export type Scratch = {
   coarse?: CoarseScratch;
 };
 export const scratch = (n: Nav): Scratch => ({
-  g: new Float64Array(n.x.length),
-  came: new Int32Array(n.x.length),
-  cameNode: new Int32Array(n.x.length),
-  stamp: new Uint32Array(n.x.length),
+  g: new Float64Array(n.count),
+  came: new Int32Array(n.count),
+  cameNode: new Int32Array(n.count),
+  stamp: new Uint32Array(n.count),
   gen: 0,
   heap: new Heap(4096),
 });
@@ -65,7 +66,7 @@ export function nextGen(gen: number, by: number, stamp: Uint32Array) {
 }
 
 /** Only through the regions stamped with `gen`. */
-export type Corridor = { regionOf: Int32Array; stamp: Uint32Array; gen: number };
+export type Corridor = { regionOf: Ids; stamp: Uint32Array; gen: number };
 /** Where a search ends: at a node, or as soon as it is in a region, and if `open` with room all round. */
 export type Goal = { node: number; region?: number; open?: boolean; x: number; z: number };
 
@@ -105,7 +106,7 @@ export class Search {
     return !low[node] && !off[node] && !wet[node] && this.snug[node] === 0;
   }
   isKeptIn(node: number) {
-    return !this.keep || !this.isOutside(this.n.x[node], this.n.z[node]);
+    return !this.keep || !this.isOutside(this.n.x(node), this.n.z(node));
   }
   isOutside(x: number, z: number) {
     const dx = x - this.keep!.x;
@@ -116,14 +117,14 @@ export class Search {
   /** Adds the way there to `out`, and gives back the node it ended at, or -1 if there is no way or it gave up. */
   *run(from: number, goal: Goal, out: Way[], corridor: Corridor | null = null): Generator<void, number> {
     if (from === goal.node) return from;
-    const { x, z } = this.n;
+    const { n } = this;
     const s = this.scratch;
     // Two numbers each: one for nodes found, and the next for those done with.
     s.gen = nextGen(s.gen, 2, s.stamp);
     this.goal = goal;
     this.corridor = corridor;
-    const dx = x[from] - goal.x;
-    const dz = z[from] - goal.z;
+    const dx = n.x(from) - goal.x;
+    const dz = n.z(from) - goal.z;
     s.stamp[from] = s.gen - 1;
     s.g[from] = 0;
     s.heap.size = 0;
@@ -151,7 +152,6 @@ export class Search {
    */
   private lookOn(batch: number): number {
     const { n, scratch: s, corridor, haste, snug } = this;
-    const { x, z, first, to, kind, cost } = n;
     const { g, came, cameNode, stamp, heap } = s;
     const { x: goalX, z: goalZ } = this.goal;
     const built = n.shut;
@@ -166,22 +166,27 @@ export class Search {
       if (stamp[node] === done) continue;
       stamp[node] = done;
       if (++this.looked > this.most) return GAVE_UP;
-      for (let e = first[node], end = first[node + 1]; e < end; e++) {
-        if (kind[e] === LEAP) continue;
-        const next = to[e];
+      const c = n.columnOf(node);
+      for (let e = n.first(node), end = n.end(node); e < end; e++) {
+        const kind = n.kind(e);
+        if (kind === LEAP) continue;
+        const next = n.to(c, e);
         if (corridor && corridor.stamp[corridor.regionOf[next]] !== corridor.gen) continue;
         if (stamp[next] === done || (built && built[next])) continue;
         // A little dearer close to walls, so ways keep off them and round corners rather than scrape them.
-        let far = g[node] + cost[e] + (kind[e] === WALK ? TIGHT * snug[next] : 0);
-        if (keeps && this.isOutside(x[next], z[next])) far += cost[e] * OUTSIDE;
+        const cost = n.cost(e);
+        let far = g[node] + cost + (kind === WALK ? TIGHT * snug[next] : 0);
+        if (keeps && this.isOutside(n.x(next), n.z(next))) far += cost * OUTSIDE;
         if (stamp[next] === found && far >= g[next]) continue;
-        if (guarded && inAnyBase(this.shut, x[next], n.y[next], z[next])) continue;
+        const x = n.x(next);
+        const z = n.z(next);
+        if (guarded && inAnyBase(this.shut, x, n.y(next), z)) continue;
         stamp[next] = found;
         g[next] = far;
         came[next] = e;
         cameNode[next] = node;
-        const dx = x[next] - goalX;
-        const dz = z[next] - goalZ;
+        const dx = x - goalX;
+        const dz = z - goalZ;
         heap.push(next, far + haste * Math.sqrt(dx * dx + dz * dz));
       }
       if (--left <= 0) return NOT_YET;
@@ -191,13 +196,12 @@ export class Search {
 
   /** Adds the way the search came. */
   private trace(from: number, end: number, out: Way[]) {
-    const { x, y, z, kind, duck, via, world } = this.n;
+    const { n } = this;
     const { came, cameNode } = this.scratch;
     const ways: Way[] = [];
     for (let node = end; node !== from; node = cameNode[node]) {
       const e = came[node];
-      const ladder = via[e] >= 0 ? world.ladders[via[e]] : null;
-      ways.push({ x: x[node], y: y[node], z: z[node], by: MOVES[kind[e]], low: !!duck[e], ladder });
+      ways.push({ ...n.at(node), by: MOVES[n.kind(e)], low: n.ducks(e), ladder: n.ladder(e) });
     }
     for (let i = ways.length - 1; i >= 0; i--) out.push(ways[i]);
   }

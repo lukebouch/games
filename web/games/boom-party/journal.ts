@@ -48,8 +48,8 @@ const LEGEND = {
     'many lives they have left. What each robot of the two was about just then.',
   life: 'Someone came back (alive, with a shield), turned into a ghost, or was out for good (spectator).',
   over:
-    'Play stopped: winner is the last tank standing, or the one ahead when time ran out; 0 means nobody ' +
-    'won. why: last (one or none standing) or time.',
+    'Play stopped. A team victory gives winningTeam, an individual victory gives a nonzero winner. Otherwise they drew. ' +
+    'The reason is last (one side or none left) or time.',
   ...comings({ join: 'A person joined, to wait for the next match, or came back.' }),
   end: "The result, and everyone's lives left and kills.",
 };
@@ -94,7 +94,7 @@ export class Diary {
   }
 
   private who(p: Player) {
-    return who(p.id, this.m.players.name(p.id));
+    return { ...who(p.id, this.m.players.name(p.id)), ...(p.team && { team: p.team }) };
   }
   private at(p: Vec) {
     return [r1(p.x), r1(p.y)];
@@ -203,7 +203,7 @@ export class Diary {
   /** Play has stopped, and who won. */
   over(winner: number, why: 'last' | 'time') {
     this.where();
-    this.j.write('over', { winner, why });
+    this.j.write('over', { winner, ...(this.m.winningTeam && { winningTeam: this.m.winningTeam }), why });
   }
 
   /** Someone came, went or came back. */
@@ -218,6 +218,7 @@ export class Diary {
     this.j.end({
       result,
       winner: m.winner,
+      ...(m.winningTeam && { winningTeam: m.winningTeam }),
       players: m.players.list.map(p => ({ ...this.who(p), life: p.life, lives: p.lives, kills: p.kills })),
     });
   }

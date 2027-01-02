@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 200" preserveAspectRatio="xMidYMid slice">
+<title>A red steam engine and a string of gold coaches cross a trestle above a mountain lake</title>
+<defs>
+ <linearGradient id="dawn" x2="0" y2="1"><stop stop-color="#71c4cc"/><stop offset="1" stop-color="#fff0ac"/></linearGradient>
+ <linearGradient id="enamel" x2="0" y2="1"><stop stop-color="#fc6e39"/><stop offset=".64" stop-color="#e23526"/><stop offset="1" stop-color="#a82e28"/></linearGradient>
+ <g id="pine"><path d="M-10 0H10L4-10H8L3-19H6L0-32-6-19H-3L-8-10H-4Z" fill="#175256"/><path d="M0-32-6-19H-3L-8-10H-4L-10 0 0-4Z" fill="#327855"/></g>
+ <g id="wheel" stroke="#183443">
+  <circle r="21" fill="#ffdc89" stroke-width="5"/><circle r="16" fill="#d14931" stroke-width="3"/>
+  <path d="M0-14V14M-14 0H14M-10-10 10 10M-10 10 10-10" stroke="#942e28" stroke-width="4"/>
+  <circle r="6" fill="#f8c05e" stroke-width="3"/>
+ </g>
+ <g id="coach" stroke="#203841" stroke-width="3.4" stroke-linejoin="round">
+   <rect x="0" width="118" height="60" rx="5" fill="#ed9c38"/>
+   <path d="M-4 4Q-4-6 4-7H114Q122-6 122 4Z" fill="#23616a"/>
+   <path d="M3 41H115" stroke="#fff3af" stroke-width="5"/>
+   <path d="M10 11H30V33H10ZM36 11H56V33H36ZM62 11H82V33H62ZM88 11H108V33H88Z" fill="#aed9cb"/>
+   <path d="M19 13 13 24M45 13 39 24M71 13 65 24M97 13 91 24" stroke="#faffd7"/>
+   <path d="M-5 59H123V65H-5Z" fill="#294458"/>
+   <use href="#wheel" transform="translate(23 69) scale(.6)"/><use href="#wheel" transform="translate(94 69) scale(.6)"/>
+ </g>
+</defs>
+<path fill="url(#dawn)" d="M0 0H500V200H0Z"/>
+<circle cx="399" cy="53" r="43" fill="#fff3ab"/>
+<path fill="#86acaf" d="M0 23 58 66 122 9 232 120 329 74 365 86 448 10 500 61V200H0Z"/>
+<path fill="#fffbda" d="M70 55 122 9 171 59 134 43 123 50 112 35 99 46 94 43ZM404 50 448 10 488 49 466 39 456 43 445 29 435 40 427 36Z"/>
+<path fill="#4e9594" d="M0 48 45 70 78 54 122 94 175 65 242 117 299 85 376 115 428 72 452 76 500 40V194H0Z"/>
+<path fill="#91be58" d="M0 111Q43 91 127 118L317 147Q387 126 420 91T501 64V168H0Z"/>
+<path fill="#50b8bd" d="M0 139Q55 129 148 149T348 136Q431 115 500 136V200H0Z"/>
+<path stroke="#ccecd4" stroke-width="2.4" d="M397 151H464M433 159H486M380 178H426M200 190H285M36 183H94"/>
+<path fill="#f9f4d3" d="M255 55Q233 52 228 40Q205 47 184 34Q163 39 148 27Q119 36 97 21Q84 30 64 22Q33 28 6 12L0 0H206Q219 1 220 12Q239 11 243 26Q265 23 275 39Q275 53 255 55"/>
+<g stroke="#473b39" stroke-width="6" fill="none">
+ <path d="M-30 183 492 137" stroke-width="18"/>
+ <path d="M25 183V217M104 174V211M175 166V211M249 160V209M328 152V214M413 144V205M20 170 100 219 182 159 254 215 330 148 411 199 472 137" stroke="#a3613d" stroke-width="12"/>
+ <path d="M-30 178 496 132" stroke="#e29952" stroke-width="6"/>
+</g>
+<g transform="translate(223 99) rotate(-5)">
+ <use href="#coach" transform="translate(-153 -23) scale(1.06)"/><use href="#coach" transform="translate(-287 -23) scale(1.06)"/>
+ <g stroke="#193541" stroke-width="4.6" stroke-linejoin="round">
+  <path fill="#234c58" d="M-43 15H106V32H-43Z"/>
+  <path fill="#d74b2d" d="M-35-38H28V16H-35Z"/>
+  <path fill="#ffe4a2" d="M-27-27H15V3H-27Z"/>
+  <path fill="#6bc0bc" d="M-21-21H9V-2H-21Z"/>
+  <path d="M-4-20V-3"/>
+  <path d="M-45-34Q-42-49-30-49H22Q34-49 38-34Z" fill="#2a6771"/>
+  <path d="M39-18V-29Q39-46 57-41Q63-39 63-30V-18" fill="#ffbf45"/>
+  <path d="M79-18 76-41 69-49V-57H102V-49L95-41 92-18Z" fill="#294953"/>
+  <path d="M72-49H99" stroke="#ffc85f"/>
+  <path d="M23-26H107Q130-26 130-1T107 24H23Z" fill="url(#enamel)"/>
+  <path d="M42-23V21M74-23V21" stroke="#ffb340" stroke-width="7"/>
+  <path d="M30-14H92" stroke="#ff9664" stroke-linecap="round"/>
+  <ellipse cx="110" cy="-1" rx="22" ry="26" fill="#344e52"/>
+  <ellipse cx="112" cy="-1" rx="14" ry="17" fill="#ffca53"/>
+  <ellipse cx="114" cy="-3" rx="7" ry="9" stroke="none" fill="#fffbd0"/>
+  <path d="M91 27H130L148 46H107Z" fill="#ed5633"/>
+  <path d="M110 31 119 42M124 31 133 42" stroke-width="3"/>
+  <path fill="#ffb443" d="M-48 18H133V28H-48Z"/>
+ </g>
+ <use href="#wheel" x="-16" y="36"/><use href="#wheel" x="38" y="36"/>
+ <use href="#wheel" transform="translate(82 42) scale(.71)"/>
+ <path d="M-16 36 38 42 82 40" fill="none" stroke="#fff1ad" stroke-width="6" stroke-linecap="round"/>
+</g>
+<g transform="translate(409 137)" stroke="#193541" stroke-width="4">
+ <path d="M-7 0V-78H7V0" fill="#eed8a7"/><path d="M-4-42H4M-4-17H4" stroke="#c4452e" stroke-width="16"/>
+ <path d="M-7-84 49-96 55-77-4-64Z" fill="#eb5932" stroke-linejoin="round"/>
+ <path d="M35-92 41-74" stroke="#fff4be" stroke-width="9"/>
+ <circle cy="-74" r="15" fill="#264e53"/><circle cy="-74" r="9" fill="#aee967"/>
+</g>
+<use href="#pine" transform="translate(479 134) scale(2.6)"/><use href="#pine" transform="translate(450 146) scale(1.7)"/>
+<use href="#pine" transform="translate(496 185) scale(2.9)"/><use href="#pine" transform="translate(28 210) scale(2.2)"/>
+<use href="#pine" transform="translate(49 220) scale(1.8)"/><use href="#pine" transform="translate(2 205) scale(3.2)"/>
+</svg>

@@ -204,7 +204,7 @@ function Crew:stepAll(players, nPlayers, orderP, orderC)
 									local pid = p.id
 									for fi = 1, nPlayers do
 										local q = players[fi]
-										if q.id ~= pid and q.life == "alive" and abs(q.x - px) + abs(q.y - py) <= blastLim then
+										if q.id ~= pid and (not p.team or q.team ~= p.team) and q.life == "alive" and abs(q.x - px) + abs(q.y - py) <= blastLim then
 											wantAttack = true; break
 										end
 									end
@@ -352,7 +352,7 @@ function Crew:fillEnemies(p)
 	local pid = p.id
 	for i = 1, #players do
 		local q = players[i]
-		if q.id ~= pid and q.life == "alive" then n += 1; foes[n] = q end
+		if q.id ~= pid and (not p.team or q.team ~= p.team) and q.life == "alive" then n += 1; foes[n] = q end
 	end
 	return n
 end
@@ -360,7 +360,7 @@ end
 -- ---- what will burn ----
 
 local function addBurn(self, c, t, length, owner, id, friendly)
-	if friendly == 0 and owner == id then return end
+	if friendly == 0 and self.m:allied(owner, id) then return end
 	local idx = c + 1
 	local cur = self.curBurn
 	local e = t + length
@@ -1518,6 +1518,20 @@ function Crew:hits(p, aim, nNear)
 
 		local bestT, bestKind, bestBomb = huge, 0, 0
 
+		-- A friend between us and the target can stop even a bank shot.
+		if friendly and p.team then
+			for j = 1, #m.players do
+				local mate = m.players[j]
+				if mate ~= p and mate.team == p.team and mate.life == "alive" and mate.shield <= 0
+					and mate.x >= minX and mate.x <= maxX and mate.y >= minY and mate.y <= maxY then
+					local rx, ry = sx - mate.x, sy - mate.y
+					local u = max(0, min(segLen, -(rx * vx + ry * vy) * invS2))
+					local dx, dy = rx + vx * u, ry + vy * u
+					if dx * dx + dy * dy < REACH2 and u < bestT then bestT = u; bestKind = 2 end
+				end
+			end
+		end
+
 		if friendly and segIdx > 1 and px >= minX and px <= maxX and py >= minY and py <= maxY then
 			local uStart = ARM_T - t0
 			if uStart < 0 then uStart = 0 end
@@ -1526,7 +1540,7 @@ function Crew:hits(p, aim, nNear)
 				local u = -(rx * vx + ry * vy) * invS2
 				if u < uStart then u = uStart elseif u > segLen then u = segLen end
 				local dx, dy = rx + vx * u, ry + vy * u
-				if dx * dx + dy * dy < SELF_HIT_R2 then bestT = u; bestKind = 2 end
+				if dx * dx + dy * dy < SELF_HIT_R2 and u < bestT then bestT = u; bestKind = 2 end
 			end
 		end
 

@@ -28,6 +28,8 @@ export type Body = {
   /** Ticks left for another press of jump to count as the second of a double tap. */
   tap?: number;
   ride?: { car: number; tick: number };
+  /** They have something on their feet to climb walls in, even where the map allows none (World.sheer). */
+  climbers?: true;
   /** How fast they run, as a share of RUN, whatever they carry. Without it, that goes by what they carry. */
   pace?: number;
   x: number;
@@ -142,15 +144,7 @@ function walk(w: World, b: Body, axis: 0 | 2, d: number, h: number, steps: Steps
  * Moves a player one tick, running at `pace` times RUN unless their body has a pace of its own. Yaw decides where
  * forward is, and nothing depends on other players.
  */
-export function step(
-  w: World,
-  b: Body,
-  k: K.Control,
-  pace = 1,
-  wings = false,
-  tick?: number,
-  ladderAssist = false,
-): void {
+export function step(w: World, b: Body, k: K.Control, pace = 1, wings = false, tick?: number): void {
   const twice = tappedTwice(b, k);
   if (b.ride && !leavesRide(w, b, b.ride, k, tick)) return;
   if (w.coaster) waitAtGate(w, b, k);
@@ -174,9 +168,9 @@ export function step(
   spreadWings(b, wings && !held && !b.wade, twice);
   if (!b.glide && (held || len)) speedUp(b, dx, dz, held, b.pace ?? pace);
 
-  const ladder = lift ? null : ladderAt(w, b.x, b.y, b.z, R, ladderAssist ? R : 0);
+  const ladder = lift ? null : ladderAt(w, b.x, b.y, b.z, R);
   const walking = !rise(b, k, dx, dz, lift, ladder) && b.ground;
-  if (ladderAssist && ladder && b.climb && b.vy > 0) {
+  if (ladder && b.climb && b.vy > 0) {
     // Guide diagonal approaches onto the rungs without slowing the step onto the landing.
     if (ladder.nx) b.vz = ((ladder.z0 + ladder.z1) / 2 - b.z) * 5;
     else b.vx = ((ladder.x0 + ladder.x1) / 2 - b.x) * 5;
@@ -188,7 +182,7 @@ export function step(
   walk(w, b, 0, b.vx * TICK, h, steps);
   walk(w, b, 2, b.vz * TICK, h, steps);
   hem(w, b);
-  const free = !w.sheer && !lift && !ladder && !b.crouch;
+  const free = (!w.sheer || b.climbers) && !lift && !ladder && !b.crouch;
   if (free && k.b & K.JUMP && fwd > 0.3 && facesWall(w, b, dx, dz, k.yaw, h)) {
     b.climb = true;
     b.vy = G.CLIMB;

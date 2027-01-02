@@ -1,8 +1,6 @@
-// Draws what is about each of the island's people: where they work, what they have pitched, the crate with what they
-// give on it, and whatever they have lost.
+// Draws what is about each of the island's people: where they work, what they have pitched, the crate beside them,
+// and whatever they have lost.
 import { ALIVE } from '../fight/messages.ts';
-import { KINDS } from '../gear.ts';
-import { find } from '../models.ts';
 import type { World } from '../../../engine/world.ts';
 import { NAP } from './act.ts';
 import { ACROSS, DOWN, type Sitter } from './canvas.ts';
@@ -15,7 +13,7 @@ import { easel, onEasel } from './props/easel.ts';
 import { props } from './props/work.ts';
 import { ahead, favourOf, type One } from './seen.ts';
 import { crate, sign, thing } from './things.ts';
-import { NONE, SWAPS } from './told.ts';
+import { SWAPS } from './told.ts';
 
 /** How far off, in metres, what they have pitched is drawn, and what they work at. */
 export const PITCHED = 190;
@@ -71,16 +69,10 @@ function drawBed(d: Drawing, o: One) {
   else camp(rig, o.who, setting);
   if (setting.far < 2) d.shade(o.bed, 2, 2.1);
 }
+/** What they have to give isn't shown on it, as that looks like something to pick up, and it can't be. */
 function drawCrate(d: Drawing, o: One) {
   const { ware, crate: at } = o;
   crate(d.standAt(at), CLOTHS[o.who] ?? '#c0503e', ware.favour === SWAPS, detail(d.farTo(at)));
-  if (ware.kind >= 0 && ware.favour !== NONE) {
-    d.rig
-      .reset()
-      .move(at.x, at.y + 0.53, at.z)
-      .scale(0.62);
-    find(d.rig, KINDS[ware.kind], d.now);
-  }
   d.shade(at, 1.05, 0.85);
 }
 

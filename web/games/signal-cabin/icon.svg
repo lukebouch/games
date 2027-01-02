@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<title>Signal Cabin</title>
+<rect width="64" height="64" rx="14" fill="#155860"/>
+<path d="M10 62 28 38M54 62 36 38" fill="none" stroke="#ffdfae" stroke-width="5"/>
+<path d="M19 25V12H45V25" fill="#e25837" stroke="#162f39" stroke-width="3"/>
+<path d="M15 13Q14 5 23 5H41Q50 5 49 13Z" fill="#fece59" stroke="#162f39" stroke-width="3"/>
+<path d="M24 17H40V24H24Z" fill="#c4ece1"/>
+<path d="M16 42H48L54 53H10Z" fill="#df4931" stroke="#162f39" stroke-width="3.2"/>
+<circle cx="32" cy="34" r="15" fill="#eb5736" stroke="#162f39" stroke-width="4"/>
+<circle cx="32" cy="34" r="9" fill="#ffd250" stroke="#162f39" stroke-width="3"/>
+<circle cx="31" cy="32" r="5" fill="#fffada"/>
+<path d="M11 45H53" stroke="#ffdf9b" stroke-width="4" stroke-linecap="round"/>
+</svg>

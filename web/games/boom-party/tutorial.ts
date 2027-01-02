@@ -6,10 +6,13 @@ import type { Step, Tutorial } from '../../shared/client/tutorial.ts';
 export function tutorial(all: Settings): Tutorial {
   const s = inEffect(all);
   return {
-    goal: s.boxes
-      ? 'You start in a small space with bricks all around you. **Blow up the bricks to get out. Blow up the ' +
-        'other tanks. Be the last tank left.**'
-      : '**Blow up the other tanks. Be the last tank left.**',
+    goal: s.teams
+      ? '**Keep Team Sun or Team Moon standing.** Look for your symbol beside each name. ' +
+        'Players split evenly, then robots fill out each side. An odd tank goes to one side at random.'
+      : s.boxes
+        ? 'You start in a small space with bricks all around you. **Blow up the bricks to get out. Blow up the ' +
+          'other tanks. Be the last tank left.**'
+        : '**Blow up the other tanks. Be the last tank left.**',
     controls: controls(s),
     chapters: [
       { title: 'Bombs', steps: s.bombs ? bombs(s) : [] },
@@ -111,7 +114,9 @@ function ending(s: Settings): Step[] {
       : 'If time runs out and more than one tank is left, it’s a draw.';
   steps.push({
     title: 'Winning',
-    text: `The last tank left wins. If the last tanks blow up at the same time, it’s a draw. ${onTime}`,
+    text: s.teams
+      ? 'Take out every tank on the other team. Losing both teams together is a draw. When the clock runs out, compare lives left, then enemy kills. Ghosts still score for their side.'
+      : `The last tank left wins. If the last tanks blow up at the same time, it’s a draw. ${onTime}`,
     picture: pictures.win(s),
   });
   return steps;
@@ -146,7 +151,13 @@ function opponents(s: Settings): Step {
 function tips(s: Settings): string[] {
   const all = ['If you join late, you watch this match. You play in the next one.'];
   if (s.bombs) all.push('Before you drop a bomb, plan where you will drive to get away.');
-  if (s.friendly) all.push('**Friendly fire is on:** your own bombs and shots can blow you up.');
+  if (s.teams)
+    all.push(
+      s.friendly
+        ? 'Friendly fire is on. You can hit yourself and your teammates. Only enemy kills count.'
+        : 'Friendly fire is off. Only the other team can hit you.',
+    );
+  else if (s.friendly) all.push('**Friendly fire is on:** your own bombs and shots can blow you up.');
   else
     all.push(
       '**Friendly fire is off:** your own bombs and shots can’t blow you up. Other players’ bombs and shots can.',

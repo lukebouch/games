@@ -104,9 +104,9 @@ export const rare = pic(6.2, 1.15, (k, s, t) =>
     t,
     [
       ['smock', NAMES.smock],
-      ['wings', NAMES.wings],
+      ['climbers', NAMES.climbers],
       ['goldRifle', NAMES.goldRifle],
     ],
-    got => ({ smock: got[0], pose: { wings: got[1], gun: got[2] ? G.RIFLE : G.PISTOL } }),
+    got => ({ smock: got[0], pose: { gun: got[2] ? G.RIFLE : G.PISTOL } }),
   ),
 );

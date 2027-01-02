@@ -12,6 +12,8 @@ export type LookPrefs = {
   blur: number;
   /** Which of VIEWS they see themselves in. */
   view: number;
+  /** Tap C, Shift or B once to crouch, then again to stand. */
+  toggleCrouch: boolean;
   /** The map is up. */
   map: boolean;
   /** The captured mouse moves without the system's speed and acceleration. */
@@ -27,6 +29,7 @@ export const LOOK: LookPrefs = {
   fov: 74,
   blur: 40,
   view: 0,
+  toggleCrouch: false,
   map: false,
   raw: false,
 };
@@ -46,6 +49,7 @@ export function lookPrefs(v: unknown): LookPrefs {
     fov: storedNumber(p.fov, LOOK.fov, FOV),
     blur: storedNumber(p.blur, LOOK.blur, [0, 100]),
     view: Math.round(storedNumber(p.view, LOOK.view, [0, VIEWS.length - 1])),
+    toggleCrouch: p.toggleCrouch === true,
     map: p.map === true,
     raw: p.raw === true,
   };

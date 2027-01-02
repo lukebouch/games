@@ -80,8 +80,8 @@ export function courses(
 
 /** A column of basalt as it cooled, a few of them together in one. */
 export function pillar(k: Kit, x: number, y: number, z: number, h: number, w: number, seed: number) {
-  k.off(w, h, w * 0.62, BASALT[seed % 4], x, y, z);
-  k.off(w * 0.62, h - 0.03, w, BASALT[(seed + 1) % 4], x, y, z);
+  k.footing(w, h, w * 0.62, BASALT[seed % 4], x, y, z);
+  k.footing(w * 0.62, h - 0.03, w, BASALT[(seed + 1) % 4], x, y, z);
   k.deco(w * 0.8, 0.12, w * 0.8, EDGE, x, y + h - 0.06, z);
 }
 

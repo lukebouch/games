@@ -2,7 +2,7 @@ import type { ItemKind } from './items.ts';
 
 export type Point = { x: number; y: number };
 export type Rect = { x0: number; y0: number; x1: number; y1: number };
-export type Ground = Rect & { kind: 'floor' | 'stairs' | 'grass' | 'path' | 'road' | 'deck' | 'water'; paint: number; z: number; z2?: number; along?: 'x' | 'y' };
+export type Ground = Rect & { kind: 'floor' | 'stairs' | 'grass' | 'path' | 'court' | 'road' | 'deck' | 'water'; paint: number; z: number; z2?: number; along?: 'x' | 'y' };
 export type Panel = Rect & { kind: 'brick' | 'plaster' | 'window' | 'rail' | 'riser'; z0: number; z1: number };
 export type Spot = Point & { a: number; for: ItemKind[] };
 export type Node = Point & { links: number[] };

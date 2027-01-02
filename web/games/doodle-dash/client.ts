@@ -115,7 +115,8 @@ class Doodle implements Screen<View, Own> {
       if (!this.mayDraw) board.drop();
       brush.show();
     }
-    chat.input.placeholder = placeholderOf(seen);
+    const placeholder = placeholderOf(seen);
+    if (chat.input.placeholder !== placeholder) chat.input.placeholder = placeholder;
     board.view(v);
     this.cards.show(seen);
     chat.show(v.chat);

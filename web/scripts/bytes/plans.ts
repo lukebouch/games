@@ -7,9 +7,12 @@ import { PISTOL } from '../../games/splashdown/fight/numbers.ts';
 import { Predictor } from '../../games/paintball/predict.ts';
 import { worldOf } from '../../games/paintball/maps/index.ts';
 import { RIFLE } from '../../games/paintball/rules.ts';
+import type { View as Railway } from '../../games/signal-cabin/rules.ts';
+import { PLATFORMS, post } from '../../games/signal-cabin/rail.ts';
 import { clamp } from '../../kit/math.ts';
 import type { Page, Script } from './client.ts';
 import type { Plan } from './room.ts';
+import type { View as Golf } from '../../games/putter-cove/rules.ts';
 
 /** For the first match in the room, the only one a plan plays. */
 const input = (data: unknown): ClientMsg => ({ t: 'input', match: 1, data });
@@ -197,6 +200,26 @@ export const PLANS: Plan[] = [
     script: paintballer,
   },
   {
+    game: 'putter-cove',
+    people: 8,
+    settings: { holes: 9 },
+    how: '8 players putting in different directions when their balls stop.',
+    script: random => {
+      let last = -1;
+      return {
+        tick({ view, id }) {
+          const v: Golf | null = view;
+          const p = v?.players.find(q => q.id === id);
+          if (v?.phase !== 'play' || !p || p.ball.in || p.ball.vx || p.ball.vy || p.strokes >= 6) return null;
+          const key = v.hole * 10 + p.strokes;
+          if (last === key) return null;
+          last = key;
+          return input({ hole: v.hole, stroke: p.strokes, angle: random() * Math.PI * 2, power: 0.5 + random() * 0.5 });
+        },
+      };
+    },
+  },
+  {
     game: 'splashdown',
     settings: { fill: 3 },
     people: 4,
@@ -221,6 +244,26 @@ export const PLANS: Plan[] = [
           ],
         };
       });
+    },
+  },
+  {
+    game: 'signal-cabin',
+    settings: {},
+    people: 8,
+    how: '8 operators working their switches twice a second on the local timetable.',
+    script: random => {
+      let wait = 0;
+      return {
+        tick({ view, id }) {
+          const v: Railway | null = view;
+          if (v?.phase !== 'play' || wait-- > 0) return null;
+          wait = 29;
+          const mine = PLATFORMS.filter(i => v.players[post(i, v.players.length)]?.id === id);
+          if (!mine.length) return null;
+          const point = mine[Math.floor(random() * mine.length)];
+          return input({ point, serial: v.points[point].serial });
+        },
+      };
     },
   },
   {

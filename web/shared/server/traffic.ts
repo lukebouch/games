@@ -2,7 +2,10 @@ import type { RawData } from 'ws';
 import type { Socket } from './line.ts';
 import type { Player, Room } from './room.ts';
 
-/** WebSocket message payloads, from the server's point of view. Times of activity are Unix milliseconds. */
+/**
+ * WebSocket message payloads before compression, from the server's point of view. Times of activity are Unix
+ * milliseconds.
+ */
 const empty = {
   bytesIn: 0,
   bytesOut: 0,

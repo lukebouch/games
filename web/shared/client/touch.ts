@@ -1,5 +1,7 @@
 // Touch controls: sticks and buttons drawn on the page, read once a tick.
 
+import { onPointerUse } from './pointer.ts';
+
 let using = matchMedia('(pointer: coarse)').matches;
 const show = () => document.body.classList.toggle('touch', using);
 const use = (on: boolean) => {
@@ -11,7 +13,7 @@ const use = (on: boolean) => {
 show();
 /** Whether a finger, rather than the keyboard or mouse, was used last. */
 export const usingTouch = () => using;
-addEventListener('pointerdown', e => use(e.pointerType === 'touch'), true);
+onPointerUse(type => use(type === 'touch'));
 addEventListener(
   'pointermove',
   e => {

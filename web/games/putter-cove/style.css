@@ -1,0 +1,290 @@
+[data-screen='game'][data-game='putter-cove'] {
+  --bg: #097d94;
+  --text: #fff7dc;
+  --veil: #123b41eb;
+  --card: #fff1ca;
+  --card-ink: #123444;
+  --edge: #ddb26d;
+  --go: #ffda61;
+  --go-ink: #123444;
+  --go-edge: #b57027;
+  --deep: #0d3436;
+  & #stage {
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+  }
+  & #clock {
+    color: #ffdf61;
+    font-variant-numeric: tabular-nums;
+  }
+  & #hint {
+    text-align: center;
+    background: #123444eb;
+    font-weight: 700;
+  }
+  & #roster {
+    font-weight: 800;
+  }
+}
+@media (max-width: 945px), (max-height: 570px) {
+  [data-game='putter-cove']:not([data-tv]) {
+    & #bar {
+      grid-template-columns: max-content minmax(0, 1fr);
+      padding: 0.3rem 0.45rem;
+      gap: 0.38rem;
+    }
+    & #title {
+      display: none;
+    }
+    & #clock {
+      font-size: 1rem;
+      justify-self: start;
+    }
+    & #tools {
+      grid-column: 2;
+      justify-content: flex-end;
+      gap: 0.26rem;
+    }
+    & #tools button {
+      padding: 0.26em 0.45em;
+      min-height: 1.95rem;
+      font-size: 0.8rem;
+      white-space: nowrap;
+    }
+    & #hint {
+      font-size: 0.82rem;
+      line-height: 1.2;
+    }
+  }
+}
+@media (max-width: 359px) {
+  [data-game='putter-cove']:not([data-tv]) {
+    & #tools button {
+      font-size: 0.74rem;
+      padding-inline: 0.33em;
+    }
+    & #clock {
+      font-size: 0.92rem;
+    }
+  }
+}
+/* Keep the players in one row when space permits. The camera fits what the overlays leave uncovered. */
+[data-game='putter-cove']:not([data-tv]) {
+  & aside {
+    width: auto;
+    left: 0.8rem;
+  }
+  & #roster {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  & #roster li {
+    padding-block: 0;
+    font-size: 0.82rem;
+  }
+  @media (max-height: 570px), (max-width: 610px) {
+    & #roster li:not(:has(.talk)) {
+      display: none;
+    }
+  }
+}
+.pc-board {
+  cursor: crosshair;
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+.pc-extent {
+  position: absolute;
+  inset: var(--over-top, 0px) var(--over-right, 0px) var(--over-bottom, 0px) 0;
+  pointer-events: none;
+  container-type: size;
+  display: grid;
+  place-items: center;
+  font: 800 clamp(14px, 2.25cqh, 21px)/1 var(--body);
+  color: #fff9df;
+  --navy: #123444;
+  --sun: #ffdb62;
+}
+.pc-extent [hidden] {
+  display: none;
+}
+.pc-sign,
+.pc-foot {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  border: 3px solid var(--navy);
+  border-radius: 999px;
+  background: var(--navy);
+  box-shadow: 0 3px 0 #06314160;
+  font-variant-numeric: tabular-nums;
+}
+.pc-sign {
+  top: 5px;
+  gap: 0.72em;
+  padding: 0.16em 0.78em 0.16em 0.16em;
+}
+.pc-sign b {
+  padding: 0.36em 0.72em;
+  border-radius: 999px;
+  color: var(--navy);
+  background: var(--sun);
+}
+.pc-sign strong {
+  font: 400 1.18em/1 var(--display);
+}
+.pc-sign span {
+  color: var(--sun);
+}
+.pc-foot {
+  bottom: 6px;
+  gap: 0.75em;
+  padding: 0.54em 0.9em;
+}
+.pc-foot span {
+  min-width: 3em;
+  text-align: right;
+  color: var(--sun);
+}
+.pc-meter {
+  background: #27606a;
+  border-radius: 99px;
+  height: 0.67em;
+  width: clamp(66px, 26cqw, 165px);
+  overflow: hidden;
+}
+.pc-meter i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(to right, #5ce4b2, #fadd61);
+}
+.pc-foot.waiting .pc-meter {
+  display: none;
+}
+.pc-count {
+  position: absolute;
+  width: 1.5em;
+  height: 1.5em;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font: 400 clamp(38px, 10cqmin, 78px)/1 var(--display);
+  background: var(--navy);
+  color: var(--sun);
+  box-shadow: 0 0.06em 0 #06314160;
+}
+.pc-card {
+  box-sizing: border-box;
+  width: min(96%, 38em);
+  color: var(--navy);
+  background: #fff9df;
+  border: 4px solid var(--navy);
+  border-radius: 14px;
+  padding: 0.5em;
+  font-size: clamp(11px, min(4.4cqw, 4.7cqh), 22px);
+  box-shadow: 0 5px 0 #12344499;
+}
+.pc-card h2 {
+  font: 400 1.45em/1 var(--display);
+  text-align: center;
+  margin: 0.2em 0 0.55em;
+}
+.pc-row {
+  display: flex;
+  align-items: center;
+  gap: 0.1em;
+  padding: 0.29em 0.2em;
+  font-variant-numeric: tabular-nums;
+}
+.pc-row:nth-of-type(even) {
+  background: #efe8cf;
+}
+.pc-row b {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-left: 0.43em solid transparent;
+  padding-left: 0.35em;
+}
+.pc-row span,
+.pc-row strong {
+  text-align: center;
+}
+.pc-row span {
+  width: clamp(1.1em, 4.6cqw, 2.05em);
+}
+.pc-row strong {
+  width: 2.5em;
+}
+.pc-row .miss {
+  color: #b03029;
+}
+.pc-row .under {
+  color: #047544;
+}
+@container (max-height:350px) {
+  .pc-sign,
+  .pc-foot {
+    font-size: 12px;
+    border-width: 2px;
+  }
+  .pc-sign {
+    top: 1px;
+  }
+  .pc-foot {
+    bottom: 1px;
+    padding-block: 0.35em;
+  }
+  .pc-row {
+    padding-block: 0.19em;
+  }
+}
+@container (max-height:210px) {
+  .pc-card {
+    padding: 0.35em;
+  }
+  .pc-card h2 {
+    margin: 0 0 0.35em;
+  }
+  .pc-row {
+    padding-block: 0.11em;
+  }
+}
+.pc-extent.wide {
+  & :is(.pc-sign, .pc-foot) {
+    top: 50%;
+    bottom: auto;
+    translate: 0 -50%;
+    flex-direction: column;
+    font-size: clamp(12px, 1.85cqw, 18px);
+    text-align: center;
+    line-height: 1.1;
+    gap: 0.68em;
+    border-radius: 1em;
+    padding: 0.8em 0.25em;
+    box-sizing: border-box;
+    width: min(16cqw, 144px);
+  }
+  & .pc-sign {
+    left: 1cqw;
+  }
+  & .pc-foot {
+    right: 1cqw;
+  }
+  & .pc-meter {
+    width: 85%;
+  }
+  & .pc-foot span {
+    text-align: center;
+  }
+}
+@container (max-width:360px) {
+  .pc-sign,
+  .pc-foot {
+    font-size: 12px;
+  }
+}

@@ -1,7 +1,7 @@
 // The server's side of the animals: who is about this match, and what each of them does about whoever comes near.
 // Browsers are told only what each is doing (way.ts), never where it has got to.
 import { clamp } from '../../../kit/math.ts';
-import type { Player } from '../fight/players.ts';
+import { paintOf, type Player } from '../fight/players.ts';
 import { REEK } from '../forage/plants.ts';
 import { jumper, type Host } from '../parts.ts';
 import { dreadOf } from '../tempest/great.ts';
@@ -54,9 +54,11 @@ export class Herds extends Wild {
   /** Whether the great wave is on its way. */
   private wave = false;
 
-  constructor(host: Host, only?: readonly string[]) {
-    super(host);
-    populate(this, only);
+  /** Those of a match, each herd in its home. `only` names the only kinds there may be. */
+  static *settled(host: Host, only?: readonly string[]): Generator<void, Herds> {
+    const w = new Herds(host);
+    yield* populate(w, only);
+    return w;
   }
 
   tick() {
@@ -159,7 +161,7 @@ export class Herds extends Wild {
     const side = sideOf(along, across, up);
     const u = Math.round((along + 0.5) * 15);
     const v = Math.round(((side === 2 ? across : up) + 0.5) * 15);
-    const n = splat(this.host.teams ? by.team : by.color, side, u, v);
+    const n = splat(paintOf(this.host.teams, by), side, u, v);
     this.coat[a.i] = splatted(this.coat[a.i], n, a.k.temper ? COAT : FEW, this.rnd);
   }
   /** A shot, a grenade going off, or paint coming down beside them. */

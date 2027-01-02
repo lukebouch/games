@@ -260,6 +260,7 @@ export class World {
       ...this.hoops.groups,
       ...this.hoops.groups.flatMap(g => g.children),
       this.hoops.beam,
+      ...this.planes.hidden,
       ...this.puffs.hidden,
       ...this.strokes.hidden,
       ...this.island!.trees,

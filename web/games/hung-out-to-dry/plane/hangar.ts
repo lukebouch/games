@@ -5,6 +5,7 @@ import {
   Group,
   InstancedMesh,
   Mesh,
+  MeshBasicMaterial,
   Object3D,
   PlaneGeometry,
   ShaderMaterial,
@@ -16,6 +17,7 @@ import {
   type Vector3,
   type Vector4,
 } from 'three';
+import type { Pose } from '../ghost.ts';
 import { plane } from './craft.ts';
 import { livery } from './livery.ts';
 import { Stance } from './stance.ts';
@@ -113,6 +115,8 @@ export class Hangar {
   private stamp = 0;
   private props: InstancedMesh;
   private cam: Vector3 | null = null;
+  private shadow?: Mesh<BufferGeometry, MeshBasicMaterial>;
+  private racing = false;
   private away = AWAY;
   private near: Craft[] = [];
   private trash: { dispose(): void }[] = [];
@@ -133,6 +137,29 @@ export class Hangar {
     this.stamp++;
     for (const { root } of this.crafts.values()) root.visible = false;
     this.props.count = 0;
+    if (this.shadow) this.shadow.visible = false;
+  }
+  /** The first flight should never have to compile a shader when a ghost comes into view. */
+  private prepareGhost(model: Model) {
+    const coat = new MeshBasicMaterial({ color: '#7efaff', transparent: true, depthWrite: false });
+    this.shadow = new Mesh(model.far, coat);
+    this.shadow.visible = false;
+    this.scene.add(this.shadow);
+    this.trash.push(coat);
+  }
+  /** What the first frame draws unseen. Only a race has a ghost, even if the lobby got one ready. */
+  get hidden() {
+    return this.racing && this.shadow ? [this.shadow] : [];
+  }
+  /** A replay is a drawing only. Keep it out of traffic, sounds, startled birds and the pilot count. */
+  ghost(me: Drawn, at: Pose) {
+    if (!this.shadow) return;
+    const distance = Math.hypot(me.x - at.x, me.y - at.y, me.z - at.z);
+    if (distance <= 3 || !this.cam || Math.hypot(this.cam.x - at.x, this.cam.y - at.y, this.cam.z - at.z) < 6) return;
+    this.shadow.visible = true;
+    this.shadow.material.opacity = Math.min(0.48, (distance - 3) * 0.065);
+    this.shadow.position.set(at.x, at.y, at.z);
+    this.shadow.rotation.set(at.pitch, at.yaw, at.bank, 'YXZ');
   }
   private model({ color, team }: Pick<Plane, 'color' | 'team'>): Model {
     const key = color + (team + 1) * 100;
@@ -174,7 +201,9 @@ export class Hangar {
   }
   /** Puts one in the scene that nobody flies and nobody sees, for getting ready what planes are drawn with. */
   spare() {
-    this.make(NOBODY, this.model({ color: 0, team: -1 })).root.visible = false;
+    const model = this.model({ color: 0, team: -1 });
+    this.make(NOBODY, model).root.visible = false;
+    if (!this.shadow) this.prepareGhost(model);
     this.crafts.delete(NOBODY);
   }
   /** A plane that is somebody else's from now on. */
@@ -186,6 +215,10 @@ export class Hangar {
     const { id, score, kinds } = whose;
     const { props } = this;
     const model = this.model(whose);
+    if (whose.rally) {
+      this.racing = true;
+      if (!this.shadow) this.prepareGhost(model);
+    }
     let craft = this.crafts.get(id);
     if (craft?.model !== model) {
       if (craft) this.scene.remove(craft.root);

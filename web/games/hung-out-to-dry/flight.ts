@@ -2,6 +2,7 @@
 import * as rules from './rules.ts';
 import { gate } from './rally.ts';
 import { LapBook } from './splits.ts';
+import { Ghost } from './ghost.ts';
 import * as land from './land.ts';
 import * as physics from './physics.ts';
 import * as sounds from './sound/sounds.ts';
@@ -76,6 +77,7 @@ class Flight implements Screen<rules.View, rules.Own> {
   private pads = padReader();
   private lap: Lap | null = null;
   private times?: LapBook;
+  private ghost?: Ghost;
   /** The second that was last counted down to. */
   private counted = 0;
   private ready = false;
@@ -87,7 +89,10 @@ class Flight implements Screen<rules.View, rules.Own> {
     const { canvas } = world;
     this.ctx = ctx;
     this.world = world;
-    if (!spectating && ctx.settings.mode === rules.RALLY) this.times = new LapBook();
+    if (!spectating && ctx.settings.mode === rules.RALLY) {
+      this.times = new LapBook();
+      this.ghost = new Ghost();
+    }
     this.shown = shown;
     this.box = el('div', 'hd-box', canvas);
     ctx.stage.append(this.box);
@@ -178,7 +183,10 @@ class Flight implements Screen<rules.View, rules.Own> {
     const { watched, auto } = viewer;
     if (this.times) {
       const mine = view.players.find(p => p.id === this.ctx.myId);
-      if (mine?.rally) this.times.read(mine.score, mine.rally, own.assisted);
+      if (mine?.rally) {
+        const better = this.times.read(mine.score, mine.rally, own.assisted);
+        this.ghost?.record(view.time, mine, better, this.times.bestMs);
+      }
     }
     this.hud.view(shown, { id: watched, what: `Watching ${this.who(watched)}`, auto }, this.times?.line(view.time));
     steer.show(going);
@@ -310,6 +318,10 @@ class Flight implements Screen<rules.View, rules.Own> {
     const kinds = parade ? parade.line(p.id) : p.kinds;
     world.wreck.gone(p.id);
     world.planes.put(p, plane, physics.lean(plane), fast, dt);
+    if (ours && p.id === this.ctx.myId && this.ghost && this.steer.prefs.ghost && this.sky.shown?.phase === 'play') {
+      const at = this.ghost.at(this.sky.time);
+      if (at) world.planes.ghost(plane, at);
+    }
     this.moments.fly(p.id, plane, dt, fast, ours && viewer.chased);
     const hide = ours || parade ? HIDE : null;
     world.washing.trail(p.id, plane, kinds, { hide, fast, worn: whisks.dress }, dt);

@@ -25,6 +25,14 @@ test('Fjord Rally keeps a phone pilot’s gate after a retry', async ({ visit })
   await expect(card).toContainText('Gate 2/11');
   expect(g.last?.view.players[0].score).toBe(1);
   if (await g.page.locator('.hd-more').isVisible()) await g.page.locator('.hd-more').tap();
+  await g.page.locator('#openoptions').tap();
+  const ghost = g.page.getByRole('checkbox', { name: 'Show my best lap' });
+  await expect(ghost).toBeChecked();
+  await ghost.uncheck();
+  await g.page.locator('#closeoptions').tap();
+  expect(await g.page.evaluate(() => JSON.parse(localStorage.getItem('hung-out-to-dry:prefs')!).ghost)).toBe(false);
+  if ((await g.page.locator('.hd-more').isVisible()) && !(await g.page.locator('#endmatch').isVisible()))
+    await g.page.locator('.hd-more').tap();
   await endMatch(g);
 });
 

@@ -5,6 +5,8 @@ import type { NightMatch } from '../../games/night-shift/match.ts';
 import { robber } from '../../games/night-shift/robber.ts';
 
 const games: Record<string, () => Promise<ServerGame>> = {
+  'button-bonk': async () => (await import('../../games/button-bonk/match.ts')).buttonBonk,
+  'moon-market': async () => (await import('../../games/moon-market/match.ts')).moonMarket,
   'moving-day': async () => (await import('../../games/moving-day/match.ts')).movingDay,
   'boom-party': async () => (await import('../../games/boom-party/match.ts')).boomParty,
   'hung-out-to-dry': async () => (await import('../../games/hung-out-to-dry/match.ts')).hungOutToDry,
@@ -24,7 +26,8 @@ export async function play({ game, seed, players, seconds, set }: Scenario) {
     throw Error('Invalid setting for ' + game);
   if (players > seatsFor(info, settings)) throw Error('Too many players for ' + game);
   if (game === 'hung-out-to-dry' && settings.mode && players % 2) throw Error('Teams need an even roster');
-  if (game === 'splashdown') {
+  if (game === 'moon-market') settings.shoppers = players;
+  else if (game === 'splashdown') {
     settings.fill = [0, 8, 18, 24].indexOf(players);
     if (settings.fill < 1) throw Error('Splashdown needs 8, 18 or 24 players');
   } else if ('robots' in settings) settings.robots = players;

@@ -126,3 +126,63 @@ test('capped Jailbreak trials retain progress and flag long card droughts', () =
   assert.match(report([row]).text, /reached card 2  1\/1/);
   assert.equal(fixture('jailbreak', [{ k: 'full' }], null).status, 'truncated');
 });
+
+test('the two table games take exact rosters, replay identically and compare with the same seed', async () => {
+  for (const game of ['button-bonk', 'moon-market']) {
+    for (const players of [2, 3, 8]) {
+      const trial = { ...scenario, game, players };
+      const row = analyze(trial, await play(trial));
+      assert.equal(row.status, 'complete');
+      assert.equal(row.settings[game === 'moon-market' ? 'shoppers' : 'robots'], players);
+      assert.deepEqual(row, analyze(trial, await play(trial)));
+      const words = report([row], [row]).text;
+      assert.match(words, /paired Δ 0\.00/);
+      assert.match(words, game === 'moon-market' ? /complete sets/ : /Wins by first seat/);
+      assert.ok(!/NaN|Infinity/.test(words));
+    }
+  }
+});
+
+test('Button Bonk counts every shot and awards a win only to a sole leader', () => {
+  const seats = players.map((p, i) => ({ ...p, gain: i ? 0 : 5, score: 5 }));
+  const trial = (first: number) =>
+    fixture('button-bonk', [{ k: 'score', players: seats }], { players: [{ ...seats[0], score: first }, seats[1]] });
+  const tie = trial(5);
+  assert.ok(tie.rates.draw);
+  assert.deepEqual(
+    tie.samples.map(s => s.value),
+    [0, 0],
+  );
+  const won = trial(6);
+  assert.deepEqual(
+    won.samples.map(s => s.value),
+    [1, 0],
+  );
+  assert.equal(won.metrics['winning margin'], 1);
+  assert.equal(won.metrics['bullseyes'], 1);
+  assert.equal(won.metrics['misses'], 1);
+});
+
+test('Moon Market totals count only payments that went through and disjoint complete sets', () => {
+  const offers = [
+    { sale: { result: 'win', bid: { coins: 2 } } },
+    { sale: { result: 'tie', bid: { coins: 5 } } },
+    { sale: { result: 'tie', bid: { coins: 5 } } },
+    { sale: { result: 'low', bid: { coins: 1 } } },
+    { sale: { result: 'pass', bid: null } },
+  ];
+  const row = fixture('moon-market', [{ k: 'sold', players: offers }], {
+    players: [
+      { score: 38, basket: [3, 2, 2] },
+      { score: 22, basket: [3, 0, 2] },
+    ],
+  });
+  assert.deepEqual(row.metrics, {
+    'winning margin': 16,
+    'top score': 38,
+    'canceled bids': 2,
+    'fruit sold': 1,
+    'coins spent': 2,
+    'complete sets': 2,
+  });
+});

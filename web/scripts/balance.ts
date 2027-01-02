@@ -65,7 +65,7 @@ function simulate() {
   const set = Object.fromEntries(
     (v.set ?? []).map(pair => {
       const [k, n, ...rest] = pair.split('=');
-      if (!n || rest.length || !Number.isFinite(+n) || ['fill', 'robots'].includes(k))
+      if (!n || rest.length || !Number.isFinite(+n) || ['fill', 'robots', 'shoppers'].includes(k))
         throw Error('Use key=number and --players for roster size');
       return [k, +n];
     }),

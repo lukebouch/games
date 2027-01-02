@@ -11,6 +11,30 @@ export type Played = { journal: Journal; settings: Settings; seconds: number; st
 const SURVIVAL = 'mean observed survival (s)';
 
 export const MEASURES: Record<string, (p: Played) => Measures> = {
+  'button-bonk'({ journal }) {
+    const { rates, metrics, winner } = standings(journal);
+    const shots = journal.of('score').flatMap(line => line.players);
+    metrics.bullseyes = shots.filter(p => p.gain === 5).length;
+    metrics.misses = shots.filter(p => p.gain === 0).length;
+    const samples = journal.seats.map(({ id, at }) => ({
+      id,
+      label: 'start ' + at!.join(','),
+      value: Number(id === winner),
+    }));
+    return { rates, metrics, samples };
+  },
+
+  'moon-market'({ journal }) {
+    const { rates, metrics } = standings(journal);
+    const sales = journal.of('sold').flatMap(line => line.players.map(p => p.sale));
+    const paid = sales.filter(s => s?.result === 'win');
+    metrics['canceled bids'] = sales.filter(s => s?.result === 'tie').length;
+    metrics['fruit sold'] = paid.length;
+    metrics['coins spent'] = paid.reduce((sum, s) => sum + (s?.bid?.coins ?? 0), 0);
+    if (journal.end) metrics['complete sets'] = journal.end.players.reduce((sum, p) => sum + Math.min(...p.basket), 0);
+    return { rates, metrics };
+  },
+
   'moving-day'({ journal }) {
     const bill = journal.end?.invoice;
     const rates: Measures['rates'] = {};
@@ -145,4 +169,18 @@ export function cardsOf(journal: Journal) {
     }
   }
   return { level, progress, cash, metrics };
+}
+
+/** Only a sole leader wins. Leave partial matches out of the standings. */
+function standings(journal: Journal) {
+  const rates: Measures['rates'] = {};
+  const metrics: Measures['metrics'] = {};
+  const players = journal.end?.players;
+  if (!players) return { rates, metrics, winner: undefined };
+  const [first, second] = players.toSorted((a, b) => b.score - a.score);
+  const margin = first.score - second.score;
+  rates.draw = margin === 0;
+  metrics['top score'] = first.score;
+  metrics['winning margin'] = margin;
+  return { rates, metrics, winner: margin ? first.id : undefined };
 }

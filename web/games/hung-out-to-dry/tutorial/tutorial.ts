@@ -20,13 +20,13 @@ function steering() {
     'Drag on the left. ' + (invert ? 'Drag down to climb and up to dive.' : 'Drag up to climb and down to dive.'),
   );
 }
-const controls = (): Controls => [
+const controls = (racing = false): Controls => [
   ['Steer', steering()],
   ['Boost', by('Hold [Shift]', 'Hold [A] or [RT]', 'Hold [Boost]')],
-  ['Fire a clothespin', by('[Space]', '[X]', '[Fire]')],
+  [racing ? 'Retry from the last gate' : 'Fire a clothespin', by('[Space]', '[X]', racing ? '[Retry]' : '[Fire]')],
   ['Barrel roll', by('[Q] or [E]', '[LB], [RB] or [B]', '[Roll]')],
 ];
-const moreControls = (): Controls => [
+const moreControls = (racing = false): Controls => [
   ...by<Controls>(
     [
       [
@@ -34,7 +34,10 @@ const moreControls = (): Controls => [
         'Hold right-click and move the mouse. The game holds the mouse while you fly. [Esc] lets it go, and a click ' +
           'takes it again.',
       ],
-      ['Steer with the mouse', '[T] turns it on and off. Move the crosshair to steer, and click to fire.'],
+      [
+        'Steer with the mouse',
+        '[T] turns it on and off. Move the crosshair to steer' + (racing ? '.' : ', and click to fire.'),
+      ],
     ],
     [],
     [],
@@ -115,6 +118,33 @@ const TIPS = [
   'Diving makes you faster. Climbing makes you slower.',
 ];
 export const tutorial = ({ mode, minutes, robots }: rules.Settings): Tutorial => {
+  if (mode === rules.RALLY)
+    return {
+      goal: `Fly through the most gates in ${plural(minutes, 'minute')}. If you tie, the pilot who reached the last gate first wins.`,
+      controls: controls(true),
+      chapters: [
+        {
+          title: 'Fjord Rally',
+          steps: [
+            {
+              title: 'Follow the gold marker',
+              text: 'Fly through the middle of the hoop. The pale outline shows the gate after it, so you can plan your turn.',
+              picture: pictures.gate,
+            },
+            {
+              title: 'Missed a gate?',
+              text: `Turn back or press **Retry**. After a crash or a retry you return to your last gate in ${rules.OUT} seconds. The clock keeps running.`,
+              picture: pictures.crash,
+            },
+          ],
+        },
+      ],
+      tips: [
+        'Eleven gates make a lap. Keep flying to beat your best time.',
+        'Save boost for the straights. You can fly straight through other planes.',
+      ],
+      more: { about: 'More controls', controls: moreControls(true), chapters: [], tips: [] },
+    };
   const teams = mode === 1;
   const whose = teams ? 'a rival’s' : 'someone’s';
   return {

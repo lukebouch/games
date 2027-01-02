@@ -3,6 +3,7 @@ import { door, type Opening, win } from '../../../../engine/kit.ts';
 import { both } from '../../../../engine/pieces/parts.ts';
 import { choice, colour, num } from '../../../../engine/pieces/piece.ts';
 import { piece } from '../piece.ts';
+import { support } from '../supports.ts';
 import { BEAM, board, bunk, gable, LOG, PALE, PLANK, RIDGE, RIVER, ROOF } from './logs.ts';
 
 /**
@@ -47,7 +48,7 @@ piece('Landmarks', 'ground', 'Park lookout', { h: num(10, 6, 16, 0.5) }, (k, { h
     k.wall('x', 0, side * 2.2, 4.8, 2.7, side > 0 ? [door(0, 1.5)] : [win(-1.5, 1), win(1.5, 1)], LOG, h, 0.3, PALE);
     k.wall('z', side * 2.25, 0, 4.1, 2.7, [win(0, 2.6)], LOG, h, 0.3, PALE);
   }
-  k.lamp(0, h + 2.4, 0, 6);
+  k.lamp(0, h + 2.5, 0, 6);
   k.off(0.9, 1, 0.9, BEAM, 0, h, 0);
   k.deco(1, 0.06, 1, PALE, 0, h + 1, 0);
   for (let i = 0; i < 4; i++)
@@ -88,9 +89,9 @@ piece(
   },
   (k, { name }) => {
     const [w] = board(k, name, 0, 0.75, 0, 0.13, 1, true);
-    k.off(w, 0.75, 0.6, RIVER[1], 0, 0, 0);
+    support(k, w, 0.75, 0.6, RIVER[1], 0, 0);
     for (const side of both) {
-      k.off(0.8, 2.9, 0.8, RIVER[0], side * (w / 2 + 0.3), 0, 0);
+      support(k, 0.8, 2.9, 0.8, RIVER[0], side * (w / 2 + 0.3), 0);
       k.off(1, 0.25, 1, BEAM, side * (w / 2 + 0.3), 2.9, 0);
       for (let i = 0; i < 4; i++)
         k.deco(0.86, 0.4, 0.5, RIVER[(i + 2) % 5], side * (w / 2 + 0.3), 0.2 + i * 0.7, 0.18 * (i % 2 ? 1 : -1));
@@ -129,11 +130,14 @@ piece('Getting about', 'ground', 'Log bridge', { l: num(16, 4, 34, 2), w: num(5,
     k.off(l, 0.22, 0.22, LOG, 0, 0.7, z);
     for (let x = -l / 2 + 0.3; x <= l / 2; x += (l - 0.6) / Math.round(l / 3)) k.off(0.26, 0.95, 0.26, BEAM, x, 0, z);
     for (const t of both) {
-      k.off(1, 1.5, 1, RIVER[1], t * (l / 2 - 0.4), -0.4, side * (w / 2 + 0.2));
+      support(k, 1, 1.1, 1, RIVER[1], t * (l / 2 - 0.4), side * (w / 2 + 0.2));
       k.off(1.2, 0.2, 1.2, RIVER[2], t * (l / 2 - 0.4), 1.1, side * (w / 2 + 0.2));
     }
   }
-  for (const x of l > 12 ? [-l / 6, l / 6] : []) k.off(1, 3, w - 0.6, RIVER[0], x, -3.35, 0);
+  for (const x of l > 12 ? [-l / 6, l / 6] : []) {
+    const y = Math.min(-3.35, k.surface(x, 0, 'point'));
+    k.footing(1, -0.35 - y, w - 0.6, RIVER[0], x, y, 0);
+  }
 });
 
 /**

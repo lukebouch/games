@@ -8,7 +8,7 @@ import { replaying } from '../../../shared/client/replay.ts';
 import type { Weapon } from '../physics.ts';
 import { isLosing, siteOf } from '../hud-rounds.ts';
 import { keptUp, type Own, type View } from '../protocol.ts';
-import { OUTFIT_NAMES, outfitOf } from '../rules.ts';
+import { FREEZE_TAG, OUTFIT_NAMES, outfitOf } from '../rules.ts';
 import { Tension } from '../tension.ts';
 import type { Play } from './play.ts';
 
@@ -187,6 +187,7 @@ const several = (n: number, one: string) => {
   return n > 0 ? one : '';
 };
 function stakes(v: View) {
+  if (v.mode === FREEZE_TAG) return 'First team ahead wins';
   if (v.hill) return 'The hill is still in play';
   return v.flags ? 'A flag is still out' : 'The next splat wins';
 }

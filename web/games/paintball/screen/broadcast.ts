@@ -1,7 +1,7 @@
 // What whoever chooses for spectators, and a TV, are told of the match.
 import type { Told } from '../../../engine/screen/spectator.ts';
 import { inZone } from '../../../engine/world.ts';
-import { TEAM_COLORS } from '../rules.ts';
+import { FREEZE_TAG, TEAM_COLORS } from '../rules.ts';
 import type { PlayerView } from '../protocol.ts';
 import type { Play } from './play.ts';
 
@@ -10,6 +10,7 @@ export function toldOf(play: Play): Told {
   /** What they have scored, however this is played. */
   const scoreOf = ({ score }: PlayerView) => {
     const { flags, hill, round } = match.view;
+    if (match.view.mode === FREEZE_TAG) return `${score} saves · `;
     if (flags) return `${score} captures · `;
     return hill && !round ? `${Math.floor(score)}s · ` : '';
   };

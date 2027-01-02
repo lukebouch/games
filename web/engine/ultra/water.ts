@@ -383,12 +383,22 @@ function fullWater(r: Recipe, material: Material, ctx: Ctx) {
     const clouds = r.clear || r.far ? mix(float(0.25), float(1), smoothstep(0, 0.2, u.weather.x)) : undefined;
     const shade = shadeLit(ctx.lights, diffuse, up, laid.light, null, clouds);
     const directDiffuse = diffuse.mul(shade.direct);
-    const out = diffuse.mul(shade.indirect).add(directDiffuse).toVar();
+    const body = diffuse.mul(shade.indirect).add(directDiffuse);
+    const out = body.toVar();
     if (mirror) addMirror(out, mirror, { ...s, up, g2 }, mirrors);
-    // No mirror is drawn for the far sea, only what would mostly be in it.
+    // The open sea reflects just the sky. Fade to that before the edge so reflections of islands
+    // don't end in a straight line across the water.
+    const skyMirror = () => mirrorWater(body, behind(reflect(eye.negate(), up), sky, night, moon), g2, shore);
     if (r.far) {
-      const mirrored = mirrorWater(out, behind(reflect(eye.negate(), up), sky, night, moon), g2, shore);
+      const mirrored = skyMirror();
       out.assign(hides ? mix(mirrored, out, hides) : mirrored);
+    } else if (r.clear && place) {
+      const margin = vec2(place.w.w / 2, place.w.d / 2).sub(at.xz.abs());
+      const gap = margin.x.min(margin.y);
+      If(gap.lessThan(18), () => {
+        const fade = smoothstep(0, 18, gap);
+        out.assign(mix(skyMirror(), out, hides ? fade.max(hides) : fade));
+      });
     }
     // Light on the water after the mirror. The direct term already knows about roofs, bridges and passing clouds.
     If(isDay().and(directDiffuse.g.greaterThan(0.001)), () => {

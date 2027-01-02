@@ -432,7 +432,7 @@ export const whales: State = {
     return d.weather === 'rain' ? 0.5 : 1;
   },
   finds: [
-    [X - WALL - 1.3, GROUND + 6, Z + 0.6, ['hook', 'sniper', 'wings'], 'up'],
+    [X - WALL - 1.3, GROUND + 6, Z + 0.6, ['hook', 'sniper', 'climbers'], 'up'],
     [280.2, GROUND, 14.4, ['paint', 'grenades', 'sprinkler']],
     [297, GROUND + 0.5, 23, ['paint', 'smock', 'grenades']],
   ],

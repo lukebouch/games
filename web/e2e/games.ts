@@ -7,6 +7,7 @@
 // paintball       WASD, Space, C/Shift, R, F, Q, E, 1-4, night 5 and T, V, Tab, [ ], Esc  move and look drags, six
 // buttons  yes
 //  moving-day      WASD/arrows, Space/E, Shift/F, Q/R (or mouse) walk drag, Grab, Heave and Turn         yes
+//  signal-cabin    A-H, arrows and Space                         tap a switch                            yes
 //  hung-out-to-dry WASD/arrows, Shift, Space, Q/E, I, T (or mouse)  steer drag, boost, pin and roll       yes
 import { expect, finger, hold, pad, type Guest } from './kit.ts';
 import { OFF } from '../games/shelf.ts';
@@ -103,6 +104,15 @@ const ROWS: Row[] = [
     heard: (s, id, was) => acked(s) && moved(s.view.guard.id === id ? s.view.guard : by(s.own.seen, id), was),
   },
   {
+    id: 'putter-cove',
+    name: 'Putter Cove',
+    play: 'play',
+    keys: g => hold(g, ['Space'], 120),
+    pad: g => pad(g, ['A'], 120),
+    touch: g => finger(g, [0.65, 0.48], [0.4, 0.52], 320),
+    heard: (s, id) => acked(s, 0) && by(s.view.players, id)?.strokes > 0,
+  },
+  {
     id: 'paintball',
     name: 'Paintball',
     play: 'play',
@@ -146,6 +156,32 @@ const ROWS: Row[] = [
       const p = by(s.view.players, id)?.p;
       return acked(s) && s.view.phase === 'play' && moved(p && { x: p[0], y: p[2] }, was);
     },
+  },
+  {
+    id: 'rapid-rescue',
+    name: 'Rapid Rescue',
+    play: 'play',
+    wait: 10,
+    keys: wander,
+    touch: g => {
+      const d = turn++ % 2 ? 0.1 : -0.1;
+      return finger(g, [0.15, 0.75], turn % 4 < 2 ? [0.15 + d, 0.75] : [0.15, 0.75 + d], 350);
+    },
+    pad: g =>
+      pad(
+        g,
+        [],
+        350,
+        (
+          [
+            [0, -1],
+            [1, 0],
+            [0, 1],
+            [-1, 0],
+          ] as const
+        )[turn++ % 4] as [number, number],
+      ),
+    heard: (s, id) => acked(s) && !!s.view.players.find((p: any) => p.id === id && (p.dx || p.dy || p.casts)),
   },
   {
     id: 'splashdown',
@@ -240,6 +276,15 @@ const ROWS: Row[] = [
         )[turn++ % 4] as [number, number],
       ),
     heard: (s, id, was) => acked(s) && moved(by(s.view.players, id), was),
+  },
+  {
+    id: 'signal-cabin',
+    name: 'Signal Cabin',
+    play: 'play',
+    keys: g => hold(g, ['Space'], 120),
+    pad: g => pad(g, ['A'], 120),
+    touch: g => g.page.locator('.sg-switch:enabled').first().tap(),
+    heard: s => acked(s, 0),
   },
   {
     id: 'moving-day',

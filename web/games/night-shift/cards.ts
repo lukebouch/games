@@ -50,20 +50,27 @@ export function cards(ctx: Context<Settings, Input>, room: HTMLElement, input: C
     signal,
     r => [
       h('b', null, r.title),
-      r.clips.map(c => h('p', { class: 'next' }, nearMiss(nameOf(ctx, c.id), c))),
       Scores({
         rows: r.rows,
         id: p => p.id,
         color: p => p.color,
         columns: [{ name: true, cell: p => p.who }, { cell: p => p.text }],
       }),
-      r.awards.map(a => h('p', null, a)),
-      h('p', null, r.tally),
-      r.next ? h('p', { class: 'next' }, `Next on guard: ${r.next}`) : null,
+      h(
+        'div',
+        null,
+        r.clips.map(c => h('p', { class: 'next' }, nearMiss(nameOf(ctx, c.id), c))),
+        r.awards.map(a => h('p', null, a)),
+        h('p', null, r.tally),
+        r.next ? h('p', { class: 'next' }, `Next on guard: ${r.next}`) : null,
+      ),
     ],
     { cls: 'ns-card ns-report' },
   );
   intro.show(null);
+  report.root.tabIndex = 0;
+  report.root.setAttribute('role', 'region');
+  report.root.setAttribute('aria-label', 'Night report');
   report.show(null);
 
   const withName = (r: Report['rows'][number]): Row => ({

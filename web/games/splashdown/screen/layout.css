@@ -1,3 +1,5 @@
+@import '../../../engine/screen/hud/podium.css';
+
 /* Where everything on screen is and how big it is. How it looks is in ../style.css. */
 [data-screen='game'][data-game='splashdown'] {
   --bg: #20283a;
@@ -763,221 +765,6 @@ body:is(.pad, :not(.touch)) .sd-view {
 body:has(.sd-end:not([hidden])) :is(.sd-touch, .sd-gear) {
   display: none;
 }
-/* ---- the end: the winner's colour over the whole screen, the best three on a podium, and the host's buttons in a bar along the bottom ---- */
-.sd-end {
-  inset: 0;
-  z-index: 5;
-  pointer-events: auto;
-  overflow: auto;
-  font-family: var(--display);
-}
-.sd-end section {
-  min-height: 100%;
-  box-sizing: border-box;
-  padding: clamp(1rem, 4cqh, 2.5rem) 1rem calc(clamp(5rem, 14cqh, 7.5rem) + var(--below, 0px));
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: clamp(0.6rem, 2.5cqh, 1.4rem);
-  text-align: center;
-  background:
-    radial-gradient(#0000 1.5px, #0002 2px) 0 0/9px 9px,
-    linear-gradient(var(--w), color-mix(in srgb, var(--w) 55%, #20283a));
-  animation: sd-end 0.35s ease-out;
-}
-@keyframes sd-end {
-  from {
-    opacity: 0;
-    scale: 1.04;
-  }
-}
-.sd-end header {
-  display: grid;
-  gap: 0.3rem;
-  justify-items: center;
-}
-.sd-end h2 {
-  font: 400 clamp(2.6rem, 13cqh, 8rem)/0.95 var(--display);
-  letter-spacing: 0;
-  text-shadow: 0 0.07em 0 var(--ink);
-  overflow-wrap: anywhere;
-}
-.sd-end .you {
-  font: 800 clamp(0.85rem, 2.4cqh, 1.3rem) var(--body);
-  text-transform: uppercase;
-  letter-spacing: 0.15em;
-  padding: 0.2em 0.8em;
-  background: var(--ink);
-}
-.sd-end .you.won {
-  color: #ffcf3f;
-}
-.sd-end .tally {
-  display: flex;
-  gap: 0.5em;
-  font-size: clamp(1.5rem, 5cqh, 3rem);
-  background: var(--ink);
-  padding: 0 0.5em;
-}
-.sd-end .tally b + b::before {
-  content: '–';
-  color: #fff;
-  margin-right: 0.5em;
-}
-.sd-end .about {
-  font: 600 clamp(0.8rem, 2.2cqh, 1.1rem) var(--body);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  opacity: 0.85;
-}
-.sd-end .steps {
-  flex: 1;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  gap: clamp(0.4rem, 1.5cqw, 1.2rem);
-}
-.sd-end .step {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  width: clamp(7.5rem, 18cqw, 14rem);
-}
-.sd-end .step.away {
-  opacity: 0.55;
-}
-.sd-end .step canvas,
-#stage .sd-end .step canvas {
-  width: min(70%, 15cqh);
-  height: auto;
-  margin-bottom: -0.4rem;
-  filter: drop-shadow(0 6px 0 #0003);
-}
-.sd-end .step div {
-  width: 100%;
-  box-sizing: border-box;
-  border: 5px solid var(--ink);
-  display: grid;
-  align-content: start;
-  gap: 0.1rem;
-  padding: 0.6rem 0.4rem;
-  box-shadow: inset 0 -0.5rem 0 #0002;
-}
-.sd-end .step b {
-  font-size: clamp(1.6rem, 6cqh, 3.4rem);
-  line-height: 1;
-}
-.sd-end .step b.in {
-  font-size: clamp(1.2rem, 4cqh, 2.2rem);
-  white-space: nowrap;
-}
-.sd-end .step span {
-  font: 800 1.05rem var(--body);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.sd-end .step small {
-  font: 600 0.9rem var(--body);
-  opacity: 0.85;
-}
-.sd-end .sd-badge {
-  margin-right: 0.3em;
-}
-.sd-end .s1 div {
-  min-height: clamp(5.5rem, 20cqh, 12rem);
-}
-.sd-end .s2 div {
-  min-height: clamp(4.5rem, 14cqh, 8.5rem);
-}
-.sd-end .s3 div {
-  min-height: clamp(3.5rem, 10cqh, 6rem);
-}
-.sd-end .step.me div {
-  outline: 4px solid #ffcf3f;
-  outline-offset: 2px;
-}
-.sd-end ol {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.4rem;
-  max-width: min(64rem, 96%);
-}
-.sd-end li {
-  display: flex;
-  align-items: center;
-  gap: 0.35em;
-  background: var(--ink);
-  padding: 0.25em 0.7em;
-  font: 700 0.95rem var(--body);
-  border-left: 0.4em solid var(--c);
-}
-.sd-end li i {
-  font-style: normal;
-  opacity: 0.6;
-  margin-right: 0.2em;
-}
-.sd-end li b {
-  margin-left: 0.4em;
-  color: #ffcf3f;
-}
-.sd-end li.me {
-  outline: 3px solid #ffcf3f;
-}
-.sd-end li.away {
-  opacity: 0.55;
-}
-/* A match the host ended early has no end screen, and keeps the usual box. */
-[data-phase='ended'][data-game='splashdown']:has(.sd-end:not([hidden])) #end {
-  inset: auto 0 var(--below, 0px);
-  translate: none;
-  width: auto;
-  max-width: none;
-  margin: 0;
-  padding: clamp(0.6rem, 2cqh, 0.9rem) 1rem;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  background: #20283af0;
-  color: #f4ecd6;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-}
-[data-game='splashdown']:has(.sd-end:not([hidden])) #champ {
-  display: none;
-}
-[data-game='splashdown']:has(.sd-end:not([hidden])) #endbtns {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.8rem;
-}
-[data-game='splashdown']:has(.sd-end:not([hidden])) #endbtns .go {
-  order: 1;
-}
-[data-game='splashdown'] #endbtns[hidden] {
-  display: none;
-}
-/* A short screen keeps only the podium's blocks, above the room's bar where that comes down to the bottom. */
-@container (max-height:480px) {
-  .sd-end .step canvas,
-  #stage .sd-end .step canvas {
-    display: none;
-  }
-  .sd-end :is(.s1, .s2, .s3) div {
-    min-height: 0;
-  }
-  .sd-end .s1 div {
-    padding-block: 1rem;
-  }
-}
-@media (max-height: 500px) {
-  .touch:not(.pad, [data-watching])[data-game='splashdown'] {
-    --below: 2.9rem;
-  }
-}
 [data-watching] .sd-ammo,
 [data-watching] .sd-cross {
   display: none;
@@ -1198,6 +985,15 @@ body:has(.sd-end:not([hidden])) :is(.sd-touch, .sd-gear) {
     top: 6px;
     font-size: 0.72rem;
   }
+  /* Clear of the buttons for the right thumb, and of a treasure map at the top. */
+  & .sd-minimap {
+    --w: clamp(92px, 26cqh, 130px);
+    right: 16px;
+    bottom: calc(var(--fire-bottom) + var(--fire-size) + 66px);
+  }
+  & .sd-hud:has(.hunt-sketch:not([hidden])) .sd-minimap {
+    right: calc(26px + max(18px, env(safe-area-inset-right)) + clamp(104px, 17cqw, 150px));
+  }
   /* Leave one line below the score for what is said of the ring. */
   & .sd-status {
     line-height: 1.2;
@@ -1210,6 +1006,11 @@ body:has(.sd-end:not([hidden])) :is(.sd-touch, .sd-gear) {
     & .sd-note {
       top: auto;
       bottom: 322px;
+    }
+    & .sd-hud .sd-minimap {
+      --w: 92px;
+      right: 8px;
+      bottom: 345px;
     }
     & .sd-feed {
       top: calc(2.3% + clamp(24px, 4cqh, 37px) + 72px);
@@ -1319,6 +1120,26 @@ body:has(.sd-end:not([hidden])) :is(.sd-touch, .sd-gear) {
   display: block;
   width: 100%;
   height: 100%;
+}
+/* The small one, of what is near, in the corner. */
+.sd-minimap {
+  --w: clamp(112px, 25cqh, 300px);
+  right: 1.2%;
+  bottom: 2.5%;
+  width: var(--w);
+  height: var(--w);
+  box-sizing: border-box;
+  border: 3px solid var(--ink);
+  background: #0a1f1b;
+  opacity: 0.94;
+}
+.sd-minimap canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.sd-hud:has(.sd-board:not([hidden])) .sd-minimap {
+  display: none;
 }
 /* Says that their device can't keep up with the lighting they chose: in the first menu, and in a dialog of its own during play. */
 .sd-heavy {

@@ -2,10 +2,13 @@
 export const SHELF = [
   'paintball',
   'splashdown',
+  'putter-cove',
   'moving-day',
   'boom-party',
+  'signal-cabin',
   'hung-out-to-dry',
   'night-shift',
+  'rapid-rescue',
   'jailbreak',
   'doodle-dash',
   'tanks-rebirth',

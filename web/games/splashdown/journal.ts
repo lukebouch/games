@@ -40,13 +40,14 @@ const LEGEND = {
     'nearest place with a name.',
   match:
     "This line: the day's weather and surprise, the settings, the way the plane flew, and who played on which " +
-    'side. Side 0 is Red, 1 is Blue, and -1 means everyone alone. In ring, each stage is a circle that it closes ' +
+    'side. Side 0 is Red, 1 is Blue, and -1 means everyone alone. Any other is one that somebody began alone in an ' +
+    'infection. In ring, each stage is a circle that it closes ' +
     'to between `from` and `to` seconds left.',
   jump: 'Someone left the plane: how many seconds into play, and how high up.',
   land: 'Their parachute came down: where, how many seconds they were in the air, and whether in water.',
   take: 'Someone picked something up: what, and how many balls or how many of it.',
   move:
-    'Someone gets about in another way from here on: on foot, swimming, on wings, with a jetpack, driving or ' +
+    'Someone gets about in another way from here on: on foot, swimming, with a jetpack, driving or ' +
     'riding along in something, crawling as they are down, on an animal, on a ride or the train, or swept off by a wave, a twister or an ' +
     'avalanche. `for` is how many seconds they had gone the way before, which is `was`.',
   did:
@@ -60,7 +61,7 @@ const LEGEND = {
   out:
     'Someone went out for good. by and with: who soaked them through and what with, how far off that one was, and ' +
     'what each robot of the two was about just then. turned: they weren’t out, but got up again on that side a moment ' +
-    'later, as this is an infestation. Otherwise why: ring (caught outside it), sea (ran out of ' +
+    'later, as this is an infection. Otherwise why: ring (caught outside it), sea (ran out of ' +
     'breath) or away (gone too long). carrying is what they left behind.',
   down:
     'Someone was soaked through but not out, as they had a friend still up: they crawl about until one dries them ' +
@@ -109,7 +110,6 @@ function wayOf(p: Player): string {
   if (b.train?.on) return 'train';
   if (b.perch) return 'sitting';
   if (b.swim) return 'swimming';
-  if (b.glide) return 'wings';
   if (b.floored) return 'crawling';
   return b.jet ? 'jetpack' : 'foot';
 }
@@ -146,7 +146,7 @@ export class Journal {
       surprise: DAYS[m.day].name,
       ...m.today,
       sides: SETTINGS.party.options[s.party][1],
-      ...(m.infests && { mode: 'Infestation' }),
+      ...(m.infects && { mode: 'Infection' }),
       minutes: s.minutes,
       robots: SETTINGS.fill.options[s.fill][1],
       skill: SETTINGS.skill.options[s.skill][1],
@@ -355,7 +355,8 @@ export class Journal {
     this.write('at', {
       left: r1(m.phase.left * TICK),
       ring: { at: [r1(c.x), r1(c.z)], r: r1(c.r) },
-      ...(m.teams && { still: m.left }),
+      ...(m.split && { still: m.left }),
+      ...(m.camps && { still: m.camps.map(c => [c.team, c.left]) }),
       players: m.players.filter(p => p.alive).map(p => this.seen(p)),
       ...(m.nades.length && { balloons: m.nades.map(n => ({ by: n.by, at: at(n) })) }),
       ...(m.sentries.length && { sentries: m.sentries.map(s => ({ by: s.by, at: at(s) })) }),

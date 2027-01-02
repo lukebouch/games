@@ -93,7 +93,7 @@ export const pinata: Kind = {
         t,
         'paint',
         w.pick(['grenades', 'grenades', 'smock', 'boots'] as const),
-        w.pick(['paint', 'wings', 'radar', 'hook'] as const),
+        w.pick(['paint', 'climbers', 'radar', 'hook'] as const),
       );
   },
   look(r, s) {

@@ -32,11 +32,14 @@ export type Coverage = {
 };
 const shows: Record<string, string> = {
   'moving-day': 'Moving Day',
+  'signal-cabin': 'Signal Cabin',
   paintball: 'Fieldside',
   splashdown: 'Surf report',
+  'putter-cove': 'Putter Cove',
   'hung-out-to-dry': 'The Air Show',
   jailbreak: 'Breakout',
   'night-shift': 'Museum watch',
+  'rapid-rescue': 'Rapid Rescue',
   'boom-party': 'Tank league',
   'doodle-dash': 'Doodle Dash',
   'button-bonk': 'Button Bonk',

@@ -1,6 +1,6 @@
 // What is over the canvas: the round, the word as far as you may see it, and liking what is drawn or not.
 import type { Seen } from './seen.ts';
-import { button, el, show } from '../../kit/ui/dom.ts';
+import { button, el, keyed, show, text } from '../../kit/ui/dom.ts';
 
 export class Header {
   private readonly round = el('span', 'dd-round', 'Round 1 / 3');
@@ -9,6 +9,7 @@ export class Header {
   private readonly like: HTMLButtonElement;
   private readonly dislike: HTMLButtonElement;
   private readonly status = el('span', 'dd-status');
+  private readonly update = keyed();
   readonly root: HTMLElement;
 
   constructor(react: (up: boolean) => void) {
@@ -26,16 +27,18 @@ export class Header {
   }
   show(s: Seen) {
     const { v, me, drawing, spectating } = s;
-    this.round.textContent = `Round ${v.round} / ${v.rounds}`;
+    text(this.round, `Round ${v.round} / ${v.rounds}`);
     const [label, word] = wordOf(s);
-    this.label.textContent = label;
-    this.word.replaceChildren(...(word === null ? blanks(s) : [word]));
+    text(this.label, label);
+    this.update('word', word ?? [v.mask, v.lengths], () => {
+      this.word.replaceChildren(...(word === null ? blanks(s) : [word]));
+    });
     const reacts = !spectating && v.phase === 'play' && !drawing;
     show(this.like, reacts);
     show(this.dislike, reacts);
     this.like.classList.toggle('active', me?.liked === 1);
     this.dislike.classList.toggle('active', me?.liked === -1);
-    this.status.textContent = statusOf(s);
+    text(this.status, statusOf(s));
     this.status.classList.toggle('dd-status-hit', !!me?.guessed);
   }
 }

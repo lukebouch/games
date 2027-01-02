@@ -57,7 +57,12 @@ export const chimes: Kind = {
     t.on = 20;
     w.learnt(by, 'tune');
     w.later(1.4, () =>
-      w.pay(t, w.pick(['boots', 'wings', 'radar', 'hook', 'jets', 'sniper', 'sentry'] as const), 'smock', 'grenades'),
+      w.pay(
+        t,
+        w.pick(['boots', 'climbers', 'radar', 'hook', 'jets', 'sniper', 'sentry'] as const),
+        'smock',
+        'grenades',
+      ),
     );
   },
   look(r, s) {

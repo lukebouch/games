@@ -25,7 +25,7 @@ piece(
       floor: '#7a5a48',
       inner: false,
       n: [door(-2.5)],
-      s: [win(-3), door(1.8), win(4, 1)],
+      s: [win(-3), door(1.8)],
       e: [win(-2.5), win(2.5)],
       w: [win(2.5)],
       stair: 'w',
@@ -92,14 +92,14 @@ piece(
     // Charts, a desk and a globe downstairs, and stars on the ceiling.
     k.off(2.4, 0.9, 0.9, C.wood, 2.6, 0, -4.4);
     k.deco(1.1, 0.03, 0.7, '#f7f1e3', 2.6, 0.9, -4.4);
-    k.off(0.6, 0.8, 0.6, '#5c3a29', 3.9, 0, 0.5);
+    k.off(0.6, 0.85, 0.6, '#5c3a29', 3.9, 0, 0.5);
     k.deco(0.7, 0.7, 0.7, '#3f86c9', 3.9, 0.85, 0.5);
     k.deco(0.72, 0.3, 0.4, '#7fb84a', 3.9, 1.1, 0.55);
     for (const [x, q] of [
       [-0.2, 1.4],
       [1.6, 1.5],
     ]) {
-      k.deco(1.3, 1, 0.05, '#22314f', x, q, -h + 0.44);
+      k.deco(1.3, 1, 0.09, '#22314f', x, q, -h + 0.44);
       for (let i = 0; i < 6; i++)
         k.deco(0.07, 0.07, 0.03, '#fff3b0', x - 0.5 + hash(i, 1, 153), q + 0.1 + 0.8 * hash(i, 2, 153), -h + 0.47, {
           glow: true,

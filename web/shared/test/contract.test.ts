@@ -41,6 +41,17 @@ const PROFILES: Record<string, Omit<K.Profile, 'game'>> = {
       assert.ok(!('me' in own));
     },
   },
+  'putter-cove': {
+    play: 'play',
+    roster: players,
+    colors: true,
+    robots: { robots: 7 },
+    watching: own => assert.equal(own, null),
+    inputs: (v, _o, id, seq) => {
+      const p = v?.players.find((s: { id: number }) => s.id === id);
+      return !p || p.strokes >= 6 ? [] : [{ hole: v.hole, stroke: p.strokes, angle: seq / 7, power: 0.54 }];
+    },
+  },
   paintball: {
     play: 'play',
     roster: players,
@@ -49,6 +60,14 @@ const PROFILES: Record<string, Omit<K.Profile, 'game'>> = {
     colors: true,
     inputs: (_v, _o, id, seq) => [{ a: 'run', k: [[seq, seq % 30 ? 0 : 1, way(seq, id) * 100, 100, seq * 100, 0]] }],
     watching: own => assert.deepEqual(own, { ack: 0 }),
+  },
+  'rapid-rescue': {
+    play: 'play',
+    roster: players,
+    ack,
+    robots: { robots: 7 },
+    colors: true,
+    inputs: (_v, _o, id, seq) => [{ seq, dx: way(seq, id), dy: way(seq, id + 2), cast: seq % 60 === 3 }],
   },
   splashdown: {
     play: 'play',
@@ -93,6 +112,20 @@ const PROFILES: Record<string, Omit<K.Profile, 'game'>> = {
     robots: { robots: 3 },
     colors: true,
     inputs: (_v, _o, id, seq) => [{ seq, dx: way(seq, id), dy: way(seq, id + 2), hit: seq % 60 === 3 }],
+  },
+  'signal-cabin': {
+    play: 'play',
+    roster: players,
+    colors: true,
+    robots: { robots: 7 },
+    watching: own => assert.equal(own, null),
+    inputs: (v, _o, id) => {
+      if (!v) return [];
+      const point = v.players.findIndex((s: { id: number }) => s.id === id);
+      if (point < 0) return [];
+      const first = Math.ceil((point * 8) / v.players.length);
+      return [{ point: first, serial: v.points[first].serial }];
+    },
   },
   'moving-day': {
     play: 'play',

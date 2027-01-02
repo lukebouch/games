@@ -46,7 +46,7 @@ const BESIDE =
     put.add(this);
     const [x, y, z] = LOOT[${process.env.SPOT ?? 9}];
     ['rifle', 'paint', 'goldSniper', 'radar', 'sentry'].forEach((kind, i) => this.finds.lay(kind, [x + (i - 2) * 1.7, y, z - 1.5]));
-    for (const kind of ['machine', 'wings', 'boots']) this.finds.lay(kind, [x, y, z + 3]);
+    for (const kind of ['machine', 'climbers', 'boots']) this.finds.lay(kind, [x, y, z + 3]);
     b.x = x; b.y = y; b.z = z + 3; b.vx = b.vz = 0;
   };`);
 const TOUR: [name: string, x: number, z: number, y?: number][] = [

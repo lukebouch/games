@@ -1,5 +1,7 @@
 // Xbox-style controllers, through the browser's Gamepad API.
 
+import { onPointerUse } from './pointer.ts';
+
 /** Where each button sits in the standard layout. */
 export const B = {
   A: 0,
@@ -49,11 +51,12 @@ function use(on: boolean) {
 }
 /** Whether the controller, rather than the keyboard or mouse, was used last. */
 export const usingPad = () => using;
-for (const e of ['keydown', 'pointerdown']) addEventListener(e, () => use(false), true);
+addEventListener('keydown', () => use(false), true);
+onPointerUse(() => use(false));
 addEventListener(
   'pointermove',
   e => {
-    if (e.movementX || e.movementY) use(false);
+    if (e.pointerType !== 'touch' && (e.movementX || e.movementY)) use(false);
   },
   true,
 );
@@ -64,17 +67,23 @@ export const onPad = (run: () => void) => {
   pressed = run;
 };
 
+/** The controllers that can be read. */
+function connected(): Gamepad[] {
+  // Other layouts are skipped: their triggers can look like a stick held to one side.
+  try {
+    return [...(navigator.getGamepads?.() ?? [])].filter(g => g?.connected && g.mapping === 'standard') as Gamepad[];
+  } catch {
+    return []; // blocked by the page embedding us
+  }
+}
+/** Whether there is a controller to read. */
+export const hasPad = () => connected().length > 0;
+
 /** The controller in use. Picking up another one switches to it. */
 function current(): Gamepad | null {
   // Other windows see the controller too, and only the one being played in should listen.
   if (!document.hasFocus()) return null;
-  let all: Gamepad[] = [];
-  // Other layouts are skipped: their triggers can look like a stick held to one side.
-  try {
-    all = [...(navigator.getGamepads?.() ?? [])].filter(g => g?.connected && g.mapping === 'standard') as Gamepad[];
-  } catch {
-    /* blocked by the page embedding us */
-  }
+  const all = connected();
   const was = all.find(g => g.index === index);
   const g = was && busy(was) ? was : (all.find(busy) ?? was ?? all[0]);
   if (!g) return null;

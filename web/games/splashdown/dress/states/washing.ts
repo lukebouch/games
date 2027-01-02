@@ -393,7 +393,7 @@ export const washing: State = {
   build,
   finds: [
     [-98.6, DECK, 225.4, ['smock', 'smock', 'boots']],
-    [MAST[0] + 1, NEST, MAST[2] - 0.7, ['sniper', 'wings', 'hook'], 'up'],
+    [MAST[0] + 1, NEST, MAST[2] - 0.7, ['sniper', 'climbers', 'hook'], 'up'],
     [-90.5, DECK, 214.9, ['smock', 'grenades', 'bush']],
   ],
   answers: [

@@ -3,7 +3,7 @@
 import { mmss } from '../../../kit/format.ts';
 import { button, el } from '../../../kit/ui/dom.ts';
 import { TICK } from '../../../shared/protocol.ts';
-import { TEAM_NAMES } from '../fight/numbers.ts';
+import { sideOf } from '../screen/look.ts';
 import { isGold } from '../gear.ts';
 import type { Mine, Show } from '../parts.ts';
 import type { Own, View } from '../protocol.ts';
@@ -48,7 +48,7 @@ export const showTrip: Show = ({ world, myId, me, name }) => {
       list.append(li);
     }
     if (!w || !mine) return list.childElementCount ? el('div', 'sd-keep', list) : null;
-    const won = (v.won ?? []).some(n => n === name(myId) || n === TEAM_NAMES[mine.team]);
+    const won = (v.won ?? []).some(n => n === name(myId) || n === sideOf(v, mine));
     const fate = own?.out ?? null;
     const today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }).toUpperCase();
     const day = v.day ? (DAYS[v.day]?.name ?? null) : null;

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ATTACK_DEFEND, DEFENSE_ONLY, MAP_NAMES } from '../games/paintball/rules.ts';
+import { LIMIT as PUTTS } from '../games/putter-cove/course.ts';
 import { games } from '../games/server.ts';
 import { dice, testMatch } from '../kit/testing/match.ts';
 import { seatsFor } from '../shared/protocol.ts';
@@ -105,6 +106,19 @@ for (const game of games)
         }
       }
       t.tick();
+      if (t.over && game.info.id === 'putter-cove') {
+        // One message per putt. Even the longest course allows only 54, so check the entire round for both players.
+        for (const [n, { view, own }] of t.seen(1, 2).entries()) {
+          const player = view.players.find((p: { id: number }) => p.id === n + 1);
+          assert.equal(player.card.length, game.info.settings.holes.value);
+          assert.equal(own.ack, counted[n]);
+          assert.equal(
+            own.ack,
+            player.card.reduce((sum: number, score: number) => sum + Math.min(score, PUTTS), 0),
+          );
+        }
+        return;
+      }
     }
     if (game.info.id === 'button-bonk') {
       // One shot per player per round. Check every shot, including the one that ended the last round.

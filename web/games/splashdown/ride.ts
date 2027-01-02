@@ -122,7 +122,7 @@ export function ride(given: Given) {
     now: () => (still() ? 0 : time),
     veiled: (...way) => parts.some(p => p.veils?.(...way)),
     heave: (x, z) => first(p => p.heave?.(x, z)) ?? 0,
-    laden: id => wings(id) || parts.some(p => p.back?.(id)),
+    laden: id => parts.some(p => p.back?.(id)),
   };
   const parts: Shown[] = shows.map(open => open(stage));
   const plane = new Plane();
@@ -139,10 +139,6 @@ export function ride(given: Given) {
   /** Those a ball may hit something of, asked about for every ball in the air. */
   const solid = parts.filter(p => p.blocks);
   const things = () => parts.flatMap(p => p.things?.() ?? []);
-  function wings(id: number) {
-    const m = id === myId ? mine() : null;
-    return m ? !!m.glide : !!v?.gliding.includes(id);
-  }
   /**
    * What G is for, or Q. Until the server has said, each part says what it makes of it, and from then on only the one it
    * would go to.
@@ -169,8 +165,8 @@ export function ride(given: Given) {
       if (!m) return [];
       const own = [
         v?.smocks.includes(myId) && 'Raincoat',
-        m.wings && 'Wings',
-        m.boots && 'Boots',
+        m.climbers && 'Climbing boots',
+        m.boots && 'Spring boots',
         m.radar && 'Radar',
         m.key && 'Golden key',
       ];
@@ -183,7 +179,6 @@ export function ride(given: Given) {
       return parts.some(p => p.finds?.(x, z));
     },
     soft: (at: Vec) => parts.some(p => p.soft?.(at)),
-    wings,
     dress(id: number) {
       const o = first(p => p.dress?.(id));
       return first(p => p.alter?.(id, o)) ?? o;
@@ -244,10 +239,7 @@ export function ride(given: Given) {
     },
     carried() {
       const m = mine();
-      return (
-        !!m &&
-        !!(m.drive || m.seat || m.rail || m.mount || m.swim || m.glide || m.tumble || m.whirl || m.snow || m.line)
-      );
+      return !!m && !!(m.drive || m.seat || m.rail || m.mount || m.swim || m.tumble || m.whirl || m.snow || m.line);
     },
     get names() {
       return namesOf(chartOf(given.world()));

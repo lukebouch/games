@@ -1,9 +1,10 @@
 // A game's showcase: one of its settings in pictures.
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { optionsFor } from '../protocol.ts';
 import { choose, mayChange, tooFew, type Choice, type In } from './choices.ts';
 import { headcount } from './facts.ts';
 import type { Manifest } from './game.ts';
+import { MapPicker, seatsOn } from './mapPicker.tsx';
 
 const STEP = { prev: 'm12.5 4-6 6 6 6', next: 'm7.5 4 6 6-6 6' };
 /** How long the host stops at a choice before it is sent, and how long it is shown without the room agreeing. */
@@ -14,9 +15,47 @@ const SWIPE = 40;
 
 type Pictures = NonNullable<Manifest['showcase']>['choices'];
 
-/** Shown at once, and kept until the room agrees, so that quick steps don't flicker back as each arrives. */
-function useWanted(now: number) {
+/**
+ * Show steps immediately but send only the last one, so passing over a map doesn't fetch its level. Done and Start
+ * commit the preview at once. Reset, losing control, or leaving setup must discard it without saving it for next time.
+ */
+export function usePreview({ s, room }: In, { info, showcase }: Manifest, flush: { current: () => void }) {
+  const k = showcase?.setting;
   const [want, setWant] = useState<number | null>(null);
+  const waiting = useRef<{ value: number; t: ReturnType<typeof setTimeout> } | null>(null);
+  const stop = () => {
+    const p = waiting.current;
+    waiting.current = null;
+    if (p) clearTimeout(p.t);
+    return p?.value;
+  };
+  const discard = () => {
+    stop();
+    setWant(null);
+  };
+  const host = room.phase === 'setup' && mayChange({ s, room });
+  const send = () => {
+    const value = stop();
+    if (host && k && value !== undefined) choose(s, info, k, value);
+  };
+  flush.current = send;
+  const select = (value: number) => {
+    stop();
+    setWant(value);
+    waiting.current = { value, t: setTimeout(send, SETTLE_MS) };
+  };
+  const now = k ? room.settings[k] : undefined;
+  const valid = host && k && (want === null || optionsFor(info.settings[k], room.settings).some(o => o[0] === want));
+  useLayoutEffect(() => {
+    if (!valid) discard();
+  }, [valid]);
+  useLayoutEffect(
+    () => () => {
+      stop();
+    },
+    [],
+  );
+  // Keep the preview while the room catches up, including across unrelated updates.
   useEffect(() => {
     if (want === null) return;
     if (now === want) {
@@ -26,29 +65,7 @@ function useWanted(now: number) {
     const t = setTimeout(() => setWant(null), AGREE_MS);
     return () => clearTimeout(t);
   }, [now, want]);
-  return [want ?? now, setWant] as const;
-}
-
-/**
- * Sent once the host stops a moment, so that stepping past a choice doesn't fetch what it would need (Paintball's
- * levels). Gives back what sends it at the end of that moment, and what sends it now.
- */
-function useSettled(send: (value: number) => void) {
-  const waiting = useRef<{ value: number; t: ReturnType<typeof setTimeout> } | null>(null);
-  const flush = () => {
-    const p = waiting.current;
-    waiting.current = null;
-    if (p) {
-      clearTimeout(p.t);
-      send(p.value);
-    }
-  };
-  const later = (value: number) => {
-    if (waiting.current) clearTimeout(waiting.current.t);
-    waiting.current = { value, t: setTimeout(flush, SETTLE_MS) };
-  };
-  useEffect(() => flush, []);
-  return [later, flush] as const;
+  return { want, select, discard };
 }
 
 /** The next choice that fits, going round one way or the other. */
@@ -132,7 +149,7 @@ function useSwipe(on: boolean, step: (by: number) => void) {
 }
 
 /**
- * Its choice large, with its name over it. The host steps through the choices with the arrows, the arrow keys, or a
+ * The choice’s picture and caption. The host steps through the choices with the arrows, the arrow keys, or a
  * swipe, past any too small for everyone here. Pictures are only fetched while the settings are open.
  */
 export function Showcase({
@@ -140,16 +157,14 @@ export function Showcase({
   room,
   g: { info, showcase },
   open,
-  flush,
-}: In & { g: Manifest; open: boolean; flush: { current: () => void } }) {
+  preview,
+}: In & { g: Manifest; open: boolean; preview: ReturnType<typeof usePreview> }) {
   const { setting: k, choices } = showcase!;
   const { label } = info.settings[k];
   const options = optionsFor(info.settings[k], room.settings);
   const host = mayChange({ s, room });
   const n = headcount(room);
-  const [here, setWant] = useWanted(room.settings[k]);
-  const [sendLater, sendNow] = useSettled(value => choose(s, info, k, value));
-  flush.current = sendNow;
+  const here = preview.want ?? room.settings[k];
   const at = Math.max(
     0,
     options.findIndex(o => o[0] === here),
@@ -159,8 +174,7 @@ export function Showcase({
   const step = (by: number) => {
     const next = after(options, at, by, n);
     if (!host || !next) return;
-    setWant(next[0]);
-    sendLater(next[0]);
+    preview.select(next[0]);
   };
   // The neighbours, so that a step shows at once.
   useEffect(() => {
@@ -170,10 +184,10 @@ export function Showcase({
       if (p) new Image().src = p;
     }
   }, [open, here, options.length]);
-  const small = tooFew(o, n);
-  const seats = c?.picture ? `Up to ${o[2] ?? info.players[1]}` : '';
-  const note = small ? `Fits ${o[2]}` : seats;
-  return (
+  const seats = k === 'map' ? seatsOn(info, room.settings, o[0]) : (o[2] ?? info.players[1]);
+  const small = seats < n;
+  const note = small ? `Fits ${seats}` : c?.picture ? `Up to ${seats}` : '';
+  const carousel = (
     <section
       id="showcase"
       role="group"
@@ -202,5 +216,20 @@ export function Showcase({
       )}
       <Dots options={options} at={at} n={n} />
     </section>
+  );
+  if (!open || k !== 'map' || options.length < 2) return carousel;
+  return (
+    <MapPicker
+      info={info}
+      settings={room.settings}
+      pictures={choices}
+      options={options}
+      host={host}
+      n={n}
+      at={at}
+      select={i => step(i - at)}
+    >
+      {carousel}
+    </MapPicker>
   );
 }

@@ -72,6 +72,8 @@ export const SONGS = [
   ironGate,
   firstBoatIn,
   lastBell,
+  // Skyline Gardens shares the high meadows of Alpine Pass.
+  aboveTheClouds,
 ] as const;
 export const songOf = (seed: number) => SONGS[seed] ?? SONGS[0];
 

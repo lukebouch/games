@@ -3,6 +3,7 @@ import { C } from '../../../engine/look.ts';
 import type { Sketch } from '../../../kit/three/sketch.ts';
 import { ramp, type Kit } from '../../../shared/client/tutorial.ts';
 import { COLORS } from '../../../shared/protocol.ts';
+import { iceModel } from '../ice-model.ts';
 import { banner, cloth } from '../models.ts';
 import { RING_OUT } from '../rules.ts';
 import {
@@ -27,6 +28,26 @@ import {
 const PINK = '#ff3d7f';
 /** What a mode's picture is saying, below it. */
 const say = (k: Kit, text: string, color?: string, ink?: string) => caption(k, text, { y: 505, size: 5, color, ink });
+
+/** Close the gap, warm up a teammate for a second, then run on together. */
+export const warmUp = picture(5.5, 2.4, (k, t) => {
+  const run = ease(ramp(t, 0.3, 2.3));
+  const warm = ramp(t, 2.3, 3.3);
+  const off = ease(ramp(t, 3.6, 5.5));
+  const x = lerp(-4, -0.75, run) + off * 3;
+  field(k, s => {
+    s.look(0, 2.5, 6, 0, 1, 0, 43);
+    ground(s);
+    s.layer = 1;
+    crate(s, -3, -2);
+    s.layer = 2;
+    man(s, x, 0, 0, -Math.PI / 2, { c: BLUE, team: 1, stride: t * 10, pace: run < 1 || off > 0 ? 1 : 0 });
+    if (warm < 1) iceModel(s.rig.reset().move(0.95, 0, 0), 1, 0, warm);
+    else man(s, 0.95 + off * 3, 0, 0, -Math.PI / 2, { c: BLUE, team: 1, outfit: 2, stride: t * 10, pace: off ? 1 : 0 });
+    s.paint();
+  });
+  say(k, run < 1 ? 'Move close to the ice' : warm < 1 ? 'Stay for one second' : 'Back in the game!');
+});
 
 // ---- Elimination
 

@@ -54,6 +54,8 @@ export class Events {
         return this.out(e, v, now);
       case 'back':
         return this.back(e);
+      case 'thaw':
+        return this.thaw(e, now);
       case 'hill':
         return this.hill(e);
       case 'flag':
@@ -131,6 +133,17 @@ export class Events {
     bodies.of(e.on).out = -1;
     if (e.on === match.myId) views.cameAt = e.at;
     else ears.sound(sounds.back, ...e.at, 0.4);
+  }
+  private thaw(e: Of<'thaw'>, now: number) {
+    const { ears, hud, match, views } = this.play;
+    // Beside a teammate, face their way instead of looking out from the nearest base.
+    if (e.on === match.myId) views.cameAt = null;
+    if (replaying()) return;
+    if (e.on === match.myId) hud.say(`${hud.name(e.by)} thawed you!`, now);
+    if (e.by === match.myId) {
+      ears.tell(sounds.point);
+      hud.say(`You thawed ${hud.name(e.on)}!`, now);
+    }
   }
   private hill(e: Of<'hill'>) {
     const { ears, match } = this.play;

@@ -1,3 +1,4 @@
+import './music.ts';
 import * as G from './rules.ts';
 import * as P from './physics.ts';
 import { ARENAS, CAMPAIGN, cellKey, flipLevel, makeGrid, type GridMap, type LevelData } from './levels.ts';
@@ -10,7 +11,7 @@ import { round, turn } from '../../kit/math.ts';
 import { Events } from '../../kit/match/events.ts';
 import type { Journal } from '../../kit/match/journal.ts';
 import { comings, journalOf, who, xy } from '../../kit/match/diary.ts';
-import { countIn, endMusic } from '../../kit/match/music.ts';
+import { endMusic } from '../../kit/match/music.ts';
 import { Phases } from '../../kit/match/phase.ts';
 import { Seats } from '../../kit/match/seats.ts';
 import { leaders, outcome, ranked } from '../../kit/match/standings.ts';
@@ -129,7 +130,7 @@ export class TanksRebirthMatch implements GameMatch<G.View, G.Own, G.Input> {
       this.seats.addRobot();
     }
     this.loadStage();
-    countIn(ctx, G.INTRO_TIME);
+    ctx.music.cue('tanks');
     this.diary = journalOf(LEGEND, this, {
       settings: ctx.settings,
       players: this.seats.list.map(s => this.who(s)),
@@ -280,7 +281,7 @@ export class TanksRebirthMatch implements GameMatch<G.View, G.Own, G.Input> {
           if (this.mission >= CAMPAIGN.length) {
             this.won = true;
             phase.enter('over', G.OVER_TIME);
-            endMusic(this.ctx, 'champ');
+            this.lobbyMusicNext();
           } else {
             this.mission++;
             if (this.mission % 5 === 1 && this.lives < 99) {
@@ -295,7 +296,7 @@ export class TanksRebirthMatch implements GameMatch<G.View, G.Own, G.Input> {
             this.winner = champ.id;
             this.won = true;
             phase.enter('over', G.OVER_TIME);
-            endMusic(this.ctx, 'champ');
+            this.lobbyMusicNext();
           } else {
             this.mission++;
             this.loadStage();
@@ -309,7 +310,7 @@ export class TanksRebirthMatch implements GameMatch<G.View, G.Own, G.Input> {
         if (this.lives <= 0) {
           this.won = false;
           phase.enter('over', G.OVER_TIME);
-          endMusic(this.ctx, 'draw');
+          this.lobbyMusicNext();
         } else {
           this.loadStage();
         }
@@ -694,6 +695,9 @@ export class TanksRebirthMatch implements GameMatch<G.View, G.Own, G.Input> {
       }
     }
   }
+
+  /** The recordings keep the result to themselves, then the lobby has its music back. */
+  private lobbyMusicNext() { endMusic(this.ctx, 'tanks', { fanfare: G.OVER_TIME }); }
 
   private who(s: Seat) { return who(s.id, this.seats.name(s.id)); }
 

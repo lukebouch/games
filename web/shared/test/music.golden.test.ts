@@ -18,7 +18,8 @@ type Separate =
   | 'becalmed'
   | 'haul'
   | 'scramble'
-  | 'tanks';
+  | 'tanks'
+  | 'wizards';
 const GOLDEN: Record<Exclude<M.Mode, Separate>, string> = {
   lobby: '1de4c38c0debf683',
   stroll: 'd58a71fd390c237f',

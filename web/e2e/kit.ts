@@ -8,6 +8,7 @@ import {
   type BrowserContextOptions,
   type Locator,
   type Page,
+  type WebSocket,
 } from '@playwright/test';
 import type { RoomView, Wire } from '../shared/protocol.ts';
 import { Views } from '../shared/client/views.ts';
@@ -97,9 +98,19 @@ export const test = base.extend<{
       g.page.on('console', m => {
         if (m.type() === 'error') g.problems.push(`${name}: ${m.text()} (${m.location().url})`);
       });
+      let open: WebSocket | null = null;
       g.page.on('websocket', ws => {
         if (ws.url().endsWith('?check')) return; // the page seeing whether it can connect
-        const sock = (g.sock = {}); // what an old one still has to say is of no interest
+        // What an old one still has to say is of no interest. But a page can open another
+        // beside the one it has, and only moves once that one speaks (Connection.replace).
+        const sock = {};
+        const beside = !!g.sock && !!open && !open.isClosed();
+        const use = () => {
+          g.sock = sock;
+          open = ws;
+        };
+        if (!beside) use();
+        let spoke = !beside;
         const views = new Views(() => {}); // the page asks for everything itself
         ws.on('framesent', f => {
           const m = JSON.parse(String(f.payload));
@@ -109,6 +120,8 @@ export const test = base.extend<{
           }
         });
         ws.on('framereceived', f => {
+          if (!spoke) use();
+          spoke = true;
           if (g.sock !== sock) return;
           const m = JSON.parse(String(f.payload));
           if (m.t === 'joined' || m.t === 'watching' || m.t === 'waiting' || m.t === 'tv') views.forget();
@@ -243,17 +256,21 @@ export async function colors(at: Locator): Promise<number> {
  * The same of a game that draws with WebGL, read from its canvas in the very frame it drew. Without a graphics card a
  * screenshot of one waits for frames that take a second each, half a minute in all. One that has stopped drawing, or is
  * out of sight, reads as blank. A canvas marked `data-over` that is showing (Paintball's Ultra) draws in place of the
- * one before it.
+ * one before it. A game in a frame of its own (Last Wizard Standing) is read in that frame's turn to draw.
  */
 export const painted = (g: Guest): Promise<number> =>
   g.page.evaluate(
     () =>
-      new Promise<number>(done =>
-        requestAnimationFrame(() => {
+      new Promise<number>(done => {
+        const inner = document.querySelector<HTMLIFrameElement>('#stage iframe')?.contentWindow;
+        (inner ?? window).requestAnimationFrame(() => {
           const over = [...document.querySelectorAll<HTMLCanvasElement>('#stage canvas[data-over]')].find(c =>
             c.checkVisibility(),
           );
-          const cv = over ?? document.querySelector<HTMLCanvasElement>('#stage canvas');
+          const cv =
+            over ??
+            inner?.document.querySelector<HTMLCanvasElement>('canvas') ??
+            document.querySelector<HTMLCanvasElement>('#stage canvas');
           const r = cv?.getBoundingClientRect();
           const stage = document.getElementById('stage')!;
           if (
@@ -271,10 +288,10 @@ export const painted = (g: Guest): Promise<number> =>
           const seen = new Set<number>();
           for (let i = 0; i < d.length; i += 4) seen.add(((d[i] >> 4) << 8) | ((d[i + 1] >> 4) << 4) | (d[i + 2] >> 4));
           done(seen.size);
-        }),
-      ),
+        });
+      }),
   );
-const WEBGL = ['paintball', 'splashdown', 'hung-out-to-dry', 'jailbreak'];
+const WEBGL = ['paintball', 'splashdown', 'hung-out-to-dry', 'jailbreak', 'last-wizard-standing'];
 /** The game is on screen: something drawn on a canvas, or a page with things on it. */
 export async function drawn(g: Guest) {
   const stage = g.page.locator('#stage');
@@ -286,7 +303,10 @@ export async function drawn(g: Guest) {
     .poll(
       () =>
         stage.evaluate(s => {
-          const all = [...s.querySelectorAll('canvas')].filter(c => c.getClientRects().length);
+          const frames = [...s.querySelectorAll('iframe')].flatMap(f => [
+            ...(f.contentDocument?.querySelectorAll('canvas') ?? []),
+          ]);
+          const all = [...s.querySelectorAll('canvas'), ...frames].filter(c => c.getClientRects().length);
           return all.length ? all.some(c => c.width > 50 && c.height > 50) : (s.textContent ?? '').trim().length > 40;
         }),
       { message: `${g.name} has something to look at`, timeout: webgl ? timeout : 15_000 },

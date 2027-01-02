@@ -1,0 +1,33 @@
+[data-screen='game'][data-game='last-wizard-standing'] {
+  --bg: #1d1430;
+  --deep: #150e24;
+}
+.last-wizard-frame {
+  position: absolute;
+  inset: var(--bleed, 0);
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #1d1430;
+  opacity: 0;
+}
+.last-wizard-frame.on {
+  opacity: 1;
+}
+.last-wizard-load {
+  --card: #2b2046;
+  --card-ink: #fdf6e6;
+  --edge: #6a53a0;
+}
+/* Everyone is listed with Tab, and above the battle only what is news. */
+[data-game='last-wizard-standing']:not([data-tv], [data-watching]) #roster {
+  display: none;
+}
+[data-game='last-wizard-standing'][data-phase='match']:not([data-tv]) #game > aside {
+  top: calc(var(--over-bar, 3.4rem) + 9rem);
+}
+/* The score of the battle is below it, in the frame. */
+[data-game='last-wizard-standing'][data-phase='ended'] #end {
+  top: calc(var(--over-top, 0px) + 0.6rem);
+  translate: -50% 0;
+}

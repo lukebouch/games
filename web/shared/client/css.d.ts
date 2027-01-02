@@ -4,6 +4,10 @@ declare module '*.svg' {
   const text: string;
   export default text;
 }
+declare module '*.html?raw' {
+  const text: string;
+  export default text;
+}
 interface ImportMeta {
   glob<T>(files: string, how: { eager: true; import: string; query: string }): Record<string, T>;
 }

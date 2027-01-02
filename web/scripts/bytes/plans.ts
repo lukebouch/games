@@ -400,6 +400,24 @@ export const PLANS: Plan[] = [
     script: doodler,
   },
   {
+    game: 'last-wizard-standing',
+    settings: { map: 1, robots: 1 },
+    people: 2,
+    how: '2 people with a scripted browser (run about and attack) and 10 robots: all 12 places, in the Forest.',
+    script: r => {
+      const move = wander(r);
+      const fires = sometimes(r, 0.05, 20);
+      return every(
+        () => true,
+        seq => {
+          const { dx, dy } = move();
+          const keys = 15 + dy * 15 + ((15 + dx * 15) << 5) + (fires() ? 2048 : 0);
+          return { a: 'run', seq, keys, yaw: Math.round(Math.sin(seq / 90) * 3140) / 1000, pitch: 0, seen: seq };
+        },
+      );
+    },
+  },
+  {
     game: 'tanks-rebirth',
     settings: { mode: 1, rounds: 7, robots: 7 },
     people: 1,

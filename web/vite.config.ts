@@ -95,7 +95,7 @@ const chunkList: Plugin = {
             // Songs and data a game fetches itself, when it wants them.
             return [
               relative(root, c.facadeModuleId!),
-              [...new Set(files)].filter(f => !assets.includes(f) && !/\.(woff|mp3|json)$/.test(f)),
+              [...new Set(files)].filter(f => !assets.includes(f) && !/\.(woff|mp3|json|webp)$/.test(f)),
             ];
           }),
       );

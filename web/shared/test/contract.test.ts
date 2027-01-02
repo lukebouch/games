@@ -86,6 +86,25 @@ const PROFILES: Record<string, Omit<K.Profile, 'game'>> = {
     inputs: (_v, _o, id, seq) => [{ a: 'run', k: [[seq, seq % 30 ? 0 : 1, way(seq, id) * 100, 100, seq * 100, 0]] }],
     watching: own => assert.deepEqual(own, { ack: 0 }),
   },
+  'last-wizard-standing': {
+    play: 'play',
+    roster: players,
+    ack,
+    robots: {},
+    inputs: (_v, _o, id, seq) => [
+      {
+        a: 'run',
+        seq,
+        keys: 15 + way(seq, id) * 15 + ((15 + way(seq, id + 2) * 15) << 5),
+        yaw: seq / 20,
+        pitch: 0,
+        seen: seq,
+      },
+      { a: 'ready' },
+      ...(seq % 200 === 7 ? [{ a: 'role', role: 'hunter' }] : []),
+    ],
+    watching: own => assert.deepEqual(own, { ack: 0, seat: -1, queued: 0, self: null }),
+  },
   // npm run new copies this one.
   'acorn-rush': {
     play: 'play',

@@ -16,4 +16,5 @@ export const games: ServerGame[] = [
   (await import('./doodle-dash/match.ts')).doodleDash,
   (await import('./tanks-rebirth/match.ts')).tanksRebirth,
   (await import('./button-bonk/match.ts')).buttonBonk,
+  (await import('./last-wizard-standing/match.ts')).lastWizardStanding,
 ];

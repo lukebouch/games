@@ -359,6 +359,25 @@ const ROWS: Row[] = [
       (s.view.drawer === id ? s.view.draw.length > 0 : s.view.chat.some((m: any) => m.who === id)),
   },
   {
+    id: 'last-wizard-standing',
+    name: 'Last Wizard Standing',
+    play: 'play',
+    wait: 30,
+    small: { width: 640, height: 420 },
+    // It is a page in a frame, which the browser gives the mouse once a key has been pressed there. Keys, as a click
+    // waits for frames that take long without a graphics card.
+    ready: async g => {
+      await expect(g.page.locator('.last-wizard-frame.on')).toBeVisible({ timeout: 60_000 });
+      await g.page.waitForTimeout(1000);
+      await g.page.keyboard.press('Space'); // past the opening
+      await g.page.waitForTimeout(2000);
+      await g.page.keyboard.press('Enter'); // on with it, where it waits for that
+    },
+    // Longer than a frame takes without a graphics card.
+    keys: g => hold(g, [four[turn++ % 4]], 1500),
+    heard: (s, _id, was) => acked(s) && moved(s.own.self, was),
+  },
+  {
     id: 'tanks-rebirth',
     name: 'Tanks Rebirth',
     play: 'play',

@@ -105,6 +105,20 @@ const PROFILES: Record<string, Omit<K.Profile, 'game'>> = {
     colors: true,
     inputs: (_v, _o, id, seq) => [{ seq, dx: way(seq, id), dy: way(seq, id + 2), hit: seq % 60 === 3 }],
   },
+  'signal-cabin': {
+    play: 'play',
+    roster: players,
+    colors: true,
+    robots: { robots: 7 },
+    watching: own => assert.equal(own, null),
+    inputs: (v, _o, id) => {
+      if (!v) return [];
+      const point = v.players.findIndex((s: { id: number }) => s.id === id);
+      if (point < 0) return [];
+      const first = Math.ceil((point * 8) / v.players.length);
+      return [{ point: first, serial: v.points[first].serial }];
+    },
+  },
   'moving-day': {
     play: 'play',
     roster: v => v.world.movers,

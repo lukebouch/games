@@ -7,6 +7,7 @@ export const games: ServerGame[] = [
   (await import('./putter-cove/match.ts')).putterCove,
   (await import('./moving-day/match.ts')).movingDay,
   (await import('./boom-party/match.ts')).boomParty,
+  (await import('./signal-cabin/match.ts')).signalCabin,
   (await import('./hung-out-to-dry/match.ts')).hungOutToDry,
   (await import('./night-shift/match.ts')).nightShift,
   (await import('./jailbreak/match.ts')).jailbreak,

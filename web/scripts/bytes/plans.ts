@@ -7,6 +7,8 @@ import { PISTOL } from '../../games/splashdown/fight/numbers.ts';
 import { Predictor } from '../../games/paintball/predict.ts';
 import { worldOf } from '../../games/paintball/maps/index.ts';
 import { RIFLE } from '../../games/paintball/rules.ts';
+import type { View as Railway } from '../../games/signal-cabin/rules.ts';
+import { PLATFORMS, post } from '../../games/signal-cabin/rail.ts';
 import { clamp } from '../../kit/math.ts';
 import type { Page, Script } from './client.ts';
 import type { Plan } from './room.ts';
@@ -242,6 +244,26 @@ export const PLANS: Plan[] = [
           ],
         };
       });
+    },
+  },
+  {
+    game: 'signal-cabin',
+    settings: {},
+    people: 8,
+    how: '8 operators working their switches twice a second on the local timetable.',
+    script: random => {
+      let wait = 0;
+      return {
+        tick({ view, id }) {
+          const v: Railway | null = view;
+          if (v?.phase !== 'play' || wait-- > 0) return null;
+          wait = 29;
+          const mine = PLATFORMS.filter(i => v.players[post(i, v.players.length)]?.id === id);
+          if (!mine.length) return null;
+          const point = mine[Math.floor(random() * mine.length)];
+          return input({ point, serial: v.points[point].serial });
+        },
+      };
     },
   },
   {

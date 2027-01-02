@@ -330,6 +330,16 @@ export const PLANS: Plan[] = [
       })),
   },
   {
+    game: 'rapid-rescue',
+    settings: { pups: 24 },
+    people: 8,
+    how: 'Eight paddlers steering together and throwing life rings.',
+    script: random => {
+      const move = wander(random);
+      return every(phase('play'), seq => ({ seq, ...move(), cast: random() < 0.012 }));
+    },
+  },
+  {
     game: 'jailbreak',
     settings: { robots: 7 },
     people: 1,

@@ -8,6 +8,7 @@ export const SHELF = [
   'signal-cabin',
   'hung-out-to-dry',
   'night-shift',
+  'rapid-rescue',
   'jailbreak',
   'doodle-dash',
   'tanks-rebirth',

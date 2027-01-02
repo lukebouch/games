@@ -34,6 +34,7 @@ const shows: Record<string, string> = {
   'moving-day': 'Moving Day',
   paintball: 'Fieldside',
   splashdown: 'Surf report',
+  'putter-cove': 'Putter Cove',
   'hung-out-to-dry': 'The Air Show',
   jailbreak: 'Breakout',
   'night-shift': 'Museum watch',

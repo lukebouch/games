@@ -265,6 +265,18 @@ All three share one ocean. Only the selected island is playable in each match. T
 - `node scripts/splashdown-band.ts` in `web/` writes what each of those instruments sounds like, alone and together, as `.wav` files, and says whether it is in key and in time. `node scripts/splashdown-band-looks.ts` draws them all, and every way of sitting.
 - `node scripts/splashdown-visit.ts <folder> <plan>` plays it in a real browser and goes where a plan says, to look at something or measure the frame rate, and `node scripts/splashdown-soak.ts` plays whole matches of robots to see how long they last and what they cost. Both say how at the top. The other `scripts/splashdown-*.ts` draw the models, toys, animals, visitors, places dressed for the day, wave and pictures, and play the music.
 
+## Putter Cove
+
+<img src="web/games/putter-cove/icon.svg" width="64" height="64" alt="">
+
+Play mini golf on three, six or nine seaside greens, alone or with up to seven others. Everyone plays at once. Balls pass through one another.
+
+- Tap or click where you want to stop on flat grass. For more control, pull back anywhere and release. Bring your finger back to its starting point to cancel.
+- Left and right turn the putter. Up and down change power. Hold Shift to adjust finely. F faces the flag and Space putts. On a controller use the stick or D-pad, LB for precision, Y for the flag and A to putt.
+- Bank off the wooden edge and the striped buoys. Sand slows you down. The blue tunnels take a ball from one mouth to the other with its speed and direction intact. Hit too hard and the ball can roll straight over the cup.
+- Choose 30, 45 or 75 seconds per hole. A putt in motion gets to finish. Take up to six shots. An unfinished or missed hole scores seven. Lowest total wins.
+- The aim guide shows a direction, the path up to a bounce or tunnel, or the whole putt. Only the player aiming sees it. A late arrival can take over a robot and its card.
+
 ## Moving Day
 
 <img src="web/games/moving-day/icon.svg" width="64" height="64" alt="">

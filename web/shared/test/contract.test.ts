@@ -41,6 +41,17 @@ const PROFILES: Record<string, Omit<K.Profile, 'game'>> = {
       assert.ok(!('me' in own));
     },
   },
+  'putter-cove': {
+    play: 'play',
+    roster: players,
+    colors: true,
+    robots: { robots: 7 },
+    watching: own => assert.equal(own, null),
+    inputs: (v, _o, id, seq) => {
+      const p = v?.players.find((s: { id: number }) => s.id === id);
+      return !p || p.strokes >= 6 ? [] : [{ hole: v.hole, stroke: p.strokes, angle: seq / 7, power: 0.54 }];
+    },
+  },
   paintball: {
     play: 'play',
     roster: players,

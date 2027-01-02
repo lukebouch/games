@@ -103,6 +103,15 @@ const ROWS: Row[] = [
     heard: (s, id, was) => acked(s) && moved(s.view.guard.id === id ? s.view.guard : by(s.own.seen, id), was),
   },
   {
+    id: 'putter-cove',
+    name: 'Putter Cove',
+    play: 'play',
+    keys: g => hold(g, ['Space'], 120),
+    pad: g => pad(g, ['A'], 120),
+    touch: g => finger(g, [0.65, 0.48], [0.4, 0.52], 320),
+    heard: (s, id) => acked(s, 0) && by(s.view.players, id)?.strokes > 0,
+  },
+  {
     id: 'paintball',
     name: 'Paintball',
     play: 'play',

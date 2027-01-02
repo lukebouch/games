@@ -10,6 +10,7 @@ import { RIFLE } from '../../games/paintball/rules.ts';
 import { clamp } from '../../kit/math.ts';
 import type { Page, Script } from './client.ts';
 import type { Plan } from './room.ts';
+import type { View as Golf } from '../../games/putter-cove/rules.ts';
 
 /** For the first match in the room, the only one a plan plays. */
 const input = (data: unknown): ClientMsg => ({ t: 'input', match: 1, data });
@@ -195,6 +196,26 @@ export const PLANS: Plan[] = [
     people: 4,
     how: '4 people with scripted browsers (run at and shoot the nearest enemy, through the real Predictor and packing) and 20 robots on Castle Creek, the large map: all 24 seats, Team Battle, day.',
     script: paintballer,
+  },
+  {
+    game: 'putter-cove',
+    people: 8,
+    settings: { holes: 9 },
+    how: '8 players putting in different directions when their balls stop.',
+    script: random => {
+      let last = -1;
+      return {
+        tick({ view, id }) {
+          const v: Golf | null = view;
+          const p = v?.players.find(q => q.id === id);
+          if (v?.phase !== 'play' || !p || p.ball.in || p.ball.vx || p.ball.vy || p.strokes >= 6) return null;
+          const key = v.hole * 10 + p.strokes;
+          if (last === key) return null;
+          last = key;
+          return input({ hole: v.hole, stroke: p.strokes, angle: random() * Math.PI * 2, power: 0.5 + random() * 0.5 });
+        },
+      };
+    },
   },
   {
     game: 'splashdown',

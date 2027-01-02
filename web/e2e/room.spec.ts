@@ -36,7 +36,7 @@ test('every game on the shelf has a row here', async ({ visit }) => {
   await unlock(g, GAME_CODE);
   await expect(g.page.locator('#havecode, #codeform')).toHaveCount(0);
   const names = await g.page.locator('#shelf button b').allTextContents();
-  expect(names.slice(0, 3)).toEqual(['Paintball', 'Splashdown', 'Moving Day']);
+  expect(names.slice(0, 3)).toEqual(['Paintball', 'Splashdown', 'Putter Cove']);
   expect(names.sort()).toEqual(GAMES.map(r => r.name).sort());
   for (const r of GAMES) await expect(card(g, r.name)).toBeEnabled();
 });

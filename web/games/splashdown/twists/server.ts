@@ -134,7 +134,7 @@ const NEAR = 7;
 const OUTWARD = 9;
 const UPWARD = 9;
 /** What one brings besides a golden gun: one of each of these. */
-const STAR_GEAR: readonly Kind[] = ['jets', 'hook', 'wings', 'boots', 'radar', 'smock', 'key'];
+const STAR_GEAR: readonly Kind[] = ['jets', 'hook', 'climbers', 'boots', 'radar', 'smock', 'key'];
 const REFILLS: readonly Kind[] = ['paint', 'grenades'];
 
 class Stars implements Part {
@@ -212,7 +212,7 @@ class Stars implements Part {
 
 // ---- Runaway Parade
 /** What a balloon lets down besides a golden gun, a smock and paint: one of these. */
-const PRIZE_GEAR: readonly Kind[] = ['wings', 'boots', 'radar', 'sentry', 'jets', 'hook'];
+const PRIZE_GEAR: readonly Kind[] = ['climbers', 'boots', 'radar', 'sentry', 'jets', 'hook'];
 /** For how many ticks after a prize lands robots still go to it. */
 const SOUGHT = 300;
 

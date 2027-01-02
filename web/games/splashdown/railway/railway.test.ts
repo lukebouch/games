@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { finish } from '../../../kit/steps.ts';
 import * as K from '../fight/messages.ts';
 import * as P from '../fight/guns.ts';
 import type { Player } from '../fight/players.ts';
@@ -17,7 +18,7 @@ import { GROUNDS } from '../visitors/grounds.ts';
 import { can, cellAt, landOf, route } from '../wildlife/land.ts';
 import type { Jumper } from '../jumper.ts';
 import type { Host } from '../parts.ts';
-import { CARS, FLOOR, LOADS, NOSE, ROOF, SOLID, TAIL, ahead, into, outOf, trainAt } from './cars.ts';
+import { CARS, FLOOR, LOADS, NOSE, ROOF, SOLID, TAIL, ahead, headOf, into, outOf, trainAt } from './cars.ts';
 import {
   CROSSES,
   LENGTH,
@@ -132,7 +133,7 @@ test('nothing that the island deals out lies or stands where the train goes', ()
     const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
     const { made } = make(world, rnd);
     for (const [, x, y, z] of made) assert.ok(!inTheWay(x, y, z, 1), `something to sit on at ${x}, ${z}`);
-    for (const q of deal(world, rnd)) assert.ok(!inTheWay(q.x, q.y, q.z, 0.3), `a ${q.kind} at ${q.x}, ${q.z}`);
+    for (const q of finish(deal(world, rnd))) assert.ok(!inTheWay(q.x, q.y, q.z, 0.3), `a ${q.kind} at ${q.x}, ${q.z}`);
   }
 });
 
@@ -451,6 +452,16 @@ test('it can be caught uphill by whoever runs beside it, and not by whoever only
   assert.ok(slow > 120, `there are only ${slow} m of it where it goes slowly enough`);
 });
 
+test('the edge of the rungs on a freight car takes whoever goes at them from beside it up to its roof', () => {
+  const c = CARS.findIndex(car => car.kind === 'freight');
+  const b = standing(c, 2, 0.5, 2.75 + 0.45, 0);
+  let top = 0;
+  for (let t = 1; t < 150; t++) {
+    go(b, { ...still, fwd: 1, yaw: headOf(trainAt(plan, t).cars[c]) + Math.PI / 2 }, t);
+    if (b.train?.on && b.ground) top = Math.max(top, local(b, c, t).y);
+  }
+  assert.ok(top > ROOF - 0.01, `${top}`);
+});
 test('nothing in a car is inside another thing, and every load leaves room to get past', () => {
   for (const c of CARS) {
     for (const q of SOLID[c.kind])

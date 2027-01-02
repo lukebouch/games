@@ -156,7 +156,7 @@ function viaduct(line: Line, [from, length]: Bridge, piers: readonly number[]) {
       line.put(0.82, h, 3.86, STONE[(i + odd) & 3], at, 0, y - h);
     }
     // The ring of the arch stands out a little from the wall over it.
-    if (depth < 3.7) line.put(0.8, 0.44, 4.06, STONE[i % 2 ? 3 : 1], at, 0, -depth);
+    if (depth < 3.7) line.put(0.8, 0.44, 4.06, STONE[i % 2 ? 3 : 1], at, 0, -depth - 0.04);
   }
   for (const s of piers) pier(line, s);
 }
@@ -210,6 +210,7 @@ function ironArch(line: Line, [from, length]: Bridge) {
 /** A bay to stand in while a train goes by, with the barrel of water every trestle keeps in case of sparks. */
 function refugeBay(line: Line, s: number, side: number) {
   const middle = (DECK + BAY) / 2;
+  for (const edge of [DECK, BAY - 0.2]) line.put(2.16, 0.14, 0.15, PLANKS[1], s, side * edge, -0.25);
   for (let i = 0; i < 5; i++)
     line.put(0.38, 0.12, BAY - DECK + 0.2, PLANKS[i % 3], s - 0.88 + i * 0.44, side * middle, -0.12);
   for (const o of both) {
@@ -217,7 +218,14 @@ function refugeBay(line: Line, s: number, side: number) {
     for (const w of [DECK + 0.2, BAY - 0.1]) line.put(0.14, 1.05, 0.14, PLANKS[0], s + o * 1.02, side * w, -0.05);
     for (const h of [0.5, 0.92]) line.put(0.08, 0.12, BAY - DECK, PLANKS[2], s + o * 1.05, side * middle, h);
   }
-  for (const h of [0.5, 0.92]) line.put(2.2, 0.12, 0.08, PLANKS[2], s, side * (BAY - 0.06), h);
+  for (const h of [0.5, 0.92])
+    line.beam(
+      [s - 1.04, side * (BAY - 0.1), h + 0.06],
+      [s + 1.04, side * (BAY - 0.1), h + 0.06],
+      0.08,
+      0.12,
+      PLANKS[2],
+    );
   const barrel = side * (BAY - 0.55);
   line.put(0.62, 0.78, 0.62, '#b5402f', s + 0.55, barrel, 0);
   for (const h of [0.12, 0.58]) line.put(0.66, 0.08, 0.66, IRON, s + 0.55, barrel, h);

@@ -134,15 +134,21 @@ test('an admin sees and runs every room, whichever thread it is on', { timeout: 
     const { id } = await bob.next('joined', 0);
     await play(ann);
     await play(await go(join('Cat', 'TWO')));
-    await new Promise(r => setTimeout(r, 1500)); // a sample
-    const { rooms, detail, server, previous } = await look('ONE');
+    // Each thread samples once a second. The server can take another interval to collect the first room samples.
+    let sample = await look('ONE');
+    for (let i = 0; i < 5 && (!sample.server.outgoing || sample.detail?.sample.match !== 1); i++) {
+      await new Promise(r => setTimeout(r, 1000));
+      sample = await look('ONE');
+    }
+    const { rooms, detail, server, previous } = sample;
     assert.deepEqual(
       rooms.map(r => r.code),
       ['TWO', 'ONE', 'NEW'],
     );
     assert.equal(detail!.code, 'ONE');
     assert.ok(server.ticks > 30 && server.outgoing > 0 && server.memory > 0);
-    assert.ok(previous!.room.length + 1 >= 1);
+    assert.equal(detail!.sample.match, 1);
+    assert.ok(previous?.room.every(p => p.at < detail!.sample.at));
 
     const one = { instance: detail!.instance };
     const help = (help: object, on = one.instance) =>

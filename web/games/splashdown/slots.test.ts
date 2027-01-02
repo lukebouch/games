@@ -260,7 +260,7 @@ test('however much they carry nobody crawls, and it never makes them quicker', (
   full(it, [G.RPG, G.MACHINE], ['pad', 'sprinkler', 'tent']);
   for (const k of ['pad', 'sprinkler', 'tent'] as const) pocket(me, k, POCKET[k].most);
   const laden = pace();
-  for (const k of ['wings', 'boots', 'radar', 'scuba', 'fins', 'jets', 'hook', 'bush'] as const) b[k] = true;
+  for (const k of ['climbers', 'boots', 'radar', 'scuba', 'fins', 'jets', 'hook', 'bush'] as const) b[k] = true;
   const most = pace();
   assert.ok(most < laden && laden < bareFeet);
   assert.ok(most >= bareFeet * 0.8 - 1e-9, `${most} ${bareFeet}`);

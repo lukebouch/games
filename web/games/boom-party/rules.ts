@@ -60,6 +60,14 @@ export const SETTINGS = {
       [2, 'Hard'],
     ],
   },
+  teams: {
+    label: 'Sides',
+    value: 0,
+    options: [
+      [0, 'Free for all'],
+      [1, 'Sun and Moon'],
+    ],
+  },
   lives: {
     label: 'Lives',
     value: 1,
@@ -151,7 +159,7 @@ export const SETTINGS = {
     ],
   },
   turrets: {
-    label: 'Turrets',
+    label: 'Shooting',
     value: 1,
     options: [
       [0, 'Off'],
@@ -188,7 +196,8 @@ export const INFO: GameInfo = {
   players: [1, MAX_PLAYERS],
   settings: SETTINGS,
   tagline: 'Blow your way out of your box.',
-  about: 'Bomb through the bricks, trap the other tanks. Last tank standing wins. Alone, you play against robots.',
+  about:
+    'Bomb through the bricks, trap the other tanks. Last tank or team standing wins. Alone, you play against robots.',
 };
 
 /** How many robots play when a match starts with this many people. */
@@ -200,7 +209,9 @@ export const ROBOTS = ['Sprocket', 'Fizzle', 'Cinder', 'Rivet', 'Tinder', 'Gaske
 export type Vec = { x: number; y: number };
 export type Phase = 'countdown' | 'play' | 'over';
 export type Life = 'alive' | 'dying' | 'ghost' | 'spectator';
+export type Team = 'Sun' | 'Moon';
 export type PlayerView = Vec & {
+  team?: Team;
   id: number;
   color: number;
   angle: number;
@@ -215,6 +226,7 @@ export type PlayerView = Vec & {
   reload: number; // where the turret points, and seconds until it can fire
 };
 export type BombView = {
+  team?: Team;
   id: number;
   color: number;
   cell: number;
@@ -240,6 +252,7 @@ export type View = {
   phase: Phase;
   left: number;
   winner: number;
+  winningTeam?: Team;
   solo: boolean;
   players: PlayerView[];
   bombs: BombView[];

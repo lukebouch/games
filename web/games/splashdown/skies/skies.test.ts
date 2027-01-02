@@ -72,9 +72,12 @@ test('snow lies on open ground, and not under a roof', () => {
 test('the host can choose the day, and left to chance a room never has the same one twice running', () => {
   DAYS.forEach((_, n) => assert.equal(match({ sky: n }).view().sky[0], n));
   const music = room();
-  const days = Array.from({ length: 120 }, () => pick(-1, Math.random, music));
-  assert.ok(days.every((d, i) => DAYS[d] && d !== days[i - 1]));
-  assert.ok(new Set(days).size > DAYS.length * 0.8);
+  for (let i = 0; i < 3; i++) {
+    const [last] = match({}, music).view().sky;
+    // Any of the others may be next, and one that is dealt but never played doesn't count.
+    const next = new Set(Array.from({ length: 600 }, () => pick(-1, Math.random, music)));
+    assert.deepEqual([next.size, next.has(last)], [DAYS.length - 1, false]);
+  }
   // Two matches of the same room.
   for (let i = 0; i < 5; i++) assert.notEqual(match({}, music).view().sky[0], match({}, music).view().sky[0]);
 });

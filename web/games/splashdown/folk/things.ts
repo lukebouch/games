@@ -166,7 +166,7 @@ export const thing = (r: Rig, k: Thing, who: number, t: number) => DRAWN[k](r, w
 /** Whether it goes on the head of whoever brings it, and not over their shoulder. */
 export const isWorn = (k: Thing) => k !== 'broom' && k !== 'brush' && k !== 'drumstick';
 
-/** What they have to give stands on this: an upturned crate with a cloth over it, and a card propped on the front. */
+/** Where whoever has something to give keeps it: an upturned crate with a cloth over it, and a card propped on the front. */
 export function crate(r: Rig, cloth: string, swaps: boolean, far: number) {
   r.up(0.84, 0.5, 0.62, DEAL);
   if (far > 1) {

@@ -2,7 +2,7 @@ import { defineGame } from '../../kit/game.ts';
 import { defaultsOf, type GameInfo, type Setting } from '../../shared/protocol.ts';
 import * as G from './fight/numbers.ts';
 import type { Input } from './wardrobe/wish.ts';
-import type { Own, View } from './protocol.ts';
+import type { Ahead, Own, View } from './protocol.ts';
 import { ANY, DAYS } from './twists/days.ts';
 import { DAYS as SKIES } from './skies/days.ts';
 
@@ -13,7 +13,7 @@ export const TOGETHER = 0;
 export const SIDES = 1;
 export const SOLO = 2;
 export const LAST = 0;
-export const INFEST = 1;
+export const INFECT = 1;
 export const SETTINGS = {
   map: {
     label: 'Map',
@@ -33,10 +33,9 @@ export const SETTINGS = {
     label: 'Game mode',
     value: LAST,
     options: [
-      [LAST, 'Last side in'],
-      [INFEST, 'Infestation'],
+      [LAST, 'Last in wins'],
+      [INFECT, 'Infection'],
     ],
-    when: { party: [TOGETHER, SIDES] },
   },
   minutes: {
     label: 'Match length',
@@ -79,8 +78,10 @@ export const SETTINGS = {
 } satisfies Record<string, Setting>;
 export type Settings = Record<keyof typeof SETTINGS, number>;
 export const defaults = () => defaultsOf(SETTINGS) as Settings;
-/** Whether whoever is soaked through gets up again on the side that did it, rather than going out. It takes sides. */
-export const infests = (s: Settings) => s.mode === INFEST && s.party !== SOLO;
+/** Whether whoever is soaked through gets up again on the side that did it, rather than going out. */
+export const infects = (s: Settings) => s.mode === INFECT;
+/** Whether anyone can have others on their side: with every man standing, only as an infection spreads. */
+export const hasSides = (s: Pick<Settings, 'party' | 'mode'>) => s.party !== SOLO || s.mode === INFECT;
 
 /** How much of a match goes by before the ring starts to close, at the least: time to land and look around. */
 export const QUIET = 0.3;
@@ -99,7 +100,7 @@ export const RADAR = 80;
 /** Ticks of safety on landing, and once a hit has been kept off somebody altogether. */
 export const LANDED = G.ticks(2);
 export const SAVED = G.ticks(0.6);
-/** Ticks that whoever is soaked through in an infestation lies there before they get up on the other side. */
+/** Ticks that whoever is soaked through in an infection lies there before they get up on the other side. */
 export const LIES = G.ticks(3);
 
 export const INFO: GameInfo = {
@@ -114,13 +115,13 @@ export const INFO: GameInfo = {
     'It is a water fight: every hit soaks you a bit more, you dry off when you are left alone for a few seconds, and',
     'once you are soaked through you are out. A raincoat takes the first of it. You land with a Squirter and little',
     'water, so look for more: carry up to three water guns, fill them by standing in any water or from a jug anywhere',
-    'else, and find golden guns, wings, a jetpack or a grappling hook. Take a boat, a buggy, a zip line or a submarine',
+    'else, and find golden guns, climbing boots, a jetpack or a grappling hook. Take a boat, a buggy, a zip line or a submarine',
     'to get about, dive to sunken ruins, open treasure chests, go fishing, and mind the bears. No two days there are',
     'the same: the weather, the season, the visitors and what lies where all change, and once in a while a great wave',
     'comes in. The ring closes in stages, so keep inside the next one. One life each, with friends on one side against',
-    'robots, split in two, or every man standing: everyone alone, and the last one in wins. In an infestation',
+    'robots, split in two, or every man standing: everyone alone, and the last one in wins. In Infection,',
     'whoever you soak through gets up again on your side, until everyone is on one. Out early? Watch the',
     'others or become a seagull and collect fries together.',
   ].join(' '),
 };
-export const GAME = defineGame<Settings, View, Own, Input>(INFO);
+export const GAME = defineGame<Settings, View, Own, Input, Ahead>(INFO);

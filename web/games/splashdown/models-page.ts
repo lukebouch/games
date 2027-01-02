@@ -13,7 +13,7 @@ import {
   WebGLRenderer,
 } from 'three';
 import { Boxes } from '../../kit/three/boxes.ts';
-import { POSE, type Hold, BACK, FEET, HEAD, fighter, hands } from './screen/models.ts';
+import { POSE, type Hold, BACK, FEET, fighter, hands } from './screen/models.ts';
 import { GRENADE, MACHINE, PISTOL, RIFLE, RPG, SNIPER, specOf, type Gun } from './fight/numbers.ts';
 import { GOLD } from './screen/look.ts';
 import { BLUNDERBUSS, BOUNCER, BUBBLES, SLINGSHOT, type OddGun } from './arms/guns.ts';
@@ -28,7 +28,6 @@ import { kit } from '../../shared/client/tutorial.ts';
 import { STANDS } from './flight.ts';
 import { canopy, heap, hung, lying } from './chute.ts';
 import { find, plane, smock } from './models.ts';
-import { mess, onHead } from './gull/models.ts';
 import { gunModel } from './screen/guns.ts';
 import { streakMaterial } from '../../engine/motion-blur.ts';
 import { crate, smoke } from './drops/models.ts';
@@ -47,8 +46,6 @@ import { KINDS } from './gear.ts';
 import type { Shape } from './chute.ts';
 import { indexWorld } from '../../engine/world.ts';
 import { shots as wardrobe } from './wardrobe/page.ts';
-import { dressed } from './wardrobe/clothes.ts';
-import { lookOf } from './wardrobe/deal.ts';
 
 type Shot = {
   eye: [number, number, number];
@@ -542,34 +539,6 @@ const SHOTS: Record<string, Shot> = {
           0.2,
         ),
       ),
-  },
-  // Whoever a gull has got, in one hat and another, and what missed.
-  pooped: {
-    eye: [0, 3, -6],
-    to: [0, 1.1, 0],
-    fov: 42,
-    size: 6,
-    ground: 0,
-    draw: b => {
-      for (let i = 0; i < 5; i++) {
-        fighter(
-          b.rig
-            .reset()
-            .move((2 - i) * 1.2, 0, 0)
-            .ry(i === 3 ? 2.8 : 0.4 - i * 0.2),
-          {
-            ...POSE,
-            c: COLORS[i],
-            team: -1,
-            crouch: i === 4 ? 1 : 0,
-            wear: dressed({ ...lookOf(7, i + 1), hat: i * 2 }, { t: 1, bare: false, laden: false, covered: false }),
-          },
-        );
-        b.rig.m.set(HEAD);
-        onHead(b.rig);
-        mess(b.rig.reset().move((2 - i) * 1.1, 0, -1.6), i);
-      }
-    },
   },
   smock: {
     eye: [1.1, 1.8, -5.4],

@@ -5,6 +5,7 @@ import WebSocket from 'ws';
 import { fileURLToPath } from 'node:url';
 import type { Diagnostics, MatchSummary, Update } from '../monitor.ts';
 import { DIST } from '../server/web.ts';
+import { LIMITS } from '../server/limits.ts';
 import { releaseOf } from '../server/site.ts';
 import { Views } from '../client/views.ts';
 import { join, say, serve, test } from './serving.ts';
@@ -23,6 +24,21 @@ test('gameplay uses /ws and older pages can still reconnect at /', { timeout: 10
     await back.closed;
     const other = new WebSocket(`ws://127.0.0.1:${port}/ws-extra`);
     await assert.rejects(once(other, 'open'), /Unexpected server response: 400/);
+  } finally {
+    child.kill();
+  }
+});
+
+test('a house that connects too often is told to come back later', { timeout: 20_000 }, async () => {
+  const { child, port } = await serve();
+  try {
+    for (let i = 0; i < LIMITS.connectsPerMin; i += 20) {
+      const some = await Promise.all(Array.from({ length: 20 }, () => say(port, join('Ada', 'AAA'))));
+      for (const c of some) c.ws.close();
+      await Promise.all(some.map(c => c.closed));
+    }
+    const { reply, closed } = await say(port, join('Ada', 'AAA'));
+    assert.deepEqual([reply.t, reply.later, await closed], ['error', true, 1013]);
   } finally {
     child.kill();
   }

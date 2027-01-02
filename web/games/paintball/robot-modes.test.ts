@@ -148,7 +148,7 @@ test('in a battle between sides, spots to hold are on their own side of the midd
         const want = { front, temper: t, scoped: sn, avoid: [] };
         const was = perch(g, b, want, rnd);
         const now = perch(g, b, { ...want, worse: trespass(sides) }, rnd);
-        const at = (j: number) => [g.nav.x[j], g.nav.z[j]] as const;
+        const at = (j: number) => [g.nav.x(j), g.nav.z(j)] as const;
         if (past(sides, ...at(was)) > 0) past0++;
         if (past(sides, ...at(now)) > 0) past1++;
         if (Math.hypot(at(now)[0] - away.x, at(now)[1] - away.z) < 30) near++;

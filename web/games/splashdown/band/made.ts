@@ -1,6 +1,7 @@
 // What there is this match to sit on that the island hasn't got: a throne in the Sea Fort, a couple of seesaws and some
 // rocking chairs out on porches.
 import { angle, shuffle } from '../../../kit/math.ts';
+import { finish } from '../../../kit/steps.ts';
 import { spin } from '../../../engine/kit.ts';
 import { cast, type World } from '../../../engine/world.ts';
 import { taken } from '../folk/ground.ts';
@@ -8,6 +9,7 @@ import { level as flat } from '../parklife/ground.ts';
 import { MAKES, PLANK, POSES } from './company.ts';
 import { QUARTER, floor, lies, named, spare, type Place } from './ground.ts';
 import type { Sit } from './seats.ts';
+import { sceneryInSteps } from '../scenery.ts';
 
 type Made = readonly [make: number, x: number, y: number, z: number, yaw: number];
 /** The most seesaws there are, and rocking chairs. */
@@ -109,10 +111,15 @@ class Carpenter {
     }
   }
 }
-export function make(w: World, rnd: () => number): { made: Made[]; sits: Sit[] } {
+export const make = (w: World, rnd: () => number) => finish(makeInSteps(w, rnd));
+/** The same, a little at a time. */
+export function* makeInSteps(w: World, rnd: () => number): Generator<void, { made: Made[]; sits: Sit[] }> {
   const by = new Carpenter(w, rnd);
+  yield* sceneryInSteps(w.under ?? w);
   by.thrones();
+  yield;
   by.seesaws();
+  yield;
   by.rockers();
   return { made: by.made, sits: by.sits };
 }

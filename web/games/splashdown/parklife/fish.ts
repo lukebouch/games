@@ -21,7 +21,7 @@ export const CATCHES: readonly Catch[] = [
   { id: 'mackerel', gift: ['paint'], n: { sea: 24, deep: 14 } },
   { id: 'snapper', gift: ['paint', 'grenades'], n: { sea: 16, deep: 14, marsh: 10 } },
   { id: 'puffer', gift: ['smock'], n: { sea: 9, marsh: 8 } },
-  { id: 'flyer', gift: ['wings', 'paint'], n: { sea: 10, deep: 8 } },
+  { id: 'flyer', gift: ['climbers', 'paint'], n: { sea: 10, deep: 8 } },
   { id: 'crab', gift: ['grenades'], n: { sea: 10, marsh: 14 } },
   { id: 'octopus', gift: ['sentry'], n: { deep: 7, marsh: 4 } },
   { id: 'swordfish', gift: ['sniper'], n: { deep: 12 } },

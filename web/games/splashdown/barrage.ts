@@ -21,7 +21,7 @@ import {
   type Gun,
   type GunSpec,
 } from './fight/numbers.ts';
-import { ago, REWIND, type Player } from './fight/players.ts';
+import { ago, paintOf, REWIND, type Player } from './fight/players.ts';
 import { crowded, GRENADES, SENTRIES } from './fight/thrown.ts';
 import type { Splashdown } from './match.ts';
 import type { Part, Spot } from './parts.ts';
@@ -47,6 +47,9 @@ export class Barrage extends AnyBarrage<Player, Gun, Odd, GunSpec> {
   declare protected readonly m: Splashdown;
   constructor(m: Splashdown) {
     super(m, RULES);
+  }
+  protected override colourOf(p: Player) {
+    return paintOf(this.m.teams, p);
   }
   protected blastOf(gun: Gun) {
     return specOf(gun).blast;

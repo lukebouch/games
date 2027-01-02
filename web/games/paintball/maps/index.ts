@@ -17,6 +17,7 @@ import operationSandcastle from '../levels/operation-sandcastle.json' with { typ
 import blastOff from '../levels/blast-off.json' with { type: 'json' };
 import deepFreeze from '../levels/deep-freeze.json' with { type: 'json' };
 import soundcheck from '../levels/soundcheck.json' with { type: 'json' };
+import skylineGardens from '../levels/skyline-gardens.json' with { type: 'json' };
 
 // JSON imports widen the block tuples to arrays. The level tests check the files against the schema.
 const levels: (Omit<Level, 'surroundings'> & { surroundings?: unknown })[] = [
@@ -36,6 +37,7 @@ const levels: (Omit<Level, 'surroundings'> & { surroundings?: unknown })[] = [
   blastOff,
   deepFreeze,
   soundcheck,
+  skylineGardens,
 ];
 
 /**

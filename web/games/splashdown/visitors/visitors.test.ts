@@ -156,21 +156,34 @@ test('no show ground is on a road or a path, by a door, in water, or where anyth
   );
 });
 
-/** The nav's edges the other way about: those into each node, as its own are those out of it. */
-function edgesInto(n: Guide['nav']) {
-  const len = n.x.length;
+/** Those of node i are to[first[i]] to to[first[i + 1] - 1]. */
+type Edges = { first: Int32Array; to: Int32Array };
+/** All of the nav's edges, written out as there is a lot to follow. */
+function edgesOut(n: Guide['nav']): Edges {
+  const first = new Int32Array(n.count + 1);
+  for (let i = 0; i < n.count; i++) first[i + 1] = first[i] + n.end(i) - n.first(i);
+  const to = new Int32Array(first[n.count]);
+  for (let i = 0, at = 0; i < n.count; i++) {
+    const c = n.columnOf(i);
+    for (let e = n.first(i); e < n.end(i); e++) to[at++] = n.to(c, e);
+  }
+  return { first, to };
+}
+/** The same the other way about: those into each node. */
+function edgesInto(out: Edges): Edges {
+  const len = out.first.length - 1;
   const first = new Int32Array(len + 1);
-  const from = new Int32Array(n.to.length);
-  for (const t of n.to) first[t + 1]++;
+  const from = new Int32Array(out.to.length);
+  for (const t of out.to) first[t + 1]++;
   for (let i = 0; i < len; i++) first[i + 1] += first[i];
   const put = first.slice();
   for (let i = 0; i < len; i++) {
-    for (let e = n.first[i]; e < n.first[i + 1]; e++) from[put[n.to[e]]++] = i;
+    for (let e = out.first[i]; e < out.first[i + 1]; e++) from[put[out.to[e]]++] = i;
   }
   return { first, to: from };
 }
 /** Marks in `seen` all that can be got to from `start` along edges, going through nothing already marked. */
-function spread({ first, to }: Pick<Guide['nav'], 'first' | 'to'>, start: number, seen: Uint8Array, stack: Int32Array) {
+function spread({ first, to }: Edges, start: number, seen: Uint8Array, stack: Int32Array) {
   let sp = 0;
   seen[(stack[sp++] = start)] = 1;
   while (sp) {
@@ -190,21 +203,22 @@ test('nobody is cut off from anywhere outside, or kept off a ladder or out of a 
   let g: Guide | null = null;
   while (!(g = guideOf(w, 1000)));
   const { nav: n, good } = g;
-  const len = n.x.length;
+  const len = n.count;
   const on = (l: { x: number; z: number }, x: number, z: number, m: number) =>
     Math.abs(x - l.x) < HALF + m && Math.abs(z - l.z) < HALF + m;
-  const back = edgesInto(n);
+  const out = edgesOut(n);
+  const back = edgesInto(out);
   const farm = PLACES.find(p => p.name === 'Harvest Farm')!;
   const start = nodeAt(n, farm.x, groundAt(w, farm.x, farm.z), farm.z, 12, good);
   const stack = new Int32Array(len);
   assert.ok(start >= 0);
   /** Whether everywhere outside a ground can be got to and back from without going through what is shut. */
   const joined = (l: { x: number; z: number }, shut: Uint8Array) =>
-    [n, back].every(edges => {
+    [out, back].every(edges => {
       const seen = shut.slice();
       spread(edges, start, seen, stack);
       for (let i = 0; i < len; i++) {
-        if (good[i] && !seen[i] && !on(l, n.x[i], n.z[i], 0)) return false;
+        if (good[i] && !seen[i] && !on(l, n.x(i), n.z(i), 0)) return false;
       }
       return true;
     });
@@ -214,7 +228,7 @@ test('nobody is cut off from anywhere outside, or kept off a ladder or out of a 
   for (const [i, l] of GROUNDS.entries()) {
     const full = new Uint8Array(len);
     for (let q = 0; q < len; q++) {
-      if (on(l, n.x[q], n.z[q], 0.3) && n.y[q] > l.y - 2) full[q] = 1;
+      if (on(l, n.x(q), n.z(q), 0.3) && n.y(q) > l.y - 2) full[q] = 1;
     }
     if (joined(l, full)) continue;
     tried++;
@@ -256,7 +270,7 @@ test('people can get to all there is to find at each, and off again from whereve
       if (Math.max(Math.abs((c % N) + 0.5 - N / 2), Math.abs(Math.floor(c / N) + 0.5 - N / 2)) > HALF) h[c] = 4;
     }
     const nav = buildNav(w);
-    const size = (q: number) => (q < 0 || nav.y[q] > 0.5 ? 0 : flood(nav, [q]).reduce((a, b) => a + b, 0));
+    const size = (q: number) => (q < 0 || nav.y(q) > 0.5 ? 0 : flood(nav, [q]).reduce((a, b) => a + b, 0));
     const [edge] = Array.from({ length: 11 }, (_, i) => nodeAt(nav, i * 2 - 10, 0, HALF - 0.5, 0.75)).sort(
       (a, b) => size(b) - size(a),
     );
@@ -268,14 +282,14 @@ test('people can get to all there is to find at each, and off again from whereve
       const at = `${v.id} ${x.toFixed(1)}, ${y}, ${z.toFixed(1)}`;
       assert.ok(fits(w, x, y + 0.02, z), `no room at ${at}`);
       assert.ok(y < 0.1 || !fits(w, x, y - 0.15, z), `no floor at ${at}`);
-      assert.ok(q >= 0 && Math.abs(nav.y[q] - y) < 0.4 && there[q] && back[q], `no way to ${at} and back`);
+      assert.ok(q >= 0 && Math.abs(nav.y(q) - y) < 0.4 && there[q] && back[q], `no way to ${at} and back`);
     }
     assert.ok(
       v.finds.some(f => f[1] > 1.4),
       `${v.id} has nothing up high`,
     );
-    for (let q = 0; q < nav.x.length; q++)
-      assert.ok(!there[q] || back[q], `${v.id} has no way off from ${nav.x[q]}, ${nav.y[q].toFixed(2)}, ${nav.z[q]}`);
+    for (let q = 0; q < nav.count; q++)
+      assert.ok(!there[q] || back[q], `${v.id} has no way off from ${nav.x(q)}, ${nav.y(q).toFixed(2)}, ${nav.z(q)}`);
   }
 });
 

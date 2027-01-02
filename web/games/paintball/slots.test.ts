@@ -1,6 +1,7 @@
 // How the controls take what is carried, by a page that is only as much of one as they ask for.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { CROUCH } from '../../engine/control.ts';
 import { GRENADE, MACHINE, PISTOL, RIFLE, SENTRY, THERMAL } from './rules.ts';
 import { FIRE, MELEE, USE, itemOf } from './protocol.ts';
 
@@ -209,4 +210,37 @@ test('X, or the right stick pressed in, uses melee once a press, whatever is in 
   pads.length = 0;
   input.tick(1 / 60);
   done();
+});
+
+test('holding C still crouches by default, and toggle crouch releases on a second press, jump or menu', t => {
+  const { input, key, done } = controls();
+  t.after(() => {
+    input.set({ toggleCrouch: false });
+    done();
+  });
+  const crouched = () => !!(input.tick(1 / 60).b & CROUCH);
+  canvas.dispatchEvent(event('keydown', { code: 'KeyC', repeat: false }));
+  assert.ok(crouched() && crouched());
+  canvas.dispatchEvent(event('keyup', { code: 'KeyC' }));
+  assert.ok(!crouched());
+  input.set({ toggleCrouch: true });
+  key('ShiftRight');
+  assert.ok(crouched());
+  canvas.dispatchEvent(event('keydown', { code: 'KeyC', repeat: false }));
+  assert.ok(!crouched() && !crouched());
+  canvas.dispatchEvent(event('keydown', { code: 'KeyC', repeat: true }));
+  assert.ok(!crouched());
+  canvas.dispatchEvent(event('keyup', { code: 'KeyC' }));
+  key('ShiftLeft');
+  assert.ok(crouched());
+  key('Space');
+  assert.ok(!crouched());
+  key('KeyC');
+  input.openMenu();
+  input.resume();
+  assert.ok(!crouched());
+  key('KeyC');
+  assert.ok(crouched());
+  input.set({ toggleCrouch: false });
+  assert.ok(!crouched() && !input.ducking);
 });

@@ -1,137 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Session } from '../client/session.ts';
-import type { Socket } from '../client/connection.ts';
 import { blocked, canHandOver, heirs, moved, range, runs, sitting } from '../client/facts.ts';
-import { PROTOCOL, SPECTATOR, type ClientMsg, type RoomView, type ServerMsg } from '../protocol.ts';
-
-type Fake = Socket & {
-  said: ClientMsg[];
-  closed: boolean;
-  opens(): void;
-  hears(m: ServerMsg): void;
-  dies(code?: number): void;
-};
-function fake(): Fake {
-  const f: Fake = {
-    readyState: 0,
-    said: [],
-    closed: false,
-    onopen: null,
-    onmessage: null,
-    onclose: null,
-    send: s => {
-      f.said.push(JSON.parse(s));
-    },
-    close: () => {
-      f.closed = true;
-      (f as any).readyState = 2;
-    },
-    opens: () => {
-      (f as any).readyState = 1;
-      f.onopen?.({});
-    },
-    hears: m => f.onmessage?.({ data: JSON.stringify(m) }),
-    dies: (code = 1006) => {
-      (f as any).readyState = 3;
-      f.onclose?.({ code });
-    },
-  };
-  return f;
-}
-const person = (id: number, connected = true) => ({ id, name: `P${id}`, color: id, connected });
-const room = (o: Partial<RoomView> = {}): RoomView => ({
-  phase: 'pick',
-  game: '',
-  settings: {},
-  roomSettings: { proximity: 1, carry: 30, radio: 1, leveling: 1 },
-  host: 1,
-  players: [person(1), person(2)],
-  spectators: 0,
-  matches: 0,
-  result: null,
-  music: [],
-  clock: 0,
-  ...o,
-});
-function page() {
-  const socks: Fake[] = [];
-  const log: string[] = [];
-  const kept = new Map<string, string>();
-  let due: [() => void, number][] = [];
-  let clock = 5;
-  const s = new Session(
-    {
-      open: () => {
-        const f = fake();
-        socks.push(f);
-        return f;
-      },
-      now: () => clock,
-      later: (run, ms) => {
-        due.push([run, ms]);
-      },
-      tokens: {
-        get: c => kept.get(c) ?? '',
-        set: (c, t) => {
-          kept.set(c, t);
-        },
-      },
-      tv: {
-        key: () => 'k',
-        get: () => kept.get('tv') ?? '',
-        set: c => {
-          kept.set('tv', c);
-        },
-      },
-      roomSettings: () => JSON.parse(kept.get('room') ?? '{}'),
-      clock: { reset: () => log.push('reset'), sample: (a, b) => log.push(`sample ${a} ${b}`) },
-    },
-    {
-      changed: () => log.push('changed'),
-      entered: (again, restarted) => log.push((again ? 'entered again' : 'entered') + (restarted ? ' restarted' : '')),
-      room: (now, was) => log.push(`room ${was?.phase ?? 'none'} ${now.phase}`),
-      view: (v, own) => log.push(`view ${v} ${own}`),
-      news: t => log.push(`news ${t}`),
-      call: c => log.push(`call ${c}`),
-      nocall: (r, w) => log.push(`nocall ${r} ${w}`),
-      signal: (f, c, d) => log.push(`signal ${f} ${c} ${d}`),
-      help: h => log.push(`help ${JSON.stringify(h)}`),
-      tune: (m, o) => log.push(`tune ${m} ${JSON.stringify(o)}`),
-      unlocked: (c, r) => log.push(`unlocked ${c} ${r}`),
-      adrift: () => log.push('adrift'),
-      left: () => log.push('left'),
-    },
-  );
-  const sock = () => socks.at(-1)!;
-  /** Runs what is due. `ms` runs only what was due that soon. */
-  const wait = (ms = Infinity) => {
-    const d = due.filter(([, t]) => t <= ms);
-    due = due.filter(([, t]) => t > ms);
-    for (const [run] of d) run();
-  };
-  return {
-    s,
-    socks,
-    sock,
-    log,
-    kept,
-    take: () => log.splice(0),
-    wait,
-    at: (t: number) => {
-      clock = t;
-    },
-  };
-}
-function inRoom(code = 'ABC') {
-  const p = page();
-  p.s.enter({ code, spectating: false, name: 'Ann' });
-  p.sock().opens();
-  p.sock().hears({ t: 'joined', protocol: PROTOCOL, id: 1, code: 'ABC', token: 'key', created: false });
-  p.sock().hears({ t: 'room', room: room() });
-  p.take();
-  return p;
-}
+import { PROTOCOL, SPECTATOR, type ServerMsg } from '../protocol.ts';
+import { LIMITS } from '../server/limits.ts';
+import { inRoom, page, person, room, type Fake } from './sessions.ts';
 
 test('a room they start begins with the room settings they picked before, and one they join keeps its own', () => {
   for (const created of [true, false]) {
@@ -281,6 +153,89 @@ test('a connection the server has gone quiet on is shown as weak, and then given
   p.wait(0);
   assert.equal(p.socks.length, 2);
 });
+/** In a match, where each answer took that many seconds. Between them it only asks. */
+function answered(...took: number[]) {
+  return late(inRoom(), ...took);
+}
+function late(p: ReturnType<typeof page>, ...took: number[]) {
+  p.sock().hears({ t: 'room', room: room({ phase: 'match', matches: 1 }) });
+  let at = 10;
+  for (const s of took) {
+    p.at(at + s);
+    p.sock().hears({ t: 'sync', at, clock: 0 });
+    at++;
+  }
+  return p;
+}
+test('a page whose answers take ever longer moves to a compressed connection, and asks for one from then on', () => {
+  const p = answered(0.2, 0.7, 1.2);
+  const [first, second] = p.socks;
+  assert.deepEqual([p.socks.length, first.small, second.small], [2, false, true]);
+  // Until it is open the first one goes on.
+  first.hears({ t: 'v', n: 1 });
+  p.s.send({ t: 'resync' });
+  assert.deepEqual([first.said.at(-1), first.closed, second.said], [{ t: 'resync' }, false, []]);
+  p.take();
+  second.opens('permessage-deflate');
+  const { t, token, back } = second.said[0] as any;
+  assert.deepEqual([t, token, back, first.closed], ['join', 'key', true, false]);
+  assert.ok(!p.take().includes('adrift'));
+  // What was still on its way is shown.
+  first.hears({ t: 'view', n: 2, view: 'late', own: null });
+  assert.equal(p.take().length, 1);
+  second.hears({ t: 'joined', protocol: PROTOCOL, id: 1, code: 'ABC', token: 'key', created: false });
+  assert.ok(first.closed && p.take().includes('entered again'));
+  first.hears({ t: 'view', n: 3, view: 'too late', own: null });
+  first.dies(4001); // the server lets go of it too, which is nothing to do with this page any more
+  assert.deepEqual([p.s.joined, p.take()], [true, []]);
+  second.dies();
+  p.wait(0);
+  assert.deepEqual([p.socks.length, p.sock().small], [3, true]);
+});
+test('a page stays where it is if the server or what is in between does not compress, and asks only once', () => {
+  const p = answered(0.2, 0.7, 1.2);
+  const [first, second] = p.socks;
+  second.opens('');
+  assert.deepEqual([second.closed, second.said, first.closed, p.s.connected], [true, [], false, true]);
+  second.dies();
+  p.at(20);
+  first.hears({ t: 'sync', at: 18, clock: 0 });
+  p.at(21);
+  first.hears({ t: 'sync', at: 18.5, clock: 0 });
+  assert.deepEqual([p.socks.length, p.s.joined], [2, true]);
+  first.dies();
+  p.wait(0);
+  assert.equal(p.sock().small, false);
+});
+test('a stall, a long way to the server, and a lone slow answer are no reason to be compressed', () => {
+  for (const took of [
+    [0.05, 2, 1, 0.05],
+    [0.6, 0.6, 0.65, 0.6],
+    [0.05, 0.8, 0.05, 0.8, 0.05],
+  ])
+    assert.equal(answered(...took).socks.length, 1, String(took));
+});
+test('a viewer, whose place in a full room is not kept, stays on the connection they have', () => {
+  const p = page();
+  p.s.enter({ code: 'ABC', spectating: true });
+  p.sock().opens();
+  p.sock().hears({ t: 'watching', protocol: PROTOCOL, code: 'ABC' });
+  assert.equal(late(p, 0.2, 0.7, 1.2, 1.7).socks.length, 1);
+});
+test('a page that is let go of while it waits for a compressed connection does not come back on it', () => {
+  const p = answered(0.2, 0.7, 1.2);
+  p.s.leave();
+  p.sock().opens('permessage-deflate');
+  assert.deepEqual([p.sock().closed, p.sock().said, p.s.joined], [true, [], false]);
+  // Nor stays on either, if it had just moved.
+  const q = answered(0.2, 0.7, 1.2);
+  q.sock().opens('permessage-deflate');
+  q.s.leave();
+  assert.deepEqual(
+    q.socks.map(s => s.closed),
+    [true, true],
+  );
+});
 test('a connection that never opens is given up too, and the first one says so', () => {
   const p = page();
   p.s.enter({ code: 'ABC', spectating: false, name: 'Ann' });
@@ -331,25 +286,95 @@ test('inputs say which match their screen was opened for, and go nowhere but ove
   p.s.sender()('c');
   assert.deepEqual(sent(), [{ t: 'input', match: 4, data: 'c' }]);
 });
-test('it gives up after twelve tries, counted afresh once one works', () => {
+test('it is tried for as long as the server may have the room, about 85 seconds, counted afresh once one works', () => {
   const p = inRoom();
-  const fail = (n: number) => {
-    for (let i = 0; i < n; i++) {
+  /** Fails at once each time, for as long as it is tried. Gives how many tries that was, and the seconds between them. */
+  const offline = (most = Infinity) => {
+    const waits: number[] = [];
+    while (p.s.joined && waits.length < most) {
       p.sock().dies();
-      p.wait();
+      for (let ms = 0; p.s.joined && p.sock().closed === false; ms += 500) {
+        const n = p.socks.length;
+        p.wait(ms);
+        if (p.socks.length === n) continue;
+        waits.push(ms / 1000);
+        break;
+      }
     }
+    return waits;
   };
-  fail(12);
+  offline(40);
   assert.ok(p.s.joined);
   p.sock().opens();
   p.sock().hears({ t: 'joined', protocol: PROTOCOL, id: 1, code: 'ABC', token: 'key', created: false });
-  fail(12);
-  assert.ok(p.s.joined);
-  p.sock().dies();
+  const waits = offline();
   assert.deepEqual([p.s.joined, p.s.error, p.s.room], [false, 'Lost the connection.', null]);
+  assert.deepEqual([waits[0], ...new Set(waits.slice(1, 15)), ...new Set(waits.slice(15))], [0, 1, 2]);
+  const seconds = waits.reduce((a, b) => a + b);
+  assert.ok(seconds >= 80 && seconds <= 90, `${seconds} s`);
   const n = p.socks.length;
   p.wait();
   assert.equal(p.socks.length, n);
+});
+/** How long it waits after each try that reaches the server and then ends like that, for as long as it tries. */
+function reaching(end: (f: Fake) => void) {
+  const p = inRoom();
+  p.sock().dies();
+  const waits: number[] = [];
+  for (let ms = 0; p.s.joined && ms <= 10_000; ms += 500) {
+    const n = p.socks.length;
+    p.wait(ms);
+    if (p.socks.length === n) continue;
+    waits.push(ms / 1000);
+    p.sock().opens();
+    end(p.sock());
+    ms = -500;
+  }
+  return { p, waits };
+}
+const BUSY = 'Too many connections from your network. Try again in a minute.';
+test('tries that reach the server and fail, or that it is too busy for, get further apart, so 5 people fit in one house', () => {
+  for (const end of [(f: Fake) => f.dies(), (f: Fake) => f.hears({ t: 'error', text: BUSY, later: true })]) {
+    const { p, waits } = reaching(end);
+    assert.deepEqual([...waits.slice(0, 5), ...new Set(waits.slice(5))], [0, 1, 2, 4, 8, 8]);
+    let at = 0;
+    const each = waits.filter(w => (at += w) < 60).length;
+    assert.ok((each + 1) * 5 <= LIMITS.connectsPerMin, `${each} each, and the one they had`);
+    assert.ok(at >= 80 && at <= 95, `${at} s`);
+    assert.deepEqual([p.s.joined, p.s.error], [false, 'Lost the connection.']);
+  }
+});
+test('turned away as the server is too busy, they get back in by themselves once it is not', () => {
+  const p = inRoom();
+  p.sock().dies();
+  p.wait(0);
+  p.sock().opens();
+  p.sock().hears({ t: 'error', text: BUSY, later: true });
+  p.sock().dies(1013);
+  assert.deepEqual([p.s.joined, p.s.error, p.s.notice, p.sock().closed], [true, '', 'Reconnecting…', true]);
+  p.wait(1000);
+  p.sock().opens();
+  p.sock().hears({ t: 'joined', protocol: PROTOCOL, id: 1, code: 'ABC', token: 'key', created: false });
+  assert.deepEqual([p.s.joined, p.s.connected, p.socks.length], [true, true, 3]);
+  // Someone who isn't in a room yet is told.
+  const q = page();
+  q.s.enter({ code: 'ABC', spectating: false, name: 'Ann' });
+  q.sock().opens();
+  q.sock().hears({ t: 'error', text: BUSY, later: true });
+  assert.deepEqual([q.s.joined, q.s.error], [false, BUSY]);
+});
+test('a room that has closed or filled up meanwhile ends it at once', () => {
+  for (const text of ['That room has closed.', 'That room is full.']) {
+    const p = inRoom();
+    for (let i = 0; i < 20; i++) {
+      p.sock().dies();
+      p.wait();
+    }
+    p.sock().opens();
+    p.sock().hears({ t: 'error', text });
+    p.wait();
+    assert.deepEqual([p.s.joined, p.s.error, p.socks.length], [false, text, 21]);
+  }
 });
 test('the server restarting is waited out, every 2 seconds, for longer than a lost connection, and coming back says so', () => {
   const p = inRoom();

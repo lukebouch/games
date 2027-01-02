@@ -338,7 +338,7 @@ export const scarf: State = {
     sheep(k, SHEEP[1], 0, TEAL);
   },
   finds: [
-    [X - 2, 20.5, Z + 1, ['sniper', 'hook', 'wings']],
+    [X - 2, 20.5, Z + 1, ['sniper', 'hook', 'climbers']],
     [BALL[0] - 2.4, GROUND, BALL[2] + 1.6, ['smock', 'tent', 'boots']],
   ],
   answers: [

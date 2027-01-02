@@ -121,6 +121,11 @@ function divingGear(k: Kit) {
     k.deco(0.14, 0.2, 0.14, INK, x, FLOOR + 1.3, -3.2);
   }
   k.deco(1.8, 0.1, 0.1, STEEL, 3, FLOOR + 0.95, -3);
+  for (const [x, z] of [
+    [-4.1, 1.9],
+    [-2, 4],
+  ])
+    k.deco(0.1, 2, 0.1, STEEL, x, FLOOR, z);
   beam(k, [-4.1, FLOOR + 1.95, 1.9], [-2, FLOOR + 1.95, 4], 0.1, 0.1, STEEL);
   for (let i = 0; i < 3; i++) {
     const x = -3.75 + i * 0.7;
@@ -128,9 +133,10 @@ function divingGear(k: Kit) {
     const c = [TEAL, INK, TRIM][i];
     const y = FLOOR + 0.4;
     k.deco(0.5, 0.8, 0.26, c, x, y + 0.6, z, { ry: -0.785 });
+    k.deco(0.33, 0.32, 0.32, c, x, y + 1.38, z, { ry: -0.785 });
     for (const side of both) {
       k.deco(0.2, 0.7, 0.22, c, x + side * 0.1, y, z + side * 0.1, { ry: -0.785 });
-      k.deco(0.14, 0.66, 0.18, c, x + side * 0.24, y + 0.66, z + side * 0.24, { ry: -0.785 });
+      k.deco(0.14, 0.66, 0.18, c, x + side * 0.2, y + 0.66, z + side * 0.2, { ry: -0.785 });
     }
     k.deco(0.32, 0.18, 0.08, '#9fe6ff', x + 0.14, y + 1.52, z - 0.14, { ry: -0.785 });
   }
@@ -189,6 +195,7 @@ function controlRoom(k: Kit) {
   k.off(0.8, 0.85, 3, HULL, WEST - 3.3, FLOOR, 0);
   k.deco(0.9, 0.1, 3.1, TEAL, WEST - 3.25, FLOOR + 0.85, 0);
   for (let i = -1; i <= 1; i++) {
+    k.deco(0.12, 0.2, 0.18, STEEL, WEST - 3.5, FLOOR + 0.94, i * 1.02);
     screen(k, 'x', {
       x: WEST - 3.5,
       y: FLOOR + 1.15,
@@ -207,6 +214,7 @@ function controlRoom(k: Kit) {
   for (const side of both) {
     k.off(1.8, 0.85, 0.7, HULL, WEST - 1, FLOOR, side * 3.2);
     k.deco(1.9, 0.1, 0.8, TEAL, WEST - 1, FLOOR + 0.85, side * 3.16);
+    for (const x of [WEST - 1.45, WEST - 0.5]) k.deco(0.18, 0.2, 0.12, STEEL, x, FLOOR + 0.94, side * 3.36);
     screen(k, 'z', {
       x: WEST - 1.45,
       y: FLOOR + 1.15,
@@ -247,7 +255,7 @@ function controlRoom(k: Kit) {
       { glow: true, ry: a },
     );
   }
-  k.deco(0.5, 0.12, 0.5, WARM, WEST, FLOOR + 3.4, 0, { glow: true });
+  k.deco(0.5, 0.15, 0.5, WARM, WEST, FLOOR + 3.4, 0, { glow: true });
   k.lamps.push({ x: WEST, y: FLOOR + 2.9, z: 0, i: 6 });
 }
 
@@ -272,7 +280,7 @@ function plants(k: Kit, side: number, x: number) {
       }
     } else if (i % 2) {
       k.deco(0.08, 1.2, 0.08, LEAF[0], x, y, z);
-      drum(k, [x + 0.05, y + 1.3, z], [x + 0.15, y + 1.32, z], 0.6, YELLOW);
+      drum(k, [x, y + 1.3, z], [x + 0.15, y + 1.32, z], 0.6, YELLOW);
       drum(k, [x + 0.13, y + 1.31, z], [x + 0.19, y + 1.32, z], 0.28, '#7a4a2a');
       k.deco(0.44, 0.06, 0.2, LEAF[1], x, y + 0.6, z, { rz: 0.4 });
     } else {
@@ -284,6 +292,8 @@ function plants(k: Kit, side: number, x: number) {
   }
   k.deco(0.14, 0.1, 2.6, '#ff9ae0', side * 1.7, FLOOR + 2.5, NORTH, { glow: true });
   k.deco(0.24, 0.06, 2.7, HULL, side * 1.7, FLOOR + 2.6, NORTH);
+  for (const s of both)
+    beam(k, [side * 1.7, FLOOR + 2.63, NORTH + s], [side * 0.6, FLOOR + 3.6, NORTH + s * 0.6], 0.05, 0.05, STEEL);
 }
 
 /** The greenhouse: beds of earth down both sides, a tree at the end, and lamps for them to grow by. */
@@ -363,7 +373,7 @@ function quarters(k: Kit) {
     k.deco(0.44, 0.4, 0.16, YELLOW, side * 0.5, FLOOR + 0.45, SOUTH + 3.34, { rx: 0.2, rz: 0.2 * side });
   k.deco(1.9, 0.04, 1.5, TEAL, 0, FLOOR, SOUTH);
   k.deco(1.5, 0.05, 1.1, '#8fe0d8', 0, FLOOR, SOUTH);
-  k.deco(0.5, 0.12, 0.5, WARM, 0, FLOOR + 3.4, SOUTH, { glow: true });
+  k.deco(0.5, 0.15, 0.5, WARM, 0, FLOOR + 3.4, SOUTH, { glow: true });
   k.lamps.push({ x: 0, y: FLOOR + 2.8, z: SOUTH, i: 6 });
 }
 
@@ -422,12 +432,15 @@ function dock(k: Kit) {
   }
   for (const side of both) {
     k.deco(3.1, 0.05, 0.16, YELLOW, 9.4, FLOOR, side * 1.3);
-    k.deco(0.12, 0.16, 2.6, '#dffcff', 9.4 + side * 1.44, 2.42, 0, { glow: true });
+    k.deco(0.12, 0.2, 2.6, '#dffcff', 9.4 + side * 1.44, 2.42, 0, { glow: true });
   }
   k.deco(0.16, 0.05, 2.76, YELLOW, 7.9, FLOOR, 0);
   k.off(0.5, 1.1, 0.5, TEAL, 7.2, FLOOR, -1.9);
   k.deco(0.54, 0.3, 0.1, YELLOW, 7.2, FLOOR + 0.66, -1.64);
-  for (let i = 0; i < 3; i++) k.deco(0.1, 0.3, 0.1, i % 2 ? RED : YELLOW, 7.9 + 0.3 * i, FLOOR + 1.5, 2.2, { rz: 0.2 });
+  // The switches sit between the portlights, on the solid part of the wall.
+  k.deco(1, 0.56, 0.12, TEAL, DOCK_MIDDLE, FLOOR + 1.36, DOCK_HALF - 0.2);
+  for (const side of [-1, 0, 1])
+    k.deco(0.1, 0.3, 0.1, side ? YELLOW : RED, DOCK_MIDDLE + 0.3 * side, FLOOR + 1.5, DOCK_HALF - 0.28, { rz: 0.2 });
   k.deco(0.5, 0.12, 0.5, WARM, 9, FLOOR + 2.5, 0, { glow: true });
   k.lamps.push({ x: 9, y: FLOOR + 2.1, z: 0, i: 5 });
 }
@@ -497,7 +510,7 @@ function tanks(k: Kit) {
     k.deco(0.3, 0.3, 0.3, RED, x, 3.1, z);
     for (const y of [0.7, 1.9]) drum(k, [x, y, z], [x, y + 0.16, z], 1.58, INK);
   }
-  log(k, [7.6, 0.6, 7.4], [6.2, 0.6, 3.4], 0.2, TRIM, false);
+  log(k, [7.6, 0.6, 7.8], [6.2, 0.6, 3.4], 0.2, TRIM, false);
   log(k, [6.2, 0.6, 3.4], [6.2, 2.7, 2.6], 0.2, TRIM, false);
 }
 
@@ -633,5 +646,5 @@ piece('Landmarks', 'ground', 'Sea lab', {}, k => {
   k.mark('loot', 0, FLOOR, -3.7);
   k.mark('loot', WEST - 1.6, FLOOR, 0);
   k.mark('loot', 0, FLOOR, SOUTH + 0.6);
-  k.mark('loot', 7.3, FLOOR, 1.5);
+  k.mark('loot', 7.5, FLOOR, 1.5);
 });

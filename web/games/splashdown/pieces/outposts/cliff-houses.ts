@@ -9,8 +9,12 @@ const doorway = (at = 0): Opening => [at, 1.3, 0, 2.1];
 const windowAt = (at = 0): Opening => [at, 0.8, 1, 1.8];
 
 /** The ends of its beams, showing under a roof. */
-function beams(k: Kit, x0: number, x1: number, y: number, z: number) {
-  for (let x = x0 + 0.6; x < x1 - 0.3; x += 1.1) k.deco(0.22, 0.22, 0.7, '#6b4a30', x, y, z + 0.25);
+function beams(k: Kit, x0: number, x1: number, y: number, z: number, gaps: Room['gaps']) {
+  for (let x = x0 + 0.6; x < x1 - 0.3; x += 1.1) {
+    // Leave the ladders to the openings in the parapet clear of the beam ends.
+    if (gaps.some(([side, at, width]) => side === 's' && Math.abs(x - (x0 + x1) / 2 - at) < width / 2)) continue;
+    k.deco(0.22, 0.22, 0.7, '#6b4a30', x, y, z + 0.25);
+  }
 }
 
 /** A room `w` by `d` with its floor at `y`, and a roof to stand on with ways off it at its `gaps`. */
@@ -37,7 +41,7 @@ function room(k: Kit, { x, z, w, d, y, colour, south, east, west, north = [], ga
   k.wall('z', x + w / 2 - 0.2, z, d - 0.8, 2.7, east, colour, y, 0.4, CLAY);
   k.slab([x - w / 2, z - d / 2, x + w / 2, z + d / 2], y + 3, CLAY_PALE, hole ? [hole] : [], 0.3);
   k.railing([x - w / 2, z - d / 2, x + w / 2, z + d / 2], y + 3, gaps, parapet, colour, 0.35);
-  beams(k, x - w / 2, x + w / 2, y + 2.45, z + d / 2);
+  beams(k, x - w / 2, x + w / 2, y + 2.45, z + d / 2, gaps);
   k.deco(w - 0.8, 0.03, d - 0.8, '#b98a5c', x, y, z);
 }
 
@@ -216,14 +220,14 @@ piece('Landmarks', 'ground', 'Cliff houses', { walls: colour('#d9a066') }, (k, {
     south: [doorway(-0.5)],
     east: [windowAt()],
     west: [windowAt()],
-    gaps: [['s', 1.4, 1.3]],
+    gaps: [['s', 0.95, 1.3]],
   });
-  k.ladder(8.4, -2.8, 6, 9, 's', '#8a6238');
+  k.ladder(7.95, -2.8, 6, 9, 's', '#8a6238');
   k.ladder(-6.5, 6, 0, 3, 's', '#8a6238');
   k.ladder(4.1, 6, 0, 3, 's', '#8a6238');
   k.ladder(-4, -1.6, 3, 6, 's', '#8a6238');
   k.ladder(2, -1.6, 3, 6, 's', '#8a6238');
-  k.ladder(-2.3, 3, 0, 3, 'n', '#8a6238');
+  k.ladder(-2.3, 3, 0, 3, 's', '#8a6238');
   jars(k);
   rugs(k);
   fireAndWashing(k);

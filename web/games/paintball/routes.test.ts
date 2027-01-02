@@ -333,3 +333,21 @@ test('climbing out of each Gold Rush strongroom shaft leaves a straight path to 
     }
   }
 });
+
+test('the four staircases in Skyline Gardens lead straight to the point, and both gardens have a route underneath', () => {
+  const w = field('Skyline Gardens');
+  for (const s of [-1, 1]) {
+    walk(w, [s * 36, 0, 0], [[0, 0]], 4);
+    walk(w, [0, 0, s * 15], [[0, 0]], 4);
+    walk(
+      w,
+      [s * 15, 0, s * 29],
+      [
+        [s * 15, 0],
+        [s * 15, -s * 29],
+      ],
+      0,
+    );
+    walk(w, [s * 15, -3, 0], [[-s * 15, 0]], -3);
+  }
+});

@@ -1,5 +1,6 @@
 // Everyone in a match as the server keeps them.
 import { startAs, type Fighter } from '../../engine/match/fighters.ts';
+import type { Ice } from './freeze.ts';
 import { Inbox } from '../../engine/inbox.ts';
 import { newBody, newWeapon, type Weapon } from './physics.ts';
 import { BRIGHT, CROUCH, GUN_BRIGHT, GUN_LIGHT, ITEM, LIGHT, ZOOM, type Fate } from './protocol.ts';
@@ -29,6 +30,9 @@ export type Player = Fighter & {
   held: number;
   /** Flags brought home. */
   caps: number;
+  /** In Freeze Tag, rescues made and where to rescue them while frozen. */
+  saves: number;
+  ice?: Ice;
   /** Respawns left this round for a defender. */
   respawns?: number;
   /** Ticks until they come back, or 0. */
@@ -61,6 +65,7 @@ export const newPlayer = (id: number, color: number): Player => ({
   outs: 0,
   held: 0,
   caps: 0,
+  saves: 0,
   back: 0,
   shot: false,
   peers: false,

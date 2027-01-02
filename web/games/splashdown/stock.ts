@@ -11,7 +11,7 @@ export const KNOWN: Readonly<Record<string, { note: string; n: number; kinds: re
   'Lost Temple': { note: 'Golden guns', n: 2, kinds: ['goldRifle', 'goldSniper', 'goldMachine', 'goldPistol'] },
   'Lighthouse Point': { note: 'Long Jets', n: 4, kinds: ['sniper'] },
   'Sea Fort': { note: 'Drenchers', n: 5, kinds: ['machine'] },
-  'Thunder Peaks': { note: 'Wings', n: 4, kinds: ['wings'] },
+  'Thunder Peaks': { note: 'Climbing boots', n: 4, kinds: ['climbers'] },
   'Geyser Basin': { note: 'Spring boots', n: 4, kinds: ['boots'] },
   'Stilt Town': { note: 'Radars', n: 4, kinds: ['radar'] },
   'Maple Mill': { note: 'Raincoats', n: 4, kinds: ['smock'] },

@@ -29,8 +29,10 @@ import {
   type PlayerView,
   type Settings,
   type ShotView,
+  type Team,
   type View,
 } from './rules.ts';
+import { deal, winningSide } from './teams.ts';
 import { generate } from './generate.ts';
 import type { Grid } from './grid.ts';
 import { Crew } from './robot.ts';
@@ -76,6 +78,8 @@ export class BoomMatch implements GameMatch<View, Own, Input> {
   settle = 0;
   time = 0;
   winner = 0;
+  winningTeam?: Team;
+  private teams?: Map<number, Team>;
   result: string | null = null;
   readonly size: number; // players who started this match, robots included
   private crew: Crew;
@@ -125,6 +129,13 @@ export class BoomMatch implements GameMatch<View, Own, Input> {
     tanks.forEach((p, i) =>
       Object.assign(this.players.find(p.id)!, grid.center(spawns[i]), { life: 'alive', lives: this.settings.lives }),
     );
+    if (this.settings.teams && this.size > 1) {
+      this.teams = deal(
+        active.map(p => p.id),
+        this.players.robots.map(p => p.id),
+      );
+      for (const p of this.players.list) if (this.teams.has(p.id)) p.team = this.teams.get(p.id);
+    }
     this.crew = new Crew(this);
     this.diary = new Diary(this, p => this.crew.about(p));
     countIn(ctx, 3, 'battle', { seed: songs.seed(ctx, Math.floor(Math.random() * 2 ** 30), SONGS) });
@@ -174,7 +185,7 @@ export class BoomMatch implements GameMatch<View, Own, Input> {
       players: this.players.list.map(p => ({
         id: p.id,
         name: this.players.name(p.id),
-        stats: { Status: p.life, Lives: p.lives, Kills: p.kills },
+        stats: { ...(p.team && { Team: p.team }), Status: p.life, Lives: p.lives, Kills: p.kills },
       })),
     };
   }
@@ -205,7 +216,8 @@ export class BoomMatch implements GameMatch<View, Own, Input> {
     else if (phase.is('countdown')) {
       phase.enter('play', this.settings.time);
     } else {
-      this.result = outcome([this.players.name(this.winner)], { none: this.size === 1 ? 'Practice over' : 'Draw!' });
+      const name = this.winningTeam ? 'Team ' + this.winningTeam : this.players.name(this.winner);
+      this.result = outcome([name], { none: this.size === 1 ? 'Practice over' : 'Draw!' });
       this.diary.end(this.result);
     }
   }
@@ -312,14 +324,21 @@ export class BoomMatch implements GameMatch<View, Own, Input> {
     if (phase.left < HURRY) this.intensify(2);
     else if (standing.length === 2 && this.size > 2) this.intensify(1);
     // A short settle lets simultaneous deaths count as a draw. Solo practice ends only on the last death.
-    if (standing.length <= (this.size > 1 ? 1 : 0)) this.settle += dt;
+    const last = this.teams
+      ? standing.every(p => p.team === standing[0].team)
+      : standing.length <= (this.size > 1 ? 1 : 0);
+    if (last) this.settle += dt;
     const settled = this.settle > SETTLE;
     if (!settled && phase.left !== 0) return;
     phase.enter('over', 4);
-    const w = settled ? standing[0] : this.leader(standing);
-    if (w) this.winner = w.id;
+    if (this.teams) {
+      this.winningTeam = winningSide(this.players.list);
+    } else {
+      const w = settled ? standing[0] : this.leader(standing);
+      if (w) this.winner = w.id;
+    }
     this.diary.over(this.winner, settled ? 'last' : 'time');
-    endMusic(this.ctx, w ? 'champ' : 'draw');
+    endMusic(this.ctx, this.winner || this.winningTeam ? 'champ' : 'draw');
   }
 
   /** Everyone still in the match, including those about to come back. */
@@ -336,8 +355,12 @@ export class BoomMatch implements GameMatch<View, Own, Input> {
     );
     return best.length === 1 ? best[0] : undefined;
   }
+  allied(a: number, b: number) {
+    return a === b || (!!this.teams?.has(a) && this.teams.get(a) === this.teams.get(b));
+  }
+
   private canHit(p: Player, by: number) {
-    return p.life === 'alive' && !p.shield && (this.settings.friendly > 0 || p.id !== by);
+    return p.life === 'alive' && !p.shield && (this.settings.friendly > 0 || !this.allied(p.id, by));
   }
 
   private respawn(p: Player) {
@@ -429,7 +452,7 @@ export class BoomMatch implements GameMatch<View, Own, Input> {
 
   kill(p: Player, by: number, shot = false) {
     p.lives--;
-    const killer = by === p.id ? undefined : this.players.find(by);
+    const killer = this.allied(by, p.id) ? undefined : this.players.find(by);
     if (killer) killer.kills++;
     p.life = 'dying';
     p.dying = DYING;
@@ -499,6 +522,7 @@ export class BoomMatch implements GameMatch<View, Own, Input> {
       color,
       cell,
       owner,
+      ...(this.teams && { team: this.teams.get(owner) }),
       ghost,
       fuse: ghost ? LOB_FUSE : this.settings.fuse,
       range: ghost ? LOB_BLAST : this.settings.blast,
@@ -523,6 +547,7 @@ export class BoomMatch implements GameMatch<View, Own, Input> {
       phase: this.phase.name,
       left: near(this.phase.left, (a, b) => a > shout === b > shout),
       winner: this.winner,
+      ...(this.winningTeam && { winningTeam: this.winningTeam }),
       solo: this.size === 1,
       players: this.players.list.map(playerView),
       bombs: this.bombs.map(({ owner, ...b }) => ({
@@ -552,6 +577,7 @@ export class BoomMatch implements GameMatch<View, Own, Input> {
 
 /** What everyone sees of a player. */
 const playerView = (p: Player): PlayerView => ({
+  ...(p.team && { team: p.team }),
   id: p.id,
   color: p.color,
   x: round(p.x),

@@ -26,7 +26,7 @@ export function drift(host: Host, c: One): number {
       return 0;
     }
     if (!course.lands && ticks % 240 === 0) {
-      Object.assign(course, comesDownBy(w, q));
+      Object.assign(course, comesDownBy(host, q));
       if (ticks > c.till + LATE / TICK && dry(w, q.x, q.z)) course.lands = true;
     }
     return steer(w, q, course, ticks);
@@ -46,10 +46,12 @@ export function drift(host: Host, c: One): number {
  * Wherever it is then, it makes for whatever lies nearest the way it goes, or it might be up there looking for a wind
  * back for the rest of the match.
  */
-function comesDownBy(w: Host['world'], q: Balloon) {
+function comesDownBy(host: Host, q: Balloon) {
   const x = q.x + q.vx * SOON;
   const z = q.z + q.vz * SOON;
   const off = (o: { x: number; z: number }) => (o.x - x) ** 2 + (o.z - z) ** 2;
-  const to = chartOf(w).ashore.reduce((a, b) => (off(b) < off(a) ? b : a));
+  const { ashore } = chartOf(host.world);
+  const inside = host.played ? ashore.filter(o => host.inside(o.x, o.z, LATE)) : ashore;
+  const to = (inside.length ? inside : ashore).reduce((a, b) => (off(b) < off(a) ? b : a));
   return { x: to.x, z: to.z };
 }

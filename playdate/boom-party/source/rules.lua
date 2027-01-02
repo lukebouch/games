@@ -35,6 +35,7 @@ R.SIZES = { { 19, 15 }, { 25, 19 }, { 31, 23 }, { 37, 29 } }
 R.SETTINGS = {
 	{ key = "robots", label = "Robots", value = 3, options = { { 0, "None, practice" }, { 1, "1" }, { 2, "2" }, { 3, "3" }, { 5, "5" }, { 7, "7" } } },
 	{ key = "skill", label = "Robots are", value = 1, options = { { 0, "Easy" }, { 1, "Normal" }, { 2, "Hard" } } },
+	{ key = "teams", label = "Sides", value = 0, options = { { 0, "Free for all" }, { 1, "Sun and Moon" } } },
 	{ key = "lives", label = "Lives", value = 1, options = { { 1, "1" }, { 2, "2" }, { 3, "3" }, { 5, "5" }, { 10, "10" } } },
 	{ key = "friendly", label = "Friendly fire", value = 1, options = { { 0, "Off" }, { 1, "On" } } },
 	{ key = "size", label = "Map size", value = 0, options = { { 0, "Small" }, { 1, "Medium" }, { 2, "Large" }, { 3, "Huge" } } },

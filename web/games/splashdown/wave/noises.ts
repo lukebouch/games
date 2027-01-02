@@ -16,6 +16,8 @@ const CRIES = [1, 16];
 const NEARBY = 6;
 /** Quieter than this isn't worth a sound. */
 const HEARD = 0.03;
+/** How loud all of it is played, next to the rest of the island. At 1 it drowns out everything else. */
+const VOLUME = 0.5;
 
 export class Noises {
   private readonly stage: Stage;
@@ -41,10 +43,10 @@ export class Noises {
     const low = this.farOff(surf);
     const wash = this.running(surf);
     const hits = surf.breaks.find(b => b.wall && b.hard > 0.7);
-    if (hits && Math.random() < 0.12) sound(slam, hits.x, hits.foot + 1, hits.z, 1.3);
-    if (low > HEARD) tell(rumble, 0, low);
-    if (loud > HEARD) tell(roar(loud), this.side, 0.25 + 0.75 * loud);
-    if (wash > 0.04) tell(drain, 0, wash);
+    if (hits && Math.random() < 0.12) sound(slam, hits.x, hits.foot + 1, hits.z, 1.3 * VOLUME);
+    if (low > HEARD) tell(rumble, 0, low * VOLUME);
+    if (loud > HEARD) tell(roar(loud), this.side, (0.25 + 0.75 * loud) * VOLUME);
+    if (wash > 0.04) tell(drain, 0, wash * VOLUME);
   }
 
   /** The siren and the gulls, which are what there is to hear first. */
@@ -57,10 +59,10 @@ export class Noises {
       const x = light.x - eye.x;
       const z = light.z - eye.z;
       const near = 1 / (1 + (Math.hypot(x, z) / 170) ** 2);
-      tell(siren(near), sideOf(field.cam, x, z), 0.32 + 0.5 * near);
+      tell(siren(near), sideOf(field.cam, x, z), (0.32 + 0.5 * near) * VOLUME);
     }
     if (t > CRIES[0] && t < CRIES[1] && Math.random() < 0.09)
-      tell(cries, Math.random() - 0.5, 0.7 / (1 + Math.max(0, eye.y - 10) / 40));
+      tell(cries, Math.random() - 0.5, (0.7 * VOLUME) / (1 + Math.max(0, eye.y - 10) / 40));
   }
 
   /** How loud it breaks, from 0 to 1, and on which side. */

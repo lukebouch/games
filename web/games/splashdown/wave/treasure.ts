@@ -9,7 +9,7 @@ import { CELL } from './water.ts';
 
 /** How many things there are, what they may be, and how far apart they lie, in metres. */
 const MANY = 5;
-const WORTHWHILE: readonly Kind[] = ['goldRifle', 'goldSniper', 'goldMachine', 'smock', 'rpg', 'wings', 'sentry'];
+const WORTHWHILE: readonly Kind[] = ['goldRifle', 'goldSniper', 'goldMachine', 'smock', 'rpg', 'climbers', 'sentry'];
 const APART = 26;
 /** For how many steps of the water their spot must lie bare, and how long after it does they are there. */
 const LONG_ENOUGH = 70;

@@ -29,7 +29,7 @@ export const tubeman: Kind = {
   shade: 1.2,
   seen: 130,
   clean: true,
-  gives: { odds: 0.4, of: ['paint', 'grenades', 'wings'] },
+  gives: { odds: 0.4, of: ['paint', 'grenades', 'climbers'] },
   look(r, s) {
     const c = HEADS[s.is % 3];
     const c2 = [BLUE, RED, ORANGE][s.is % 3];

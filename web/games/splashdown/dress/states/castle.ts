@@ -42,7 +42,13 @@ const TOWERS: readonly (readonly [x: number, z: number, y: number])[] = [
   [E, S, 30],
   [W, S, 29.4],
 ];
+const [towerX, towerZ, towerY] = TOWERS[2];
 const DOWN: P3 = [-152, 11.5, -112];
+/** Kept clear when the trees on Thunder Peaks are planted, even for days without the castle. */
+export const winterLine = [
+  { x: towerX, y: towerY, z: towerZ },
+  { x: DOWN[0], y: DOWN[1], z: DOWN[2] },
+] as const;
 const GUARDS: readonly P3[] = [
   [-192.6, 25, -116.9],
   [-187.6, 24.5, -116.9],
@@ -305,7 +311,6 @@ function snowballs(k: Kit, ground: Ground) {
 
 /** The line down, and where it comes in. */
 function zip(k: Kit) {
-  const [towerX, towerZ, towerY] = TOWERS[2];
   k.off(0.16, 2.9, 0.16, RED, towerX - 0.5, towerY, towerZ - 0.5);
   k.off(0.16, 3, 0.16, RED, DOWN[0] + 0.5, DOWN[1], DOWN[2] + 0.5);
   k.deco(0.7, 0.7, 0.05, GAY[0], DOWN[0] + 0.5, DOWN[1] + 2, DOWN[2] + 0.6, { rz: 0.785 });
@@ -331,7 +336,7 @@ export const castle: State = {
   build,
   on: d => (d.season === 'winter' ? (d.white ?? 0) + 0.8 : 0),
   finds: [
-    [TOWERS[1][0] + 0.3, TOWERS[1][2] + 0.05, TOWERS[1][1] + 0.7, ['sniper', 'goldSniper', 'wings'], 'up'],
+    [TOWERS[1][0] + 0.3, TOWERS[1][2] + 0.05, TOWERS[1][1] + 0.7, ['sniper', 'goldSniper', 'climbers'], 'up'],
     [-194.6, 25, -126.5, ['smock', 'tent', 'smoke']],
     [-186.6, 25, -122.2, ['grenades', 'boots', 'hook']],
   ],

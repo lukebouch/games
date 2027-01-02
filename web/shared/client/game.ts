@@ -142,6 +142,8 @@ export type Manifest = {
   info: GameInfo;
   art: string;
   load: () => Promise<ClientGame>;
+  /** For the front page, if the whole introduction would be too long to fit beside the shelf. */
+  preview?: string;
   /** Who made it, shown on its cover, if not us. The lobby folds these away under "Games by others". */
   author?: string;
   /**

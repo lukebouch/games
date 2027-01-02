@@ -13,11 +13,12 @@
 
 <section id="join">
   <header><b class="brand">Bonus Room</b>
+    <button type="button" id="browse" aria-haspopup="dialog" hidden>Browse games</button>
     <div id="links"><button type="button" id="swap">Spectate a room</button><button type="button" id="voicecheck">Test voice</button><button type="button" id="joinoptions">Settings</button></div>
   </header>
   <div id="welcome">
     <div id="intro">
-      <div id="covers" aria-hidden="true"></div>
+      <div id="covers"></div>
       <h1>Game night.</h1>
       <p>Play online or bring your friends.</p>
     </div>
@@ -60,6 +61,7 @@
   <p id="hint"></p>
 </main>
 <p id="built" class="built"></p>
+<dialog id="library" aria-labelledby="libraryhead"></dialog>
 <dialog id="options" aria-labelledby="optionshead"></dialog>
 <dialog id="roomsettings" aria-labelledby="roomsettingshead"></dialog>
 <dialog id="voicetest" aria-labelledby="voicetesthead"></dialog>

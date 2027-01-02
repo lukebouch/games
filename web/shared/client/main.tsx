@@ -110,6 +110,7 @@ function entered(back: boolean, restarted: boolean) {
   // For a room, wait for its first snapshot unless the server explicitly restarted.
   if (refresh(s, s.build, restarted)) return;
   untold();
+  $<HTMLDialogElement>('library').close();
   newRoom();
   flush();
   // The server kept their place in the call, so the call goes on. They may have left it meanwhile.

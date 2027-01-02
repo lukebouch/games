@@ -63,6 +63,7 @@ export type Hooks = {
   adrift: () => void;
   left: () => void;
 };
+export type FirstGame = Extract<ClientMsg, { t: 'pick' }>;
 type Said<T extends ServerMsg['t']> = Extract<ServerMsg, { t: T }>;
 /**
  * A lost connection is tried again every second while the server keeps their place in the room (AWAY_GRACE), and then
@@ -148,6 +149,8 @@ export class Session {
   weak = false;
   /** The server is restarting, or has just, and this page is on its way back into its room. */
   restarting = false;
+  /** A game picked on the front page, only for a new room. */
+  private firstGame?: FirstGame;
   private token = '';
   /** When the server was asked something that is still unanswered, or 0. Opening a connection counts. */
   private asked = 0;
@@ -249,7 +252,8 @@ export class Session {
     };
   }
   /** No code makes one up. */
-  enter(o: { code: string; spectating: boolean; name?: string }) {
+  enter(o: { code: string; spectating: boolean; name?: string }, firstGame?: FirstGame) {
+    this.firstGame = o.code || o.spectating ? undefined : firstGame;
     this.code = o.code;
     this.spectating = o.spectating;
     this.name = o.name ?? this.name;
@@ -442,9 +446,12 @@ export class Session {
     this.ports.tokens.set(m.code, m.token);
     // `code` is still the one that was asked for, or none.
     const notice = m.created && this.code ? `No one was using ${m.code}, so you started a new room with it.` : '';
+    const firstGame = this.firstGame;
+    this.firstGame = undefined;
     this.entered(m.code, { notice, again });
     if (m.created && !this.quick) {
       for (const [key, value] of Object.entries(this.ports.roomSettings())) this.send({ t: 'setroom', key, value });
+      if (firstGame) this.send(firstGame);
     }
     this.tellIdle(); // a reconnect or a restarted server doesn't make them any less idle
   }

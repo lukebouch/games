@@ -376,6 +376,15 @@ const ROWS: Row[] = [
       ),
     heard: (s, id, was) => acked(s) && moved(by(s.view.players, id), was),
   },
+  {
+    id: 'button-bonk',
+    name: 'Button Bonk',
+    play: 'aim',
+    keys: g => hold(g, ['ArrowUp', 'Space'], 140),
+    touch: g => finger(g, [0.5, 0.62], [0.5, 0.48], 150),
+    pad: g => pad(g, ['A'], 150, [0, -0.5]),
+    heard: (s, id) => by(s.view.players, id)?.locked,
+  },
 ];
 /** What npm run new gives a new game, which isn't on the shelf itself. */
 export const TEMPLATE: Row[] = [

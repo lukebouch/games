@@ -146,7 +146,11 @@ const steadyNames: Plugin = {
         if (!map || map.index! > html.search(/<script[^>]*type="module"|<link[^>]*rel="modulepreload"/))
           this.error(`${page.fileName} needs an import map before its first module.`);
         for (const [name, file] of Object.entries<string>(JSON.parse(map[1]).imports)) {
-          if (!bundle[file.slice(2)]) this.error(`${page.fileName} maps ${name} to ${file}, which isn't there.`);
+          if (!bundle[file.slice(2)]) {
+            // Vite drops a chunk that held only CSS, and what imports it, but leaves it in the map.
+            if (!chunks.some(c => c.code.includes(basename(name)))) continue;
+            this.error(`${page.fileName} maps ${name} to ${file}, which isn't there.`);
+          }
           files.set(basename(name), basename(file));
         }
       }

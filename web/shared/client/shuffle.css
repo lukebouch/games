@@ -1,0 +1,42 @@
+#shelf .picktitle {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.55rem 1rem;
+  margin-bottom: 1.3rem;
+}
+#shelf .picktitle h2 {
+  margin: 0;
+}
+#shuffle {
+  display: inline-flex;
+  gap: 0.45rem;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.7rem;
+  background: var(--card);
+  color: var(--card-ink);
+  font-size: 1rem;
+  white-space: nowrap;
+}
+#shuffle .icon {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+#shuffle:hover {
+  background: var(--go);
+  color: var(--go-ink);
+  border-color: var(--go-edge);
+}
+@media (max-width: 520px) {
+  #shelf .picktitle {
+    justify-content: space-between;
+  }
+  #shelf .picktitle:has(#shuffle) h2 {
+    font-size: clamp(1.4rem, 6.8vw, 1.8rem);
+  }
+  #shuffle {
+    padding-inline: 0.65rem;
+    font-size: 0.92rem;
+  }
+}

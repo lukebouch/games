@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { create, expect, join, pick, settings, start, test, told, watch, type Guest } from './kit.ts';
 
 async function turn(artist: Guest, guesser: Guest, draw: boolean) {
@@ -48,6 +49,13 @@ test('the gallery only contains pictures revealed here, and goes away on rematch
   await expect(gallery.locator('.dd-count')).toHaveText('1 of 3');
   await a.page.keyboard.press('ArrowLeft');
   await expect(gallery.locator('h3')).toHaveText(last);
+  const download = a.page.waitForEvent('download');
+  await gallery.getByRole('button', { name: 'Save PNG' }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe(`doodle-dash-3-${last.replaceAll(' ', '-')}.png`);
+  const bytes = await readFile(await file.path());
+  expect(bytes.toString('ascii', 1, 4)).toBe('PNG');
+  expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([800, 600]);
   await a.page.keyboard.press('Escape');
   await expect(gallery.locator('.dd-prints button').last()).toBeFocused();
   await a.page.keyboard.press('Escape');

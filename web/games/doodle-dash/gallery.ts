@@ -63,11 +63,23 @@ function album(sketches: Sketch[]) {
   const word = el('h3');
   const by = el('p');
   const at = el('div', 'dd-count');
+  const save = button(
+    'dd-save',
+    () => {
+      // Download the original pixels. The artist's name, chat and room code stay out of the file.
+      const { word, url } = sketches[index];
+      const link = el('a');
+      link.download = `doodle-dash-${index + 1}-${word.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.png`;
+      link.href = url;
+      link.click();
+    },
+    'Save PNG',
+  );
   const previous = button('', () => turn(-1), 'Previous');
   const next = button('', () => turn(1), 'Next');
   const details = el('div', 'dd-caption', word, by);
   details.setAttribute('aria-live', 'polite');
-  const page = el('div', 'dd-sheet', picture, details, el('div', 'dd-pages', previous, at, next));
+  const page = el('div', 'dd-sheet', picture, details, save, el('div', 'dd-pages', previous, at, next));
   const dialog = el('dialog', 'dd-gallery', el('header', '', back, title, done), list, page);
   dialog.setAttribute('aria-labelledby', title.id);
   let index = 0;

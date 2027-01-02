@@ -20,6 +20,14 @@ const PROFILES: Record<string, Omit<K.Profile, 'game'>> = {
       { seq, dx: way(seq, id), dy: way(seq, id + 2), a: seq % 90 === 9, f: seq % 50 === 9, aim: seq / 10 },
     ],
   },
+  'moon-market': {
+    play: 'bid',
+    roster: players,
+    robots: { shoppers: 8 },
+    colors: true,
+    inputs: (v, _o, _id, seq) => [{ round: v?.round ?? 1, fruit: seq % 3, coins: 1 }],
+    watching: own => assert.equal(own, null),
+  },
   'night-shift': {
     play: 'play',
     roster: v => [v.guard, ...(v.thieves ?? [])].filter(Boolean),

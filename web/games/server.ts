@@ -12,6 +12,7 @@ export const games: ServerGame[] = [
   (await import('./night-shift/match.ts')).nightShift,
   (await import('./rapid-rescue/match.ts')).rapidRescue,
   (await import('./jailbreak/match.ts')).jailbreak,
+  (await import('./moon-market/match.ts')).moonMarket,
   (await import('./doodle-dash/match.ts')).doodleDash,
   (await import('./tanks-rebirth/match.ts')).tanksRebirth,
   (await import('./button-bonk/match.ts')).buttonBonk,

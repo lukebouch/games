@@ -38,6 +38,7 @@ const shows: Record<string, string> = {
   'putter-cove': 'Putter Cove',
   'hung-out-to-dry': 'The Air Show',
   jailbreak: 'Breakout',
+  'moon-market': 'Moon Market',
   'night-shift': 'Museum watch',
   'rapid-rescue': 'Rapid Rescue',
   'boom-party': 'Tank league',

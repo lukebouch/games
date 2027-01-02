@@ -1,5 +1,6 @@
 // The map from above: your side, whoever of the other was just in plain sight, and what the match is about.
 import type { Dot } from '../../../engine/screen/field-map.ts';
+import { TeamPing } from '../../../engine/screen/ping.ts';
 import { colorOf } from '../look.ts';
 import { Minimap, type Pin } from '../minimap.ts';
 import { AWAY, type View } from '../protocol.ts';
@@ -13,15 +14,20 @@ const FADE = 2.5;
 export class MatchMap {
   private readonly play: Play;
   private readonly minimap: Minimap;
+  private readonly call: TeamPing;
   constructor(play: Play) {
     this.play = play;
+    this.call = new TeamPing(play.hud.root);
     this.minimap = new Minimap(play.hud.root);
   }
   get up() {
     return !this.minimap.root.hidden;
   }
-  draw(now: number) {
-    const { match, input } = this.play;
+  draw(now: number, w: number, h: number) {
+    const { match, input, hud, eyes } = this.play;
+    const ping = input.active && !input.scores ? match.own.ping : undefined;
+    const name = ping && ping.by !== match.myId ? hud.name(ping.by) : 'You';
+    this.call.draw(input.prefs.map ? undefined : ping, name, eyes, w, h);
     const v = match.view;
     if (match.spectating || !input.prefs.map || v.phase === 'over' || !input.active) {
       this.minimap.hide();
@@ -31,6 +37,7 @@ export class MatchMap {
     this.minimap.draw(match.world, {
       dots: this.dots(v, now),
       pins: this.pins(v),
+      ping,
       ...(ring ? { ring: { x: ring.x, z: ring.z, r: radiusOf(ring, match.ringLeft()) } } : {}),
     });
   }

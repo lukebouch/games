@@ -2,7 +2,7 @@
 // Not kit/input/actions: looking about with a captured mouse, both thumbs turning the view, and a selected item that
 // decides what firing and aiming do are a shooter's own, and the guard, device and store pieces of the kit are used
 // where they fit.
-import { CROUCH, JUMP, MAX_PITCH, type Control } from '../control.ts';
+import { CROUCH, JUMP, MAX_PITCH, PING, type Control } from '../control.ts';
 import { VIEWS } from '../behind.ts';
 import { WheelKind } from '../wheel.ts';
 import { padReader, type Pad } from '../../shared/client/pad.ts';
@@ -57,6 +57,11 @@ export abstract class Controls<Item extends number, Gun extends Item, Prefs exte
   yaw = 0;
   pitch = 0;
   prefs: Prefs;
+  /** In play on a team, able to point something out. */
+  canPing = false;
+  ping() {
+    if (this.canPing && this.active) this.tapped.add('ping');
+  }
   /** Holding Tab, or Y on a controller. */
   scores = false;
   /** The menu is open, so nothing is played. */
@@ -243,6 +248,9 @@ export abstract class Controls<Item extends number, Gun extends Item, Prefs exte
         if (e.button === 0) {
           this.mouse = this.clicked = true;
           if (this.locked) e.preventDefault();
+        } else if (e.button === 1 && this.canPing && this.active) {
+          this.ping();
+          e.preventDefault();
         } else if (e.button === 2) {
           this.sighting = this.sighted = true;
           e.preventDefault();
@@ -315,6 +323,11 @@ export abstract class Controls<Item extends number, Gun extends Item, Prefs exte
           return;
         }
         if (this.keyDown(e)) return;
+        if (e.code === 'KeyP' && this.canPing && this.active) {
+          e.preventDefault();
+          if (!e.repeat) this.ping();
+          return;
+        }
         const name = this.keyNames[e.code];
         // Tab is for getting about the page unless the mouse is playing.
         if (!name || !this.active || (name === 'scores' && !this.locked && !this.mousing)) return;
@@ -450,7 +463,7 @@ export abstract class Controls<Item extends number, Gun extends Item, Prefs exte
       r.b = this.ducked ? r.b | CROUCH : r.b & ~CROUCH;
     }
     if (steers) {
-      r.b &= ~FIRE;
+      r.b &= ~(FIRE | PING);
       r.sight = r.zoomed = r.drop = false;
     }
     if (!this.active) r.side = r.fwd = r.b = 0;
@@ -482,6 +495,7 @@ export abstract class Controls<Item extends number, Gun extends Item, Prefs exte
     if (this.active && tapped.has('view')) this.turnView();
     if (this.active && tapped.has('map')) this.turnMap();
     if (tapped.has('swap')) this.swap();
+    if (this.canPing && tapped.has('ping')) r.b |= PING;
     this.readKeys(r, has);
     r.sight = this.sighting || this.sighted;
     this.sighted = this.clicked = false;
@@ -501,6 +515,7 @@ export abstract class Controls<Item extends number, Gun extends Item, Prefs exte
       (pad.held('X') ? RELOAD : 0);
     if (pad.held('Y')) this.scores = true;
     if (this.active) r.sight ||= pad.held('LT');
+    if (this.canPing && pad.hit('L3')) r.b |= PING;
     this.readPad(r, pad);
     if (this.active) {
       if (pad.hit('down')) this.turnView();

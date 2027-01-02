@@ -115,8 +115,13 @@ export type MatchView<Phase, Player, Event, Before> = {
    */
   won?: string[];
 };
+/** A spot to look at, who pointed it out, and at which server tick. */
+export type Ping = { by: number; at: number; p: Vec };
+
 /** What only one player is told, from viewFor(). For SPECTATOR `ack` is 0 and the rest is left out. */
 export type OwnView<Me, Fate> = {
+  /** The latest call to your side, held in place for a few seconds. */
+  ping?: Ping;
   /** The last control the server has used. Replay those after it on top of `me`. */
   ack: number;
   /**

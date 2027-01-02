@@ -18,7 +18,8 @@ export const B = {
   right: 15,
   view: 8,
   menu: 9,
-  /** The right stick, pressed in. */
+  /** The sticks, pressed in. */
+  L3: 10,
   R3: 11,
 } as const;
 type Button = keyof typeof B;

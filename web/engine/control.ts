@@ -1,13 +1,15 @@
 // What someone holds down and where they look, one 60 Hz tick at a time, and how that is sent.
-/** The two buttons that move a body. Every other bit of a control's `b` is the game's own. */
+/** Buttons common to the games, and the mask for all the bits a game can use. */
 export const JUMP = 1;
 export const CROUCH = 2;
+/** Once per press, a call for your side to look where you aim. */
+export const PING = 33554432;
 export const BUTTONS = 1073741823;
 /** What a player does in one 60 Hz tick. Both sides must run physics on a `tidy` one, so they agree exactly. */
 export type Control = {
   /**
    * Held buttons: JUMP | CROUCH | FIRE | RELOAD | ITEM | USE | ZOOM | LIGHT | BRIGHT | GUN_LIGHT | GUN_BRIGHT | DROP |
-   * GADGET | TOSS.
+   * GADGET | TOSS | PING.
    */
   b: number;
   /** -1 to 1: right of, and ahead of, where they look. */

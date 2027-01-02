@@ -1,0 +1,61 @@
+/* A teammate's call sits just clear of the crosshair and never catches a tap. */
+.team-ping {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  z-index: 1;
+  pointer-events: none;
+  color: #ffdb50;
+  filter: drop-shadow(0 2px 1px #10152266);
+}
+.team-ping > div {
+  position: absolute;
+  bottom: 36px;
+  translate: -50% 0;
+  display: flex;
+  gap: 6px;
+  width: max-content;
+  max-width: min(130px, 60cqw);
+  padding: 3px 8px;
+  background: #20283af2;
+  border-radius: 12px;
+  font: 800 clamp(12px, 1.7cqh, 14px)/1.2 var(--body);
+  white-space: nowrap;
+}
+.team-ping span {
+  color: white;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.team-ping b {
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.team-ping i {
+  position: absolute;
+  left: -8px;
+  top: -31px;
+  width: 16px;
+  height: 16px;
+  border: 4px solid;
+  background: #20283a;
+  border-radius: 50% 50% 0;
+  outline: 2px solid #20283a;
+  rotate: 45deg;
+}
+.team-ping.edge i {
+  top: -30px;
+  height: 18px;
+  border: 0;
+  background: #20283a;
+  clip-path: polygon(0 0, 100% 50%, 0 100%, 20% 50%);
+}
+.team-ping.edge i::before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  clip-path: inherit;
+  background: currentColor;
+}

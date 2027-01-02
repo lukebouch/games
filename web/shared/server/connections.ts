@@ -3,6 +3,7 @@ import { WebSocketServer, type WebSocket } from 'ws';
 import { MAX_SIGNAL, SMALL, type ServerMsg } from '../protocol.ts';
 import { signedInAs } from './adminLogin.ts';
 import { Connection } from './connection.ts';
+import type { Coordinator } from './coordinator.ts';
 import type { Directory } from './directory.ts';
 import { MOST } from './guest.ts';
 import { LIMITS, Window, trespassing, visitor } from './limits.ts';
@@ -20,6 +21,7 @@ type Options = {
   adminPassword?: string;
   /** How many connections may be compressed at once. */
   compressed?: number;
+  coordinator?: Pick<Coordinator, 'refuses'>;
 };
 
 /** Every browser connected, and what is kept across them all: where each one is, and how often each visitor tries. */
@@ -32,6 +34,7 @@ export class Connections {
   readonly badCodes = new Window(LIMITS.badCodesPerMin, 60_000);
   private adminPassword?: string;
   private compressed: number;
+  private coordinator?: Options['coordinator'];
   private server?: WebSocketServer;
   private open = new Set<Connection>();
   /** Whose each place in a room is, by its id. */
@@ -41,13 +44,14 @@ export class Connections {
   private online = new Map<string, number>();
   private connects = new Window(LIMITS.connectsPerMin, 60_000);
 
-  constructor({ rooms, site, log, gameCodes = [], adminPassword, compressed = 0 }: Options) {
+  constructor({ rooms, site, log, gameCodes = [], adminPassword, compressed = 0, coordinator }: Options) {
     this.rooms = rooms;
     this.site = site;
     this.log = log;
     this.gameCodes = gameCodes;
     this.adminPassword = adminPassword;
     this.compressed = compressed;
+    this.coordinator = coordinator;
   }
 
   listen(http: Server) {
@@ -63,7 +67,11 @@ export class Connections {
       // Before ws looks at what is offered.
       if (!this.shrinks(req)) delete req.headers['sec-websocket-extensions'];
       const path = req.url?.split('?')[0];
-      return (path === '/ws' || path === '/') && !trespassing(req); // Pages loaded before the switch reconnect at /.
+      // Pages loaded before the switch reconnect at /.
+      if ((path !== '/ws' && path !== '/') || trespassing(req)) return false;
+      if (!this.coordinator?.refuses(req)) return true;
+      this.log('warn', 'misassigned');
+      return false;
     };
     this.server.on('connection', (ws, req) => this.admit(ws, req));
   }
@@ -74,7 +82,7 @@ export class Connections {
    * behind ask for it, and only so many get it. The others stay on the connection they have.
    */
   private shrinks(req: IncomingMessage) {
-    if (req.url !== SMALL) return false;
+    if (req.url?.split('&')[0] !== SMALL) return false; // the room may come after it
     const ip = visitor(req);
     const { clients } = this.server!;
     if (clients.size >= LIMITS.connections || (this.online.get(ip) ?? 0) >= LIMITS.perIp || this.connects.full(ip))

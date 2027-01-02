@@ -3,6 +3,7 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import type { NewRoom } from '../monitor.ts';
 import { MAX_SPECTATORS } from '../protocol.ts';
+import type { Codes } from './coordinator.ts';
 import { LIMITS, Window } from './limits.ts';
 import type { Link } from './link.ts';
 import { who, type Log } from './log.ts';
@@ -10,13 +11,29 @@ import type { SavedRoom } from './player.ts';
 import { fullest, type Group, type QuickState } from './quick.ts';
 
 const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O or 1/I mix-ups
-const capacity = 200;
+export const capacity = 200;
 const paused = 'New rooms are paused for an update. Join an existing room or try again shortly.';
 const unavailable = 'New rooms can’t open right now. Try again shortly.';
+const taken = 'That room code is already in use. Choose another or leave it blank.';
+/** For someone who has left in the meantime, so nobody reads it. */
+const gone = 'You left.';
+/** How many random codes are tried when others have them. */
+const TRIES = 5;
 
 /** A room that is open. It stays with one thread for as long as it is. */
 export type Listed = { readonly code: string; readonly link: Link; readonly ip?: string; quick?: QuickState };
 type Ready = (room: Listed) => void;
+export type Found = { room: Listed; created: boolean };
+/** At once, unless the coordinator has to be asked. */
+type Soon<T> = T | Promise<T>;
+type Creating = {
+  text?: string;
+  keepOpenUntil?: SavedRoom['keepOpenUntil'];
+  /** Whether whoever asked is still there once the code is theirs. */
+  wanted?: () => boolean;
+};
+/** A code being asked for, by whom, and what comes of it. */
+type Claiming = { ip: string; done?: Promise<Found | string> };
 type Options = {
   draining: () => boolean;
   /** The threads that can take a room now. */
@@ -24,12 +41,15 @@ type Options = {
   /** The game Quick Play plays, and how many a match of it takes, if there is one. */
   quick: () => { game: string; capacity: number } | undefined;
   log: Log;
+  /** Has the last word on which codes are free. Without it, this server alone does. */
+  codes?: Codes;
 };
 
 export class Directory {
   private options: Options;
   private rooms = new Map<string, Listed>();
   private creates = new Window(LIMITS.createsPer10Min, 600_000);
+  private claiming = new Map<string, Claiming>();
   private waiting = new Map<string, Set<Ready>>();
 
   constructor(options: Options) {
@@ -52,7 +72,7 @@ export class Directory {
   private newCode() {
     for (;;) {
       const code = Array.from({ length: 3 }, () => letters[randomInt(letters.length)]).join('');
-      if (!this.rooms.has(code)) return code;
+      if (!this.rooms.has(code) && !this.claiming.has(code)) return code;
     }
   }
 
@@ -65,36 +85,75 @@ export class Directory {
 
   private creationRefusal() {
     if (this.options.draining()) return paused;
-    if (this.size >= capacity) return 'The server is full. Try again soon.';
+    if (this.size + this.claiming.size >= capacity) return 'The server is full. Try again soon.';
     if (!this.options.links().length) return unavailable;
   }
 
-  joinOrCreate(code: string, ip: string, back = false) {
+  joinOrCreate(code: string, ip: string, back = false, wanted = () => true): Soon<Found | string> {
     const existing = this.get(code);
     if (existing) return { room: existing, created: false };
     if (back) return 'That room has closed.';
-    return this.create(code, ip);
+    // Someone else is just opening it. They go first, and this one joins them, or tries in their place.
+    const first = this.claiming.get(code)?.done;
+    if (first) return first.then(() => (wanted() ? this.joinOrCreate(code, ip, back, wanted) : gone));
+    return this.create(code, ip, { wanted });
   }
 
   /** Open the room and post its message before anyone, even a waiting spectator, sees it. */
-  createForAdmin({ code, text, hours }: NewRoom, ip: string) {
-    if (this.get(code)) return 'That room code is already in use. Choose another or leave it blank.';
+  createForAdmin({ code, text, hours }: NewRoom, ip: string): Soon<Listed | string> {
+    if (this.get(code) || this.claiming.has(code)) return taken;
     const keepOpenUntil = hours === 'manual' ? hours : hours ? Date.now() + hours * 3_600_000 : undefined;
+    const opened = (created: Found | string) => {
+      if (typeof created === 'string') return created;
+      this.ready(created.room.code);
+      return created.room;
+    };
     const created = this.create(code, ip, { text, keepOpenUntil });
-    if (typeof created === 'string') return created;
-    this.ready(created.room.code);
-    return created.room;
+    return created instanceof Promise ? created.then(opened) : opened(created);
   }
 
-  private create(code: string, ip: string, how: { text?: string; keepOpenUntil?: SavedRoom['keepOpenUntil'] } = {}) {
+  private create(code: string, ip: string, how: Creating): Soon<Found | string> {
     const refusal = this.creationRefusal();
     if (refusal) return refusal;
-    if ([...this.values()].filter(r => r.ip === ip).length >= LIMITS.openRoomsPerIp)
+    const theirs = [...this.values(), ...this.claiming.values()].filter(r => r.ip === ip);
+    if (theirs.length >= LIMITS.openRoomsPerIp)
       return 'Your network has too many open rooms. Close one, or wait a minute.';
     if (!this.creates.take(ip)) return 'Too many new rooms. Try again in a few minutes.';
-    const room: Listed = { code: code || this.newCode(), link: this.place()!, ip };
-    this.rooms.set(room.code, room);
-    room.link.post({ t: 'open', code: room.code, ...how });
+    const { codes } = this.options;
+    if (!codes) return this.open(code || this.newCode(), ip, how);
+    const claiming: Claiming = { ip };
+    claiming.done = this.claim(codes, code, claiming, how);
+    return claiming.done;
+  }
+
+  /** Opens a room once the code is this server's. */
+  private async claim(codes: Codes, asked: string, claiming: Claiming, how: Creating) {
+    for (let i = 0; i < TRIES; i++) {
+      const code = asked || this.newCode();
+      this.claiming.set(code, claiming);
+      let answer: Awaited<ReturnType<Codes['claim']>>;
+      try {
+        answer = await codes.claim(code);
+      } finally {
+        this.claiming.delete(code);
+      }
+      if (answer === 'replaced') return 'This server is being replaced. Try again in a minute.';
+      if (answer === 'ok') {
+        // A drain may have begun meanwhile, or every thread have broken.
+        const refusal = this.creationRefusal() ?? (how.wanted?.() === false ? gone : undefined);
+        if (!refusal) return this.open(code, claiming.ip, how);
+        codes.release(code);
+        return refusal;
+      }
+      if (asked) return taken;
+    }
+    return 'Couldn’t find a free room code. Try again.';
+  }
+
+  private open(code: string, ip: string, { text, keepOpenUntil }: Creating): Found {
+    const room: Listed = { code, link: this.place()!, ip };
+    this.rooms.set(code, room);
+    room.link.post({ t: 'open', code, text, keepOpenUntil });
     this.options.log('info', 'room.open', { room: room.code, who: who(ip), rooms: this.size });
     return { room, created: true };
   }
@@ -163,14 +222,19 @@ export class Directory {
 
   /** The room closed, on its own thread. */
   closed(code: string, facts?: object) {
-    this.rooms.delete(code);
+    this.forget(code);
     if (facts) this.options.log('info', 'room.close', { ...facts, rooms: this.size });
   }
   /** A thread broke, and every room on it is gone. Gives their codes. */
   lost(link: Link) {
     const codes = [...this.values()].filter(r => r.link === link).map(r => r.code);
-    for (const code of codes) this.rooms.delete(code);
+    for (const code of codes) this.forget(code);
     return codes;
+  }
+  private forget(code: string) {
+    const room = this.get(code);
+    this.rooms.delete(code);
+    if (room && !room.quick) this.options.codes?.release(code);
   }
 
   /** Opens rooms again after a restart, shared out over the threads. */
@@ -180,6 +244,7 @@ export class Directory {
       const link = this.place();
       if (!link) return;
       this.rooms.set(s.code, { code: s.code, link });
+      this.options.codes?.adopt(s.code);
       link.post({ t: 'restore', rooms: [s] });
     }
   }

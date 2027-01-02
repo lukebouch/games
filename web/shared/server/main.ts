@@ -6,8 +6,9 @@ import { getHeapStatistics } from 'node:v8';
 import { PROTOCOL, gameCodeOf } from '../protocol.ts';
 import type { Admin } from './admin.ts';
 import { Connections } from './connections.ts';
+import { Coordinator } from './coordinator.ts';
 import { DeployFeed } from './deploy.ts';
-import { Directory } from './directory.ts';
+import { Directory, capacity } from './directory.ts';
 import type { Shelf } from './host.ts';
 import { Journals } from './journals.ts';
 import { compressedIn, visitor } from './limits.ts';
@@ -39,6 +40,8 @@ const {
   TURN_KEY_API_TOKEN,
   TURN_KEY_ID,
 } = process.env;
+/** Both, or this server keeps its own room codes (docs/cloudflare.md). */
+const { COORDINATOR_KEY, COORDINATOR_URL } = process.env;
 /** Without any, or if that makes no sense, every room runs on this thread, beside the connections. */
 const workers = workersIn(ROOM_WORKERS);
 const requestedPort = Number(process.env.PORT ?? 3000);
@@ -70,19 +73,35 @@ let stopping = false;
 /** The threads that rooms run on now: other ones, or this one. */
 let links: () => readonly Link[] = () => [];
 let shelf: Shelf = { games: [] };
-const rooms = new Directory({
-  draining: () => stopping || deploys.draining,
+const draining = () => stopping || deploys.draining;
+const coordinator =
+  COORDINATOR_URL && COORDINATOR_KEY
+    ? new Coordinator({
+        url: COORDINATOR_URL,
+        key: COORDINATOR_KEY,
+        id: process.env.SERVER_ID || 'main',
+        log,
+        now: () => ({
+          draining: draining(),
+          load: { rooms: rooms.size, capacity, players: connections.players },
+        }),
+      })
+    : undefined;
+const rooms: Directory = new Directory({
+  codes: coordinator,
+  draining,
   links: () => links(),
   quick: () => shelf.quick,
   log,
 });
-const connections = new Connections({
+const connections: Connections = new Connections({
   rooms,
   site,
   log,
   gameCodes: (GAME_CODES ?? '').split(',').map(gameCodeOf).filter(Boolean),
   adminPassword: ADMIN_PASSWORD,
   compressed: compressedIn(MOST_COMPRESSED, workers ?? 0),
+  coordinator,
 });
 const version = () => ({ build: site.build, serverBuild: site.server });
 
@@ -196,6 +215,7 @@ const http = await web({
     protocol: PROTOCOL,
     forceId: deploys.forceId,
     draining: deploys.draining || undefined,
+    coordinator: coordinator?.state,
   }),
   failed: failed('http.failed'),
   journal: id => journals.read(id),
@@ -224,7 +244,7 @@ function adminOver(
     read: id => journals.read(id, true),
     details: id => journals.details(id),
     createRoom: async (input, ip) => {
-      const room = rooms.createForAdmin(input, ip);
+      const room = await rooms.createForAdmin(input, ip);
       if (typeof room === 'string') return room;
       const instance = await room.link.ask('instance', room.code);
       return instance ? { code: room.code, instance } : 'The room didn’t open. Try again.';
@@ -237,16 +257,21 @@ function adminOver(
   };
 }
 
-/** Stops every room, and keeps them for the next server. A thread that is stuck keeps nobody else's from being kept. */
-async function keepOpenRooms(file?: string) {
+/**
+ * Stops every room, and keeps them for the next server. Gives the codes of those kept. A thread that is stuck keeps
+ * nobody else's from being kept.
+ */
+async function keepOpenRooms(file?: string): Promise<string[]> {
   try {
     const saved = await Promise.all(links().map(l => l.ask('save')));
-    if (!file) return;
+    if (!file) return [];
     const open = saved.flatMap(s => s ?? []);
     keepRooms(file, open);
     log('info', 'rooms.kept', { rooms: open.length });
+    return open.map(r => r.code);
   } catch (e) {
     log('error', 'rooms.keep.failed', errorOf(e));
+    return [];
   }
 }
 
@@ -256,7 +281,7 @@ process.on('SIGTERM', async () => {
   if (stopping) return;
   stopping = true;
   pool?.stop();
-  await keepOpenRooms(roomsFile);
+  const kept = await keepOpenRooms(roomsFile);
   connections.closeAll(1012, 'restarting');
   deploys.stop();
   // Give sockets a moment to close, and finish any journal written during the restart.
@@ -265,10 +290,11 @@ process.on('SIGTERM', async () => {
     setTimeout(resolve, 500);
   });
   setTimeout(() => process.exit(1), 5000).unref();
-  void Promise.all([closed, journals.flush()]).then(() => process.exit(0));
+  void Promise.all([closed, journals.flush(), coordinator?.stop(kept)]).then(() => process.exit(0));
 });
 
 http.listen(requestedPort, () => {
+  void coordinator?.start();
   const { port } = http.address() as AddressInfo;
   log('info', 'server.start', {
     port,
@@ -279,6 +305,7 @@ http.listen(requestedPort, () => {
     ...(heap && { workerHeapMb: heap }),
     admin: !!ADMIN_PASSWORD,
     relay: !!(TURN_KEY_ID && TURN_KEY_API_TOKEN),
+    coordinator: !!coordinator,
     ...(rooms.size && { restored: rooms.size }),
   });
   if (!process.stdout.isTTY) return;

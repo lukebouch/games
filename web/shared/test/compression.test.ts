@@ -54,6 +54,7 @@ test('only a page that asks for it is compressed, and only if its browser can', 
     assert.equal(await taken(port, SMALL, CHROME), OFFER);
     assert.equal(await taken(port, SMALL, OFFER), OFFER);
     assert.equal(await taken(port, SMALL), undefined);
+    assert.equal(await taken(port, SMALL + '&room=ABC', OFFER), OFFER);
   });
 });
 

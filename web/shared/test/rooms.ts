@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import type { NewRoom } from '../monitor.ts';
 import { type RoomView, type ServerMsg } from '../protocol.ts';
+import type { Codes } from '../server/coordinator.ts';
 import { Directory, type Listed } from '../server/directory.ts';
 import type { Link } from '../server/link.ts';
 import type { Match, MatchContext, ServerGame } from '../server/match.ts';
@@ -106,12 +107,15 @@ export function setup(n: number) {
   };
 }
 
-type ServerOptions = Omit<ConstructorParameters<typeof RoomManager>[0], 'closed'> & { draining: () => boolean };
+type ServerOptions = Omit<ConstructorParameters<typeof RoomManager>[0], 'closed'> & {
+  draining: () => boolean;
+  codes?: Codes;
+};
 /** The rooms of one thread and what keeps the codes and limits for all of them, without anyone's connection. */
 export class Rooms {
   readonly directory: Directory;
   readonly manager: RoomManager;
-  constructor({ draining, ...options }: ServerOptions) {
+  constructor({ draining, codes, ...options }: ServerOptions) {
     this.manager = new RoomManager({ ...options, closed: (r, facts) => this.directory.closed(r.code, facts) });
     const link: Link = {
       n: 1,
@@ -125,6 +129,7 @@ export class Rooms {
     const quick = quickGame(options.playable());
     this.directory = new Directory({
       draining,
+      codes,
       links: () => [link],
       quick: () => quick && { game: quick.info.id, capacity: quick.playlist!().capacity },
       log: options.log,
@@ -148,14 +153,25 @@ export class Rooms {
   get(code: string) {
     return this.manager.get(code);
   }
+  /** Without a coordinator to ask, which answers at once. */
   joinOrCreate(code: string, ip: string, back = false) {
-    return this.opened(this.directory.joinOrCreate(code, ip, back));
+    const found = this.directory.joinOrCreate(code, ip, back);
+    if (found instanceof Promise) assert.fail('it had to ask');
+    return this.opened(found);
+  }
+  async ask(code: string, ip: string, wanted?: () => boolean) {
+    return this.opened(await this.directory.joinOrCreate(code, ip, false, wanted));
   }
   quick(ip: string, token: string) {
     return this.opened(this.heard().quick(ip, token));
   }
   createForAdmin(input: NewRoom, ip: string) {
     const room = this.directory.createForAdmin(input, ip);
+    if (room instanceof Promise) assert.fail('it had to ask');
+    return typeof room === 'string' ? room : this.manager.get(room.code)!;
+  }
+  async askForAdmin(input: NewRoom, ip: string) {
+    const room = await this.directory.createForAdmin(input, ip);
     return typeof room === 'string' ? room : this.manager.get(room.code)!;
   }
   wait(code: string, ready: (room: Room) => void) {

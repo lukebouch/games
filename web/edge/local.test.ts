@@ -21,6 +21,20 @@ const top = mkdtempSync(join(tmpdir(), 'edge-local-'));
 const running: ChildProcess[] = [];
 let edge = '';
 let node = '';
+let serve: () => ChildProcess;
+let child: ChildProcess;
+/** What the coordinator says of the server. */
+const coordinator = async () =>
+  (
+    await fetch(`${edge}/coordinator/status`, {
+      method: 'POST',
+      headers: { authorization: 'Bearer key' },
+      body: '{"server":"main"}',
+    })
+  )
+    .json()
+    .then((s: any) => s.servers[0]);
+const registered = async () => (await coordinator())?.state === 'live';
 
 async function freePort() {
   const s = createServer().listen(0, '127.0.0.1');
@@ -53,28 +67,45 @@ before(async () => {
   node = `http://127.0.0.1:${a}`;
   edge = `http://127.0.0.1:${b}`;
   const env = { ...process.env, PORT: String(a), EDGE_SECRET: 'test', ADMIN_PASSWORD: 'test', RELEASES_DIR: top };
+  const coordinated = { COORDINATOR_URL: `${edge}/coordinator`, COORDINATOR_KEY: 'key', SERVER_ID: 'main' };
   // No proxy is trusted, so that whoever the visitor is can only have come from the Worker.
-  running.push(
-    spawn(process.execPath, [join(here, '../shared/server/main.ts')], {
-      env: { ...env, TRUST_PROXY: '0', ORIGIN_HOST: 'localhost', LOG_DIR: '' },
+  serve = () => {
+    const child = spawn(process.execPath, [join(here, '../shared/server/main.ts')], {
+      env: { ...env, ...coordinated, TRUST_PROXY: '0', ORIGIN_HOST: 'localhost', LOG_DIR: join(top, 'logs') },
       stdio: 'ignore',
-    }),
-  );
-  const vars = ['--var', `ORIGIN:http://localhost:${a}`, '--var', 'EDGE_SECRET:test'];
+    });
+    running.push(child);
+    return child;
+  };
+  const vars = ['--var', `ORIGIN:http://localhost:${a}`, '--var', 'EDGE_SECRET:test', '--var', 'COORDINATOR_KEY:key'];
   running.push(
     spawn(
       process.execPath,
-      ['node_modules/wrangler/bin/wrangler.js', 'dev', '--env=', '--ip', '127.0.0.1', '--port', String(b), ...vars],
+      [
+        'node_modules/wrangler/bin/wrangler.js',
+        'dev',
+        '--env=',
+        '--ip',
+        '127.0.0.1',
+        '--port',
+        String(b),
+        '--persist-to',
+        join(top, 'state'),
+        ...vars,
+      ],
       { cwd: here, env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' }, stdio: 'ignore' },
     ),
   );
-  await up(node);
+  // The Worker first, so that the server finds the coordinator as it starts.
   await up(edge);
+  child = serve();
+  await up(node);
+  await until(registered);
 });
 after(async () => {
   for (const p of running) {
     p.kill('SIGTERM');
-    if (p.exitCode === null) await once(p, 'exit');
+    if (p.exitCode === null && p.signalCode === null) await once(p, 'exit');
   }
   rmSync(top, { recursive: true, force: true });
 });
@@ -223,4 +254,35 @@ test('limits count each visitor, whatever they claim', async () => {
   await until(() => again.said.length);
   assert.ok(!again.said.some(m => m.t === 'error'), JSON.stringify(again.said));
   again.ws.terminate();
+});
+
+test('the coordinator knows each room, through a restart that people wait out', async () => {
+  const { epoch, codes } = await coordinator();
+  assert.equal((await get('/coordinator/status', { method: 'POST', body: '{"server":"main"}' })).code, 404);
+  assert.equal((await get('/coordinator/status')).code, 404);
+  const watcher = await connect('/ws?room=DUR');
+  watcher.ws.send(JSON.stringify({ t: 'watch', protocol: PROTOCOL, code: 'DUR' }));
+  await until(() => watcher.said.some(m => m.t === 'waiting'));
+  const join = { t: 'join', protocol: PROTOCOL, name: 'Ann', code: 'DUR', token: '' };
+  const ann = await connect('/ws?room=DUR');
+  ann.ws.send(JSON.stringify(join));
+  await until(() => watcher.said.some(m => m.t === 'watching'));
+  const { id, token, created } = ann.said.find(m => m.t === 'joined');
+  assert.ok(created);
+  assert.equal((await coordinator()).codes, codes + 1);
+
+  child.kill('SIGTERM');
+  await until(() => ann.closed);
+  assert.equal(ann.closed, 1012, 'told that it restarts, through the Worker too');
+  await until(async () => (await coordinator()).state === 'stopping');
+  child = serve();
+  await up(node);
+  await until(registered);
+  const now = await coordinator();
+  assert.equal(now.epoch, epoch + 1);
+  const back = await connect('/ws?room=DUR');
+  back.ws.send(JSON.stringify({ ...join, token, back: true }));
+  await until(() => back.said.some(m => m.t === 'joined'));
+  assert.equal(back.said.find(m => m.t === 'joined').id, id);
+  back.ws.terminate();
 });

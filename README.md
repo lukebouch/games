@@ -103,7 +103,7 @@ A server only follows the file with its own name, and refuses a page made for an
 
 ### Cloudflare
 
-The page can be served by Cloudflare, with the game server behind it. This is off until it is set up in the dashboard. With `.env.edge` in the main checkout, `scripts/deploy.sh` also publishes the page there, just before the server shows it. [Rollout, checks and going back](docs/cloudflare.md).
+The page can be served by Cloudflare, with the game server behind it. This is off until it is set up in the dashboard. With `.env.edge` in the main checkout, `scripts/deploy.sh` also publishes the page there, just before the server shows it. A coordinator there can keep the directory of rooms and servers, for when there is more than one server. It is also off, until `COORDINATOR_KEY` is set. [Rollout, checks and going back](docs/cloudflare.md).
 
 ## Updating browsers and servers
 

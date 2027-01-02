@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { WebSocket } from 'ws';
 import { CODE, TV_CODE, compatible, type ServerMsg } from '../protocol.ts';
 import type { Connections } from './connections.ts';
-import type { Listed } from './directory.ts';
+import type { Found, Listed } from './directory.ts';
 import { MOST, REPORTS, complaint, outdated, versionOf } from './guest.ts';
 import type { Entrance, FromRooms, Link } from './link.ts';
 import { errorOf, who } from './log.ts';
@@ -47,6 +47,8 @@ export class Connection {
   private coming?: Coming;
   /** What they said on their way in, for when they are. */
   private held: string[] = [];
+  /** They are getting a room of their own, and wait for its code. */
+  private entering = false;
   /** Stops waiting for a room with the code they gave, while they do. */
   private stopWaiting?: () => void;
   /** This socket's code, if it is a TV. A TV never waits for a room: it shows its code until it is given one. */
@@ -66,7 +68,7 @@ export class Connection {
     this.ws = ws;
     this.visitor = visitor;
     const joinBy = setTimeout(() => {
-      if (!this.at && !this.coming && !this.stopWaiting && !this.tv) ws.terminate();
+      if (!this.at && !this.coming && !this.entering && !this.stopWaiting && !this.tv) ws.terminate();
     }, JOIN_WITHIN_MS);
     const refill = setInterval(() => {
       this.messagesLeft = MESSAGES;
@@ -89,9 +91,12 @@ export class Connection {
       if (--this.messagesLeft < 0) return this.ws.close(4002, 'too many messages');
       this.receive(text);
     } catch (e) {
-      this.all.log('error', 'message.failed', { msg: this.reading, ...errorOf(e) });
-      this.ws.terminate();
+      this.failed(e);
     }
+  }
+  private failed(e: unknown) {
+    this.all.log('error', 'message.failed', { msg: this.reading, ...errorOf(e) });
+    this.ws.terminate();
   }
 
   private ping() {
@@ -141,10 +146,7 @@ export class Connection {
   private receive(text: string) {
     if (this.ws.readyState !== this.ws.OPEN) return;
     if (this.at) return this.at.room.link.post({ t: 'said', id: this.at.id, text });
-    if (this.coming) {
-      if (this.held.push(text) > MESSAGES) this.ws.close(4002, 'too many messages');
-      return;
-    }
+    if (this.coming) return this.hold(text);
     const message = read(text);
     if (text.length > MOST && message?.t !== 'signal') return this.ws.close(1009);
     if (!message) return;
@@ -157,11 +159,18 @@ export class Connection {
     if (message.t === 'report') this.report(message);
     // Also how a browser knows it is still connected, so whoever is waiting for a room is answered too.
     else if (message.t === 'sync') {
-      if (this.tv || this.stopWaiting) this.send({ t: 'sync', at: message.at, clock: clock() });
+      if (this.tv || this.stopWaiting || this.entering) this.send({ t: 'sync', at: message.at, clock: clock() });
     } else if (this.stopWaiting) {
       if (message.t === 'leave') this.ws.close(); // anything else is for players
+    } else if (this.entering) {
+      if (message.t === 'leave') this.ws.close();
+      else this.hold(text);
     } else if (!this.tv) this.enter(message);
     this.said = '';
+  }
+
+  private hold(text: string) {
+    if (this.held.push(text) > MESSAGES) this.ws.close(4002, 'too many messages');
   }
 
   private report(message: MessageOf<'report'>) {
@@ -212,13 +221,34 @@ export class Connection {
 
   private enterRoom(message: MessageOf<'join'>) {
     const { all } = this;
-    const { ip, admin } = this.visitor;
-    const { name, code: asked, token, back } = message;
+    const { ip } = this.visitor;
+    const { name, code: asked, back } = message;
     if (!name) return this.fail('Enter a name first.');
     if (asked && !CODE.test(asked)) return this.fail(NOT_A_CODE);
     if (all.badCodes.full(ip)) return this.fail(TOO_MANY_TRIES);
     // An unused code starts a new room, so refused ones count as guesses at other people's codes.
-    const found = all.rooms.joinOrCreate(asked, ip, back);
+    const here = () => this.ws.readyState === this.ws.OPEN;
+    const found = all.rooms.joinOrCreate(asked, ip, back, here);
+    if (!(found instanceof Promise)) return this.seat(message, found);
+    const { said } = this;
+    this.entering = true;
+    found
+      .then(f => {
+        this.entering = false;
+        if (!here()) return;
+        this.said = said;
+        this.seat(message, f);
+        this.said = '';
+        this.catchUp();
+      })
+      .catch(e => this.failed(e));
+  }
+
+  /** Into the room they were found, or told why there is none. */
+  private seat(message: MessageOf<'join'>, found: Found | string) {
+    const { all } = this;
+    const { ip, admin } = this.visitor;
+    const { name, code: asked, token, back } = message;
     if (typeof found === 'string') {
       if (asked) all.badCodes.take(ip);
       this.fail(found);
@@ -326,12 +356,11 @@ export class Connection {
   }
   /** What they said meanwhile, once it is clear where it goes. */
   private catchUp() {
-    while (this.held.length && !(this.coming && !this.at)) {
+    while (this.held.length && !this.entering && !(this.coming && !this.at)) {
       try {
         this.receive(this.held.shift()!);
       } catch (e) {
-        this.all.log('error', 'message.failed', { msg: this.reading, ...errorOf(e) });
-        return this.ws.terminate();
+        return this.failed(e);
       }
     }
   }

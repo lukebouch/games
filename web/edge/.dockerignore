@@ -3,5 +3,6 @@
 !package-lock.json
 !publish.ts
 !worker.ts
+!coordinator.ts
 !wrangler.jsonc
 !_headers

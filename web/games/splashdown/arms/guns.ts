@@ -51,7 +51,6 @@ export const ODD_SPECS: Record<Odd, GunSpec> = {
   [BLUNDERBUSS]: {
     sway: 1,
     name: 'Blunderbuss',
-    lift: 3,
     hopper: 2,
     fire: ticks(0.55),
     reload: ticks(2.3),
@@ -71,7 +70,6 @@ export const ODD_SPECS: Record<Odd, GunSpec> = {
   [BOUNCER]: {
     sway: 1,
     name: 'Bouncer',
-    lift: 1.2,
     hopper: 10,
     fire: ticks(0.28),
     reload: ticks(1.9),
@@ -92,7 +90,6 @@ export const ODD_SPECS: Record<Odd, GunSpec> = {
   [BUBBLES]: {
     sway: 1,
     name: 'Bubble Blower',
-    lift: 0.6,
     hopper: 14,
     fire: ticks(0.24),
     reload: ticks(2.2),
@@ -113,7 +110,6 @@ export const ODD_SPECS: Record<Odd, GunSpec> = {
   [SLINGSHOT]: {
     sway: 1,
     name: 'Slingshot',
-    lift: 1.5,
     hopper: 5,
     fire: ticks(0.8),
     reload: ticks(2),
@@ -134,7 +130,6 @@ export const ODD_SPECS: Record<Odd, GunSpec> = {
   [DROPS]: {
     sway: 1,
     name: 'Sprinkler',
-    lift: 0,
     hopper: 1,
     fire: 1,
     reload: 1,

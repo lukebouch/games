@@ -19,3 +19,7 @@ Agents have spent hours here in `sleep`, often long after what they waited for w
 - For something that can't tell you, such as a server coming up, check for exactly that every second: `until curl -fs localhost:3000 >/dev/null; do sleep 1; done`. Give it a limit.
 - While you are changing things, run the test files that cover them: `node --test games/splashdown/wave/*.test.ts`. Run the whole of `npm test`, about 3 minutes, before you push.
 - `npm run check` and `npm run lint` take seconds. Run them alongside the tests, in the same command. Run `npm test` and `npm run e2e` one after the other, as each already uses several cores.
+
+## Deploys
+
+Deploys happen automatically. Never suggest deploying, list it as a next step, or point out that something isn't deployed. Deploy only when asked to.

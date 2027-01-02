@@ -99,6 +99,15 @@ test('hits add up until they are soaked through, and only the last puts them out
     [...Array(n - 1).fill(1), 0],
   );
 });
+test('there are no ranks: splats earn nothing, and nobody is told of a rank', () => {
+  const { m, me, hit } = pair();
+  for (let i = 0; i < Math.round(1 / hitOf(G.RIFLE)); i++) hit(G.RIFLE);
+  assert.equal(me.splats, 1);
+  for (const p of m.players) {
+    assert.ok(!('rank' in p));
+    assert.ok(!('rank' in m.viewFor(p.id)));
+  }
+});
 test('nothing takes anyone from dry to out in one hit, and everything there is to fire wets them', () => {
   for (const g of [G.RIFLE, G.SNIPER, G.PISTOL, G.MACHINE, G.RPG, 8, 9, 10, 11, 12] as G.Gun[])
     assert.ok(hitOf(g) > 0 && hitOf(g) < 1, `${g}`);

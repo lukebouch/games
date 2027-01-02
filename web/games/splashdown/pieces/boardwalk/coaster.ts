@@ -35,7 +35,7 @@ function rails(k: Kit, { edge }: Course, i: number, joint: number) {
   beam(k, edge(i, -HALF_WIDTH - 0.2, -0.2), edge(i, HALF_WIDTH + 0.2, -0.2), 0.3, 0.16, PLANK);
   if (i % 3 === 0) {
     for (const side of both) {
-      const [x, h, z] = edge(i, side * (HALF_WIDTH + 0.1), 0.05);
+      const [x, h, z] = edge(i, side * (HALF_WIDTH + 0.1), -0.07);
       k.deco(0.18, 0.18, 0.18, BULB, x, h, z, glow);
     }
   }
@@ -130,9 +130,9 @@ function boardingHall(k: Kit, { keys }: Course) {
   for (let floor = 0; floor < 3; floor++) {
     for (const side of both) {
       k.deco(16.4, 0.3, 0.3, RED, x + 1, floor * 3 + 2.7, hallZ + side * 3.56);
-      bulbs(k, x - 6.8, x + 8.8, floor * 3 + 2.55, hallZ + side * 3.75, 1.1);
+      bulbs(k, x - 6.8, x + 8.8, floor * 3 + 2.57, hallZ + side * 3.75, 1.1);
     }
-    k.lamp(x + 1, floor * 3 + 2.45, hallZ, 8);
+    k.lamp(x + 1, floor * 3 + (floor === 2 ? 2.5 : 2.6), hallZ, 8);
   }
   for (const east of both) {
     for (const south of both) k.deco(0.7, 9, 0.7, RED, x + 1 + east * 7.8, 0, hallZ + south * 3.3);
@@ -159,7 +159,7 @@ function boardingHall(k: Kit, { keys }: Course) {
   // Where to crouch.
   k.deco(5, 0.05, 3.4, NAVY, x + 1, 0.04, hallZ - 1);
   k.deco(4.6, 0.06, 3, GOLD, x + 1, 0.04, hallZ - 1);
-  word(k, 'RIDE', x + 1, 2.1, hallZ + 3.05, 0.12, RED, -1);
+  word(k, 'RIDE', x + 1, 2.1, hallZ + 3.08, 0.12, RED, -1);
 }
 
 /**

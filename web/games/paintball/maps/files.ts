@@ -19,4 +19,5 @@ export const FILES = [
   'blast-off',
   'deep-freeze',
   'soundcheck',
+  'skyline-gardens',
 ];

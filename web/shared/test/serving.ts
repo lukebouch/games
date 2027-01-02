@@ -3,7 +3,7 @@ import { test as run, type TestContext } from 'node:test';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdtempSync, readFileSync, readdirSync } from 'node:fs';
-import { createServer, type AddressInfo } from 'node:net';
+import { createInterface } from 'node:readline';
 import { tmpdir } from 'node:os';
 import { join as path } from 'node:path';
 import WebSocket from 'ws';
@@ -40,11 +40,7 @@ type Rig = {
 /** The server, on a free port. */
 export async function serve({ logs, password = '', rig = BREAK, threads = workers, env }: Rig = {}) {
   const dir = logs ?? mkdtempSync(path(tmpdir(), 'logs-'));
-  const s = createServer().listen(0, '127.0.0.1');
-  await once(s, 'listening');
-  const { port } = s.address() as AddressInfo;
-  s.close();
-  await once(s, 'close');
+  // Let the child bind its own free port. A port probed and released here can be taken before it starts.
   const child = spawn(
     process.execPath,
     [
@@ -55,28 +51,37 @@ export async function serve({ logs, password = '', rig = BREAK, threads = worker
     {
       env: {
         ...process.env,
-        PORT: String(port),
+        PORT: '0',
         LOG_DIR: dir,
         ADMIN_PASSWORD: password,
         ROOM_WORKERS: String(threads),
         ...env,
       },
-      stdio: ['ignore', 'pipe', 'ignore'],
+      stdio: ['ignore', 'pipe', 'pipe'],
     },
   );
-  const started = new Promise<void>(done => {
-    let said = '';
-    child.stdout!.on('data', d => {
-      said += d;
-      if (said.includes('server.start')) done();
+  const lines = createInterface({ input: child.stdout! });
+  let errors = '';
+  const keep = (s: string) => {
+    errors = (errors + s).slice(-4096);
+  };
+  child.stderr!.setEncoding('utf8').on('data', keep);
+  const port = await new Promise<number>((ready, fail) => {
+    child.once('error', fail);
+    child.once('close', (code, signal) =>
+      fail(new Error(`Server stopped before listening (${signal ?? code}). ${errors.trim()}`)),
+    );
+    lines.on('line', line => {
+      if (!line.startsWith('{')) return;
+      const entry = JSON.parse(line);
+      if (entry.event === 'server.start') ready(entry.port);
+      else if (entry.level === 'error') keep(line);
     });
+  }).finally(() => {
+    lines.close();
+    child.stdout!.resume();
+    child.stderr!.off('data', keep).resume();
   });
-  await Promise.race([
-    started,
-    once(child, 'exit').then(() => {
-      throw new Error('server did not start');
-    }),
-  ]);
   /** Everything it has written down so far. */
   const logged = () =>
     readdirSync(dir)
@@ -101,8 +106,8 @@ export async function say(port: number, msg: object, endpoint = '/ws') {
 export const join = (name: unknown, code: unknown) => ({ t: 'join', protocol: PROTOCOL, name, code, token: '' });
 
 /** A connection that keeps everything it hears, having said one thing. */
-export async function connect(port: number, msg: object) {
-  const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
+export async function connect(port: number, msg: object, endpoint = '/ws') {
+  const ws = new WebSocket(`ws://127.0.0.1:${port}${endpoint}`);
   const all: any[] = [];
   const closed = once(ws, 'close').then(([code]) => code as number);
   ws.on('message', d => all.push(JSON.parse(String(d))));
@@ -129,12 +134,12 @@ type Served = Awaited<ReturnType<typeof serve>>;
 /** A server, and everyone connected to it, gone again afterwards. */
 export async function using(
   rig: Parameters<typeof serve>[0],
-  play: (s: Served & { go: (m: object) => Promise<Client> }) => Promise<void>,
+  play: (s: Served & { go: (m: object, endpoint?: string) => Promise<Client> }) => Promise<void>,
 ) {
   const s = await serve(rig);
   const opened: Client[] = [];
-  const go = async (m: object) => {
-    const c = await connect(s.port, m);
+  const go = async (m: object, endpoint?: string) => {
+    const c = await connect(s.port, m, endpoint);
     opened.push(c);
     return c;
   };

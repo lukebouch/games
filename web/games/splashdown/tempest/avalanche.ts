@@ -73,8 +73,10 @@ type Avalanches = Part & {
   readonly face: number;
 };
 
+/** Whether enough snow lies that day for one to come down. */
+export const isLaden = (day: number) => (DAYS[day]?.white ?? 0) >= WHITE;
 export function avalanche(host: Host, day: number): Avalanches {
-  const hill = (DAYS[day]?.white ?? 0) >= WHITE ? hillOf(host.world) : null;
+  const hill = isLaden(day) ? hillOf(host.world) : null;
   if (hill?.faces.length) return new Avalanche(host, hill);
   return { crack() {}, face: -1, view: () => ({ slide: [], snowed: [] }) };
 }

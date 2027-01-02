@@ -20,7 +20,7 @@ const goldOf = (k: Kind): Kind =>
 /** The first is a day like any other. They are kept by number, in settings and in what is sent, so add to the end. */
 export const DAYS: readonly Day[] = [
   { name: 'An ordinary day' },
-  { name: 'Wings Day', worn: ['wings'] },
+  { name: 'Climbing Day', worn: ['climbers'] },
   { name: 'Spring Day', worn: ['boots'] },
   { name: 'Hook Day', worn: ['hook'] },
   { name: 'Jetpack Day', worn: ['jets'] },

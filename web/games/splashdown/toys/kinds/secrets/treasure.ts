@@ -25,7 +25,7 @@ export const treasure: Kind = {
     t.gave = 1;
     w.dug(t);
     w.learnt(by, 'treasure');
-    w.later(0.9, () => w.pay(t, w.pick(GOOD), w.pick(['smock', 'jets', 'boots', 'wings'] as const), 'grenades'));
+    w.later(0.9, () => w.pay(t, w.pick(GOOD), w.pick(['smock', 'jets', 'boots', 'climbers'] as const), 'grenades'));
   },
   look(r, s) {
     const deep = Math.min(1, s.n / DIGS);

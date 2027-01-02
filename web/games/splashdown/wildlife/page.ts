@@ -21,7 +21,7 @@ import { SPEC, type Name as Steed } from '../steeds/kinds.ts';
 import { LENGTH, Shoals, type FishKind } from '../sea/life-fish.ts';
 import * as L from '../sea/life-models.ts';
 import { bird } from '../../../engine/roost.ts';
-import { bandana, drip, fries, mess } from '../gull/models.ts';
+import { bandana, fries } from '../gull/models.ts';
 import { KINDS, LEADER, PLAIN, YOUNG, type Kind, type Name } from './kinds.ts';
 import { newDrawn, pose, settle } from './drawn.ts';
 import { animal, den } from './models.ts';
@@ -514,8 +514,6 @@ function gulls() {
   bird(at(-3.2, 0, 0, 0.6), 'pigeons', 0, 1.2, 0, 0, 0);
   bird(at(-4.1, 0, 0, 0.6), 'pigeons', 1, 1.2, 0, 0, 0);
   fries(r.reset().move(-3.2, 1.2, 0), 0.4);
-  drip(r.reset().move(-4.4, 1.7, 0));
-  mess(r.reset().move(4, 0, -0.5), 2);
   look([0, 2.2, -8], [0, 1, 0], 44, 7);
 }
 /** What lives in the sea, out of the water. */

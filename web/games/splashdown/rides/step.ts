@@ -119,7 +119,6 @@ const glide = (body: Jumper, control: Control) => {
 export const canOpen = (w: World, body: Jumper) =>
   (body.rail?.on === 'flung' || body.rail?.on === 'shot') &&
   body.rail.t > 8 &&
-  !body.wings &&
   !body.jets &&
   !body.glide &&
   !body.swim &&

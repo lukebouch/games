@@ -96,7 +96,7 @@ test('a wooden chest has a gun or gear and paint, a gilded one the best there is
   for (const l of many(true, false)) {
     assert.equal(l.length, 3);
     assert.ok(isGold(l[0]));
-    assert.ok(l.slice(1).every(k => ['wings', 'jets', 'scuba', 'hook', 'rpg', 'smock'].includes(k)));
+    assert.ok(l.slice(1).every(k => ['climbers', 'jets', 'scuba', 'hook', 'rpg', 'smock'].includes(k)));
     assert.notEqual(l[1], l[2]);
   }
   assert.ok(has(many(false, true), 'scuba') > has(many(false, false), 'scuba') * 3);
@@ -185,6 +185,9 @@ test('walking up to a chest opens it, once and for everyone, and what was in it 
   go(1);
   assert.equal(by() + m.view().hops.length, 0, 'it is empty for the next');
 });
+// Visiting shows can leave things lying on other parts of the island while the chest empties.
+const byGilded = (m: Splashdown) => m.finds.dropped.filter(d => Math.hypot(d.p[0] - 12, d.p[2] + 8) < 12);
+
 test('a gilded chest stays shut without a key, keeps the key that opens it, and gives a golden gun', () => {
   const { m, go, body, stand } = landed();
   stand(1, 12, -7.2);
@@ -197,7 +200,7 @@ test('a gilded chest stays shut without a key, keeps the key that opens it, and 
   assert.ok(!body(1).key);
   stand(1, 0, -4);
   go(EMPTIED + 0.1);
-  const by = m.finds.dropped.filter(d => Math.hypot(d.p[0] - 12, d.p[2] + 8) < 12);
+  const by = byGilded(m);
   assert.equal(by.length, 3);
   assert.ok(by.some(d => isGold(d.kind)));
 });
@@ -261,7 +264,8 @@ test('on a day when every gun is a sniper or a pistol, so are those in chests an
   stand(1, 0, -4);
   go(EMPTIED + 0.1);
   seen.push(...m.finds.dropped.map(d => d.kind));
-  assert.equal(m.finds.dropped.length, 3);
+  assert.equal(m.view().chests[gilded], 1);
+  assert.equal(byGilded(m).length, 3);
   assert.ok(
     seen.every(k => GUN_OF[k] === undefined || /sniper|pistol/i.test(k)),
     seen.join(),

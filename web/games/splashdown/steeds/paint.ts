@@ -1,6 +1,6 @@
 // Paint on a steed: where on its coat it lands, and what it makes of that.
 import { clamp } from '../../../kit/math.ts';
-import type { Player } from '../fight/players.ts';
+import { paintOf, type Player } from '../fight/players.ts';
 import type { Host, Spot } from '../parts.ts';
 import { SPEC } from './kinds.ts';
 import type { Saddle } from './saddle.ts';
@@ -38,7 +38,7 @@ export function stain(host: Host, m: Mount, by: Player, { x, y, z }: Spot) {
   const side = sideOf(across, up, along);
   const u = Math.round((along + 0.5) * 15);
   const v = Math.round(((side === TOP ? across : up) + 0.5) * 15);
-  const whose = host.teams ? by.team : by.color;
+  const whose = paintOf(host.teams, by);
   const mark = whose + 32 * (side + 8 * (u + 16 * v));
   m.paint = m.paint.length < COAT ? [...m.paint, mark] : m.paint.with(Math.floor(host.rnd() * COAT), mark);
 }

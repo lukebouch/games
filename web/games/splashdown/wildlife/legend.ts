@@ -3,7 +3,7 @@
 // and once it has had enough it gives up and goes home, leaving something worth a fight. Browsers are told what it is
 // doing, as for every animal (way.ts), and work out the rest.
 import { clamp } from '../../../kit/math.ts';
-import type { Player } from '../fight/players.ts';
+import { paintOf, type Player } from '../fight/players.ts';
 import type { Host, Spot } from '../parts.ts';
 import { splat, splatted } from './coat.ts';
 import type { Herds } from './herds.ts';
@@ -165,7 +165,7 @@ export class Fable extends Body {
     const side = sideOf(along * l, across * w, up, (l - w) / 2);
     const u = clamp(Math.round((side > 2 ? across : along) * 15 + 7.5), 0, 15);
     const v = Math.round(((side === 2 ? across : up) + 0.5) * 15);
-    const n = splat(this.host.teams ? by.team : by.color, side, u, v);
+    const n = splat(paintOf(this.host.teams, by), side, u, v);
     this.coat = splatted(this.coat, n, COAT, this.host.rnd);
   }
   private bother(by: Player, n: number) {

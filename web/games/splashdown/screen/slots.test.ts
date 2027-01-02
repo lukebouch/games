@@ -1,6 +1,7 @@
 // How the controls work a row of slots, by a page that is only as much of one as they ask for.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { CROUCH } from '../../../engine/control.ts';
 import { GRENADE, MACHINE, PISTOL, RIFLE, SNIPER, THING, type Item } from '../fight/numbers.ts';
 import { DROP, TOSS, itemOf } from '../fight/messages.ts';
 
@@ -242,4 +243,29 @@ test('a controller opens and closes the map with its View button, once a press',
   pads.length = 0;
   input.tick(1 / 60);
   done();
+});
+
+test('a controller toggles crouch once per B press and resets on standing up', t => {
+  const { input, done } = controls(ROW);
+  pads.push({ index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons });
+  const tick = (on: boolean) => {
+    buttons[1].pressed = on;
+    buttons[1].value = +on;
+    return !!(input.tick(1 / 60).b & CROUCH);
+  };
+  t.after(() => {
+    tick(false);
+    pads.length = 0;
+    input.set({ toggleCrouch: false });
+    done();
+  });
+  input.set({ toggleCrouch: true });
+  assert.equal(tick(false), false);
+  assert.ok(tick(true) && tick(true) && tick(false));
+  assert.ok(!tick(true) && !tick(true) && !tick(false));
+  assert.ok(tick(true));
+  input.stand();
+  assert.ok(!tick(true) && !tick(false));
+  input.set({ toggleCrouch: false });
+  assert.ok(tick(true) && !tick(false));
 });

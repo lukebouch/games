@@ -56,7 +56,7 @@ export function arena(ctx: Context<G.Settings, G.Input>): Screen<G.View, G.Own> 
   ctx.stage.append(wrap);
 
   const world = new ArenaScene(cv);
-  const audio = new RebirthAudio();
+  const audio = new RebirthAudio(signal);
 
   ctx.options([
     {

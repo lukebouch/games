@@ -23,6 +23,7 @@ const ABOUT = [
   'Take the gantry or slip through the exhaust trench. Hold the launch console to send the rocket up.',
   'Board the icebreaker by the bow or sneak through the cargo hold. Take the ship’s wheel and watch for whales.',
   'Dash between the speakers or sneak in backstage. Hold the main stage to start the show.',
+  'Climb the garden bridges or slip through the tunnels below. Can you ring the giant bee?',
 ];
 const showcase: Manifest['showcase'] = {
   setting: 'map',
@@ -41,6 +42,7 @@ const first: Manifest['first'] = {
     0: 'The most splats wins',
     2: 'Hold the hill the longest',
     4: 'Bring their flag home',
+    9: 'Freeze rivals and thaw friends',
     5: 'One life, closing ring',
     8: 'Storm or hold the point',
     7: 'Roam with no score or clock',

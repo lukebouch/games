@@ -538,7 +538,7 @@ export const tea: State = {
   finds: [
     [-200.1, GROUND, 227.4, ['smoke', 'pad', 'duck']],
     [-195.9, GROUND, 227.2, ['smock', 'blunderbuss', 'bubbles']],
-    [-194.6, GROUND + 2.5, 236.9, ['boots', 'wings', 'jets'], 'up'],
+    [-194.6, GROUND + 2.5, 236.9, ['boots', 'climbers', 'jets'], 'up'],
   ],
   answers: [
     { at: [BOOKS[0], GROUND + 4.2, BOOKS[2]], r: 2.6, sound: chime, lasts: 1.2 },

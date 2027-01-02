@@ -5,7 +5,7 @@ const one = <T>(rnd: () => number, ...of: readonly T[]): T => of[Math.floor(rnd(
 /** Guns of gold, and whatever else is worth a walk. */
 const gold = (rnd: () => number): Kind =>
   one(rnd, 'goldRifle', 'goldRifle', 'goldMachine', 'goldMachine', 'goldSniper', 'goldPistol');
-const good = (rnd: () => number): Kind => one(rnd, 'jets', 'hook', 'wings', 'smock', 'boots', 'sentry');
+const good = (rnd: () => number): Kind => one(rnd, 'jets', 'hook', 'climbers', 'smock', 'boots', 'sentry');
 export type Up = {
   id: string;
   /** How often, out of their sum. Nothing comes up twice in a match. 0 is dealt some other way. */ odds: number;
@@ -19,7 +19,7 @@ export const FINDS = [
   { id: 'capsule', odds: 3, gives: r => [gold(r), 'duck', 'smoke'] },
   { id: 'boot', odds: 3, gives: () => ['key', 'boots'] },
   { id: 'mole', odds: 3.5, gives: r => ['hook', gold(r)] },
-  { id: 'main', odds: 3.5, gives: r => ['wings', one(r, 'goldMachine', 'goldRifle')] },
+  { id: 'main', odds: 3.5, gives: r => ['climbers', one(r, 'goldMachine', 'goldRifle')] },
   { id: 'toe', odds: 3, gives: r => ['boots', 'smock', one(r, 'sniper', 'machine', 'rpg')] },
   { id: 'gnome', odds: 3, gives: r => [gold(r), 'paint'] },
   { id: 'plug', odds: 2.5, gives: r => ['scuba', good(r), 'paint'] },
@@ -32,7 +32,13 @@ export const FINDS = [
   {
     id: 'hoard',
     odds: 0,
-    gives: r => [one(r, 'goldRifle', 'goldMachine'), 'goldSniper', 'jets', one(r, 'wings', 'hook', 'scuba'), 'smock'],
+    gives: r => [
+      one(r, 'goldRifle', 'goldMachine'),
+      'goldSniper',
+      'jets',
+      one(r, 'climbers', 'hook', 'scuba'),
+      'smock',
+    ],
   },
 ] as const satisfies readonly Up[];
 export type FindId = (typeof FINDS)[number]['id'];

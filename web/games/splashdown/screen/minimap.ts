@@ -8,6 +8,7 @@ import {
   type Aim,
   type Circle,
   type Dot,
+  type Near,
   type Plan,
 } from '../../../engine/screen/field-map.ts';
 import { PlaceNames, type PlaceName } from './place-names.ts';
@@ -37,6 +38,8 @@ export type Frame = {
   ring: Circle;
   next: Circle | null;
   aim?: Aim;
+  /** Only what is round them, without any words, for the small one in the corner. */
+  near?: Near;
   /** Laid over the whole field, under all else. */
   flood: CanvasImageSource | null;
   names: readonly PlaceName[];
@@ -47,8 +50,8 @@ const CREAM = '#fff6e0';
 export class Minimap extends FieldMap<Frame> {
   private names = new PlaceNames();
 
-  constructor(parent: HTMLElement) {
-    super(parent, 'sd-map');
+  constructor(parent: HTMLElement, cls = 'sd-map') {
+    super(parent, cls);
   }
   protected mark(plan: Plan, f: Frame, now: number) {
     const { g, dpr, u, all } = plan;
@@ -58,14 +61,14 @@ export class Minimap extends FieldMap<Frame> {
       g.globalAlpha = 1;
     }
     // Names and what they are of are smaller on a small map that has many, though never too small to read.
-    const k = Math.max(0.55, Math.min(1, all[2] / dpr / 660)) * u;
+    const k = f.near ? u : Math.max(0.55, Math.min(1, all[2] / dpr / 660)) * u;
     const of = (kind: Pin['kind']) => f.pins.filter(p => p.kind === kind);
     const spots = of('spot');
     for (const p of of('line')) drawLine(plan, p, k);
     drawRing(plan, f.ring);
     if (f.next) drawNext(plan, f.next);
-    this.names.draw(plan, f.names, spots, k);
-    for (const p of spots) drawSpot(plan, p, k);
+    if (!f.near) plan.labels = this.names.draw(plan, f.names, spots, k);
+    for (const p of spots) drawSpot(plan, f.near ? { ...p, name: undefined } : p, k);
     for (const p of of('crate')) drawCrate(plan, p);
     for (const p of of('cross')) drawCross(plan, p);
     drawDots(plan, f.dots);

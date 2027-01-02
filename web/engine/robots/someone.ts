@@ -41,7 +41,8 @@ export type Match<P extends Someone> = {
   readonly teams: boolean;
   readonly ticks: number;
   readonly players: readonly P[];
-  readonly phase: { is(name: 'ready' | 'play'): boolean };
+  /** Its `left` is in ticks. */
+  readonly phase: { readonly left: number; is(name: 'ready' | 'play'): boolean };
   readonly settings: { readonly skill: number };
   readonly sentries: readonly Sentry[];
   readonly seats: { readonly robots: readonly P[] };

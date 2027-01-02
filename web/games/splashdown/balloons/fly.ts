@@ -13,6 +13,7 @@ import { waterAt } from '../fleet/solid.ts';
 import type { Tide } from '../sea/surface.ts';
 import { snowAt, type Slip } from '../tempest/slide.ts';
 import { leanAt, newFoot, newWind, twisterOf, windAt, type Gale } from '../tempest/wind.ts';
+import { SEIZES, closes, putBack, turnBack, type Fence } from './fence.ts';
 import { BAG, BASKET } from './shape.ts';
 import { GUSTY, blowOver, type Winds } from './wind.ts';
 
@@ -59,6 +60,7 @@ export type Balloon = {
   /** BURNS and VENTS. */ on: number;
   /** Ticks since the match began, by which it feels the gusts. */ t: number;
   winds: Winds;
+  /** The ring, once the match is on, which keeps it in while it is in the air. */ fence?: Fence;
 };
 export const BURNS = 1;
 export const VENTS = 2;
@@ -259,11 +261,12 @@ export function fly(w: World, was: Balloon, burn: boolean, vent: boolean, { tide
   const top = sea ? sea.y - DRAFT : -Infinity;
   q.on = 0;
   q.t++;
+  if (q.fence) q.fence = closes(q.fence);
   heat(q, need, burn, vent);
   blowOver(q.winds, q.x, q.y + 1, q.z, w.w / 2, w.d / 2, air);
   const has = gale ? reels(w, q, gale) : 0;
   const swept = has > 0 && gust.v > REELS;
-  const hold = HOLD + (SWEPT - HOLD) * has;
+  let hold = HOLD + (SWEPT - HOLD) * has;
   const snow = slip ? slides(w, q, slip) : null;
   if (!gale) q.reel = 0;
   if (w.high && q.down) digOut(w, q);
@@ -276,6 +279,7 @@ export function fly(w: World, was: Balloon, burn: boolean, vent: boolean, { tide
   const afloat = q.y < top + 0.03 ? sea : null;
   lift(q, over, swept);
   if (q.off) drawOff(q);
+  if (q.fence && !q.down && turnBack(q.fence, q, air) && hold < SEIZES) hold = SEIZES;
   const pullX = (air.x - q.vx) * hold;
   const pullZ = (air.z - q.vz) * hold;
   q.vx += pullX * TICK;
@@ -286,6 +290,7 @@ export function fly(w: World, was: Balloon, burn: boolean, vent: boolean, { tide
   const stuckSideways = goAlong(w, q);
   const stuckUnder = goUp(w, q, top);
   jams(q, stuckSideways || stuckUnder, over);
+  if (q.fence && !q.down) staysIn(w, q, q.fence);
   sways(q, pullX, pullZ);
   turns(q, has);
   return q;
@@ -379,6 +384,23 @@ function goAlong(w: World, q: Balloon) {
   if (stuckZ) q.vz *= -0.2;
   q.z += wentZ;
   return stuckX || stuckZ;
+}
+/**
+ * Keeps it inside the ring. Nothing in its way stops that, as the ring doesn't wait: it is pulled through, and up over
+ * the ground.
+ */
+function staysIn(w: World, q: Balloon, fence: Fence) {
+  const by = putBack(fence, q);
+  if (!by) return;
+  const x = q.x + by.x;
+  const z = q.z + by.z;
+  const isHeld = stopped(goes(w, q, 0, by.x), by.x) || stopped(goes(w, q, 2, by.z), by.z);
+  q.x = x;
+  q.z = z;
+  if (!isHeld) return;
+  const ground = under(w, q);
+  if (q.y < ground) q.y = ground;
+  q.jam = Math.max(q.jam, FREE + 30);
 }
 /** Goes up or down as far as it can, and whether something over it stopped it. */
 function goUp(w: World, q: Balloon, top: number) {

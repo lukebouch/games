@@ -148,7 +148,7 @@ export class Crew {
   }
 
   private enemies(p: Player) {
-    return this.m.players.list.filter(q => q.id !== p.id && q.life === 'alive');
+    return this.m.players.list.filter(q => q.life === 'alive' && !this.m.allied(q.id, p.id));
   }
 
   // ---- what will burn ----
@@ -157,7 +157,7 @@ export class Crew {
    */
   private burns(id: number, extra?: Bomb, shots = this.skill.dodge): Burns {
     const { grid, map, settings, bombs, lobs, flames } = this.m;
-    const hurts = (owner: number) => settings.friendly > 0 || owner !== id;
+    const hurts = (owner: number) => settings.friendly > 0 || !this.m.allied(owner, id);
     const out: Burns = new Map();
     const add = (c: number, t: number, length: number, owner: number) => {
       if (!hurts(owner)) return;
@@ -460,16 +460,20 @@ export class Crew {
   private hits(p: Player, aim: number, foes: Player[]) {
     const { grid, map, bombs, settings } = this.m;
     const s = grid.fire(p, aim, map);
+    // Only opponents are targets. A teammate may be in the way, even after a bounce.
+    const line = settings.friendly && p.team ? this.m.players.list : foes;
     const cell = grid.cellOf(p.x, p.y);
     let armed = false;
     for (let k = 1; k <= SIGHT; k++) {
       if (s.bounces < 0) return false;
-      for (const f of foes) {
+      for (const f of line) {
+        if (f === p || f.life !== 'alive') continue;
         const v = settings.speed * f.go * Math.min(k, 20) * TICK; // nobody drives straight for long
         const x = f.x + Math.cos(f.angle) * v;
         const y = f.y + Math.sin(f.angle) * v;
         const ok = map[grid.cellOf(x, y)] === FLOOR;
-        if (Math.hypot((ok ? x : f.x) - s.x, (ok ? y : f.y) - s.y) < TANK_RADIUS) return !f.shield;
+        if (Math.hypot((ok ? x : f.x) - s.x, (ok ? y : f.y) - s.y) < TANK_RADIUS)
+          return !f.shield && (!p.team || f.team !== p.team);
       }
       const d = Math.hypot(s.x - p.x, s.y - p.y);
       if (d > SHOT_ARM) armed = true;

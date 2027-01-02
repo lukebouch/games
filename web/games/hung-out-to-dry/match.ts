@@ -1,5 +1,6 @@
 import * as rules from './rules.ts';
 import * as land from './land.ts';
+import * as course from './rally.ts';
 import * as physics from './physics.ts';
 import { Trail, aim, clipped, falling, lengthOf, struck } from './line/line.ts';
 import { Controls } from './flying/controls.ts';
@@ -26,6 +27,9 @@ type Seat = {
   color: number;
   team: number;
   score: number;
+  rally?: rules.Rally;
+  /** Seconds on this approach. Starts over after a retry but the lap clock runs on. */
+  leg: number;
   inbox: Controls;
   controls: physics.Control;
   /** Their plane. scripts/hung-out-visit.ts moves it by this name. */
@@ -100,6 +104,7 @@ export class HungOutToDryMatch implements GameMatch<rules.View, rules.Own, rules
   pinsOut: Pin[] = [];
   hoop: rules.Hoop;
   readonly teams: boolean;
+  readonly racing: boolean;
   /** The team that starts at the west end of the row. Where they start is worth a little, so it is down to luck. */
   readonly west = +(Math.random() < 0.5);
   /** What each team has delivered. */
@@ -127,7 +132,9 @@ export class HungOutToDryMatch implements GameMatch<rules.View, rules.Own, rules
   constructor(ctx: ServerContext<rules.Settings>) {
     this.ctx = ctx;
     this.teams = ctx.settings.mode === 1;
-    this.tally.hung = this.pegs.length;
+    this.racing = ctx.settings.mode === rules.RALLY;
+    if (this.racing) for (const peg of this.pegs) peg.wait = 1;
+    this.tally.hung = this.racing ? 0 : this.pegs.length;
     const at = Math.floor(Math.random() * land.spots().length);
     this.hoop = { at, next: this.another(at), left: rules.STAY };
     this.seats = new Seats(
@@ -139,9 +146,11 @@ export class HungOutToDryMatch implements GameMatch<rules.View, rules.Own, rules
           color,
           team,
           score: 0,
+          leg: 0,
           inbox: new Controls(),
           controls: physics.IDLE,
-          b: this.start(team),
+          b: this.racing ? course.rallyStart(color) : this.start(team),
+          ...(this.racing && { rally: { since: Math.max(this.time, rules.READY), best: 0, last: 0 } }),
           brain: newBrain(),
           kinds: [],
           trail: new Trail(),
@@ -183,10 +192,12 @@ export class HungOutToDryMatch implements GameMatch<rules.View, rules.Own, rules
       facts: {
         Phase: this.phase.name,
         'Time left': mmss(this.phase.left),
-        Mode: this.teams ? 'Two teams' : 'Free for all',
-        ...(this.teams
-          ? { Red: this.won[rules.RED], Blue: this.won[rules.BLUE] }
-          : { Delivered: this.tally.delivered }),
+        Mode: this.racing ? 'Fjord Rally' : this.teams ? 'Two teams' : 'Free for all',
+        ...(this.racing
+          ? { Gates: course.GATES.length }
+          : this.teams
+            ? { Red: this.won[rules.RED], Blue: this.won[rules.BLUE] }
+            : { Delivered: this.tally.delivered }),
         Crashes: this.tally.crashes,
       },
       players: this.seats.list.map(seat => ({
@@ -195,10 +206,14 @@ export class HungOutToDryMatch implements GameMatch<rules.View, rules.Own, rules
         stats: {
           ...(this.teams && { Team: rules.TEAM_NAMES[seat.team] }),
           Pilot: this.flown(seat) ? 'Robot' : 'Player',
-          Delivered: seat.score,
-          Carrying: seat.kinds.length,
-          'Best delivery': seat.best,
-          Cuts: seat.cuts,
+          ...(seat.rally
+            ? { Gates: seat.score, 'Best lap': seat.rally.best ? course.lapTime(seat.rally.best) : '–' }
+            : {
+                Delivered: seat.score,
+                Carrying: seat.kinds.length,
+                'Best delivery': seat.best,
+                Cuts: seat.cuts,
+              }),
         },
       })),
     };
@@ -211,7 +226,12 @@ export class HungOutToDryMatch implements GameMatch<rules.View, rules.Own, rules
   }
   private staff() {
     this.seats.staff(rules.robotsFor(this.ctx.settings, this.seats.people.length), {
-      worst: r => ranked(r, s => -s.score)[0],
+      worst: r =>
+        ranked(
+          r,
+          s => -s.score,
+          s => -rules.earlier(s),
+        )[0],
       gone: s => this.spill(s, 0),
     });
   }
@@ -292,6 +312,7 @@ export class HungOutToDryMatch implements GameMatch<rules.View, rules.Own, rules
       robots,
       r => -this.count(r.team, this.seats.people),
       r => -r.score,
+      r => -rules.earlier(r),
     )[0];
   }
   leave(id: number) {
@@ -395,11 +416,14 @@ export class HungOutToDryMatch implements GameMatch<rules.View, rules.Own, rules
         seat.late = 0;
         seat.controls = seat.out
           ? physics.IDLE
-          : think(seat.id, (look ??= this.look()), seat.brain, this.ctx.settings.skill);
+          : this.racing
+            ? course.steer(seat.b, seat.score, seat.color, this.ctx.settings.skill, seat.leg)
+            : think(seat.id, (look ??= this.look()), seat.brain, this.ctx.settings.skill);
       }
     }
     for (const seat of list) this.fly(seat);
     this.ticks++;
+    if (this.racing) return;
     for (const seat of list) this.hangUp(seat);
     for (const seat of list) {
       if (!seat.out) {
@@ -431,6 +455,7 @@ export class HungOutToDryMatch implements GameMatch<rules.View, rules.Own, rules
       return;
     }
     seat.b.n = seat.kinds.length;
+    const from = seat.rally ? { x: seat.b.x, y: seat.b.y, z: seat.b.z } : null;
     const { controls, crashed } = seat.inbox.fly(seat.b, this.flown(seat) ? seat.controls : undefined);
     seat.controls = controls;
     if (crashed) {
@@ -438,13 +463,22 @@ export class HungOutToDryMatch implements GameMatch<rules.View, rules.Own, rules
       return;
     }
     this.skim(seat);
-    if (seat.controls.fire && seat.pins && !seat.cool) this.fire(seat);
+    if (seat.rally && from) {
+      seat.leg += TICK;
+      const g = course.gate(seat.score);
+      if (course.crosses(g, from, seat.b)) {
+        seat.leg = 0;
+        const lap = course.pass(seat.rally, ++seat.score, this.time);
+        this.say({ e: 'gate', id: seat.id, score: seat.score, lap, p: this.at(g) }, true);
+      } else if (controls.fire) seat.out = rules.OUT;
+    } else if (seat.controls.fire && seat.pins && !seat.cool) this.fire(seat);
   }
   /** In the air again after a crash. */
   private back(seat: Seat) {
-    seat.b = this.door(seat.team);
+    seat.b = seat.rally ? course.restart(seat.score, seat.color) : this.door(seat.team);
     seat.safe = rules.SHIELD;
     seat.life++;
+    seat.leg = 0;
     seat.trail.reset();
     seat.brain.until = 0;
   }
@@ -674,7 +708,7 @@ export class HungOutToDryMatch implements GameMatch<rules.View, rules.Own, rules
     };
   }
   private winners(): unknown[] {
-    return this.teams ? leaders([0, 1], t => this.won[t]) : leaders(this.seats.list, s => s.score);
+    return this.teams ? leaders([0, 1], t => this.won[t]) : leaders(this.seats.list, s => s.score, rules.earlier);
   }
 
   view(): rules.View {
@@ -685,6 +719,7 @@ export class HungOutToDryMatch implements GameMatch<rules.View, rules.Own, rules
       clock: this.ctx.music.now(),
       phase: this.phase.name,
       left: round(this.phase.left, 100),
+      ...(this.racing && { rally: true as const }),
       hoop: { ...this.hoop, left: round(this.hoop.left, 100) },
       pegs: rules.packed(this.pegs.map(p => !p.wait)),
       teams: this.teams ? [...this.won] : [],
@@ -697,6 +732,7 @@ export class HungOutToDryMatch implements GameMatch<rules.View, rules.Own, rules
           color: seat.color,
           team: seat.team,
           score: seat.score,
+          ...(seat.rally && { rally: { ...seat.rally } }),
           kinds: seat.kinds.join(''),
           life: seat.life,
           f:
@@ -716,11 +752,12 @@ export class HungOutToDryMatch implements GameMatch<rules.View, rules.Own, rules
         };
       }),
       loose: fresh || changed ? this.loose.map(({ by: _, rest: __, ...l }) => tidy(l, 100)) : null,
-      trails: fresh
-        ? this.seats.list
-            .filter(seat => !seat.out)
-            .map(seat => ({ id: seat.id, pts: seat.trail.pts.flatMap(p => this.at(p)) }))
-        : null,
+      trails:
+        fresh && !this.racing
+          ? this.seats.list
+              .filter(seat => !seat.out)
+              .map(seat => ({ id: seat.id, pts: seat.trail.pts.flatMap(p => this.at(p)) }))
+          : null,
       events: this.events.take(),
       deeds: this.phase.is('over')
         ? this.seats.list.map(({ id, best, cuts }) => ({ id, name: this.names.get(id) ?? '', best, cuts }))
@@ -732,7 +769,7 @@ export class HungOutToDryMatch implements GameMatch<rules.View, rules.Own, rules
     return {
       ack: seat?.inbox.ack ?? 0,
       me: seat && !seat.out ? tidy(seat.inbox.known(seat.b), 10000) : null,
-      pins: seat?.pins ?? 0,
+      pins: this.racing ? 0 : (seat?.pins ?? 0),
       pinIn: seat && seat.pins < rules.PINS ? round(seat.pinIn / rules.REPIN, 100) : 0,
       out: round(seat?.out ?? 0, 100),
       life: seat?.life ?? 0,

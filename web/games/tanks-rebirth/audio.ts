@@ -1,4 +1,5 @@
 // Authentic TanksRebirth SFX, fanfares, and dynamic TankMusicSystem (layered by highest active enemy tier).
+import { CHANNELS, gainOf, onVolume, volume, type Channel } from '../../shared/client/volume.ts';
 import { TIERS, type ShellKind, type TankTier } from './rules.ts';
 
 const SFX_URLS = import.meta.glob<string>('./assets/sfx/*.mp3', { eager: true, import: 'default', query: '?url' });
@@ -43,6 +44,8 @@ export function musicTrackFor(enemies: { tier: TankTier; alive: boolean }[]): st
 
 export class RebirthAudio {
   private ctx: AudioContext | null = null;
+  /** What music and effects each pass through, as loud as the player has them. */
+  private gates: Record<Channel, GainNode> | null = null;
   private buffers = new Map<string, AudioBuffer>();
   private loading = new Set<string>();
   private currentMusicName: string | null = null;
@@ -50,12 +53,27 @@ export class RebirthAudio {
   private musicGain: GainNode | null = null;
   private closed = false;
 
+  constructor(signal: AbortSignal) {
+    onVolume(() => {
+      if (!this.ctx || !this.gates) return;
+      for (const ch of CHANNELS) this.gates[ch].gain.setTargetAtTime(gainOf(volume(ch)), this.ctx.currentTime, 0.04);
+    }, signal);
+  }
+
+  private gate(ctx: AudioContext, ch: Channel): GainNode {
+    const gate = ctx.createGain();
+    gate.gain.value = gainOf(volume(ch));
+    gate.connect(ctx.destination);
+    return gate;
+  }
+
   private ensureContext(): AudioContext | null {
     if (this.closed || typeof window === 'undefined') return null;
     if (!this.ctx) {
       const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!Ctx) return null;
       try { this.ctx = new Ctx(); } catch { return null; }
+      this.gates = { music: this.gate(this.ctx, 'music'), effects: this.gate(this.ctx, 'effects') };
     }
     if (this.ctx.state === 'suspended') {
       void this.ctx.resume().catch(() => {});
@@ -98,9 +116,9 @@ export class RebirthAudio {
       if (typeof ctx.createStereoPanner === 'function') {
         const p = ctx.createStereoPanner();
         p.pan.value = Math.max(-1, Math.min(1, pan));
-        src.connect(gain).connect(p).connect(ctx.destination);
+        src.connect(gain).connect(p).connect(this.gates!.effects);
       } else {
-        src.connect(gain).connect(ctx.destination);
+        src.connect(gain).connect(this.gates!.effects);
       }
       src.start();
     };
@@ -136,7 +154,7 @@ export class RebirthAudio {
       src.loop = true;
       const gain = ctx.createGain();
       gain.gain.value = 0.28;
-      src.connect(gain).connect(ctx.destination);
+      src.connect(gain).connect(this.gates!.music);
       src.start();
       this.musicSource = src;
       this.musicGain = gain;

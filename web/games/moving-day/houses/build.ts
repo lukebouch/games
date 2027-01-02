@@ -46,11 +46,11 @@ export function build(index: number, pet: House['pet']) {
   }
   const across = (k: Panel['kind'], z: number, y: number, a: number, b: number, ...cuts: Cut[]) => wall(k, z, a, y, true, b, cuts);
   const down = (k: Panel['kind'], z: number, x: number, a: number, b: number, ...cuts: Cut[]) => wall(k, z, x, a, false, b, cuts);
-  function stairs(x: number, y: number, end: number, west: number, east: number) {
-    h.ground.push({ kind: 'stairs', x0: x - 1, x1: x + 1, y0: y, y1: end, z: 2.4, z2: 0, along: 'y', paint: 0xffb270 });
-    across('rail', 2.4, y, west, x - 1);
-    across('rail', 2.4, y, x + 1, east);
-    for (const side of [x - 1, x + 1]) down('brick', 0, side, y, end);
+  function stairs(x: number, y: number, end: number, west: number, east: number, halfWidth = 1) {
+    h.ground.push({ kind: 'stairs', x0: x - halfWidth, x1: x + halfWidth, y0: y, y1: end, z: 2.4, z2: 0, along: 'y', paint: 0xffb270 });
+    across('rail', 2.4, y, west, x - halfWidth);
+    across('rail', 2.4, y, x + halfWidth, east);
+    for (const side of [x - halfWidth, x + halfWidth]) down('brick', 0, side, y, end);
   }
   function line(...points: Pair[]) {
     let prev = -1;

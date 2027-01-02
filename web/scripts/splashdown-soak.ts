@@ -156,7 +156,7 @@ if (!isMainThread) {
   console.log(
     `still in after each minute: ${Array.from({ length: most }, (_, i) => mean(all.map(t => t.alive[i] ?? t.alive[t.alive.length - 1] ?? 0)).toFixed(1)).join(', ')}`,
   );
-  if (mode === R.INFEST) console.log(`changed sides ${mean(all.map(t => t.turned)).toFixed(1)} times a match`);
+  if (mode === R.INFECT) console.log(`changed sides ${mean(all.map(t => t.turned)).toFixed(1)} times a match`);
   console.log(`went out: ${count(of('fates') as string[])}; half of them by ${at(when, 0.5).toFixed(0)} s`);
   console.log(
     `splatted by someone holding: ${count(of('guns') as string[])}; guns carried ${mean(of('carried') as number[]).toFixed(2)}`,

@@ -3,12 +3,10 @@ import type { Ladder, Lift, World } from '../world.ts';
 import { near } from './bins.ts';
 
 /** The ladder these feet could climb, if any. */
-export function ladderAt(w: World, x: number, y: number, z: number, half: number, reach = 0): Ladder | null {
+export function ladderAt(w: World, x: number, y: number, z: number, half: number): Ladder | null {
   for (const l of half <= 1 ? near(w, w.ladders, x, z) : w.ladders) {
-    // Reach lets them catch a rung to either side while still close against the ladder.
-    const close = l.nx
-      ? x + half > l.x0 && x - half < l.x1 && z + reach > l.z0 && z - reach < l.z1
-      : z + half > l.z0 && z - half < l.z1 && x + reach > l.x0 && x - reach < l.x1;
+    // Any part of them over the rungs will do, so that they can catch its edge.
+    const close = x + half > l.x0 && x - half < l.x1 && z + half > l.z0 && z - half < l.z1;
     if (close && y + 1 > l.y0 && y < l.y1) return l;
   }
   return null;

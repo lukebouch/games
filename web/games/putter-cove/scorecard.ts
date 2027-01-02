@@ -14,6 +14,7 @@ import './scorecard.css';
 export function scorecard(ctx: Context<Settings, Input>) {
   const course = courseOf(ctx.settings);
   const holes = course.holes.slice(0, ctx.settings.holes);
+  const single = holes.length === 1;
   const live = el('div', 'pc-now');
   const title = el('h2', '', 'Scorecard');
   title.id = 'pc-title';
@@ -30,8 +31,12 @@ export function scorecard(ctx: Context<Settings, Input>) {
     top.append(th);
     pars.append(el('td', '', String(h.par)));
   }
-  top.append(el('th', '', 'All'), el('th', '', '±'));
-  pars.append(el('td', '', String(holes.reduce((sum, h) => sum + h.par, 0))), el('td', '', ''));
+  if (!single) {
+    top.append(el('th', '', 'All'));
+    pars.append(el('td', '', String(holes.reduce((sum, h) => sum + h.par, 0))));
+  }
+  top.append(el('th', '', '±'));
+  pars.append(el('td', '', ''));
   const rows = el('tbody');
   const table = el('table', '', el('thead', '', top, pars), rows);
   const note = el('p');
@@ -46,7 +51,8 @@ export function scorecard(ctx: Context<Settings, Input>) {
   save.onclick = () => {
     if (!latest || latest.players[0]?.card.length !== holes.length) return;
     const link = el('a');
-    link.download = (course.night ? 'putter-cove-lantern-bay-' : 'putter-cove-') + holes.length + '-holes.png';
+    const prefix = course.night ? 'putter-cove-lantern-bay-' : 'putter-cove-';
+    link.download = prefix + (single ? 'hole-' + numberAt(course, 0) : holes.length + '-holes') + '.png';
     link.href = postcard(latest.players, id => nameOf(ctx, id), course).toDataURL('image/png');
     link.click();
   };
@@ -62,11 +68,15 @@ export function scorecard(ctx: Context<Settings, Input>) {
     );
     text(
       note,
-      complete
-        ? 'All ' + through + ' holes'
-        : through
-          ? 'Through hole ' + numberAt(course, through - 1)
-          : 'Waiting for the first hole.',
+      single
+        ? complete
+          ? hole
+          : course.name
+        : complete
+          ? 'All ' + through + ' holes'
+          : through
+            ? 'Through hole ' + numberAt(course, through - 1)
+            : 'Waiting for the first hole.',
     );
     update(
       'scores',
@@ -84,13 +94,12 @@ export function scorecard(ctx: Context<Settings, Input>) {
               const cls = n === MISS ? 'miss' : n < h.par ? 'under' : '';
               return el('td', cls, String(n ?? '·'));
             });
-            const total = el('td', '', through ? String(p.score) : '–');
             return el(
               'tr',
               through && p.score === order[0].score ? 'lead' : '',
               name,
               ...scores,
-              total,
+              ...(single ? [] : [el('td', '', through ? String(p.score) : '–')]),
               el('td', '', relative(p, holes)),
             );
           }),

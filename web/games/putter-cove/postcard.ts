@@ -64,7 +64,8 @@ function miniature(g: G, hole: Hole, n: number, x: number, night: boolean) {
 export function postcard(players: Player[], name: (id: number) => string, course: Course) {
   const holes = course.holes.slice(0, players[0].card.length);
   const par = holes.reduce((sum, h) => sum + h.par, 0);
-  const w = 546 + holes.length * 74;
+  const single = holes.length === 1;
+  const w = 546 + Math.max(3, holes.length) * 74;
   const row = 55,
     grid = 395,
     bottom = grid + row * players.length;
@@ -100,21 +101,33 @@ export function postcard(players: Player[], name: (id: number) => string, course
   g.fillStyle = INK;
   g.fillText('Putter Cove', 62, 84);
   box(g, 63, 133, 287, 43, 22, INK);
-  print(holes.length + ' holes  ·  Par ' + par, 206, 155, 24, CREAM);
+  const label = single ? 'Hole ' + numberAt(course, 0) : holes.length + ' holes';
+  print(label + '  ·  Par ' + par, 206, 155, 24, CREAM);
   if (course.night) print(course.name, 85, 197, 24, CREAM, 190, true);
-  const col = (i: number) => 328 + i * 74;
+  const col = (i: number) => (single ? 419 : 328 + i * 74);
   holes.forEach((hole, i) => {
     const n = numberAt(course, i);
+    if (single) {
+      g.save();
+      g.translate(col(i), 239);
+      g.scale(0.23, 0.23);
+      g.translate(-W / 2, -H / 2);
+      green(g, hole, false, course.night);
+      flag(g, hole, false, n, 0);
+      g.restore();
+      print(hole.name, col(i), 318, 23, CREAM, 287);
+      return;
+    }
     miniature(g, hole, n, col(i), course.night);
     print(n, col(i), 319, 22, CREAM);
   });
-  print('Hole', 55, 319, 22, CREAM, 125, true);
-  print('Total', w - 147, 319, 22, CREAM);
+  print(single ? 'Player' : 'Hole', 55, 319, 22, CREAM, 125, true);
+  if (!single) print('Total', w - 147, 319, 22, CREAM);
   print('±', w - 68, 319, 25, CREAM);
   g.restore();
   print('Par', 55, 368, 22, INK, 150, true);
   holes.forEach((hole, i) => print(hole.par, col(i), 368, 21));
-  print(par, w - 147, 368, 22);
+  if (!single) print(par, w - 147, 368, 22);
   const sorted = ranked(players, p => -p.score);
   sorted.forEach((p, i) => {
     const y = grid + row * i;
@@ -130,7 +143,7 @@ export function postcard(players: Player[], name: (id: number) => string, course
       if (good) disc(g, x, cy - 1, 21, '#0c7962');
       print(n, x, cy, 24, good ? CREAM : n === MISS ? '#af3224' : INK);
     });
-    print(p.score, w - 147, cy, 28);
+    if (!single) print(p.score, w - 147, cy, 28);
     print(relative(p, holes), w - 68, cy, 23);
   });
   print('Under par', 79, bottom + 37, 20, '#0c7962', 161, true);

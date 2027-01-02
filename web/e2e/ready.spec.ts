@@ -1,0 +1,36 @@
+import { create, expect, join, pick, settings, start, test, watch } from './kit.ts';
+
+test('ready signals reach the host, and a change of rules asks guests again', async ({ visit }) => {
+  const host = await visit('Ann');
+  const a = await visit('Bo', { viewport: { width: 375, height: 667 }, isMobile: true, hasTouch: true });
+  const b = await visit('Cal');
+  const fan = await visit('Sky');
+  const code = await create(host);
+  await Promise.all([join(a, code), join(b, code), watch(fan, code)]);
+  await pick(host, 'Boom Party');
+  const tally = host.page.locator('#rollcall');
+  const ready = a.page.locator('#ready');
+  await expect(tally).toHaveText('0 of 2 ready');
+  await expect(host.page.locator('#ready')).toHaveCount(0);
+  await expect(fan.page.locator('#ready')).toHaveCount(0);
+  await ready.tap();
+  await expect(ready).toHaveAttribute('aria-pressed', 'true');
+  await expect(tally).toContainText('Still waiting for Cal');
+  await expect(host.page.locator(`#seats [data-who="${a.id}"]`)).toContainText('Ready');
+  await b.page.locator('#ready').click();
+  await expect(tally).toHaveText('Everyone’s ready');
+  await expect(fan.page.locator('#rollcall')).toHaveText('Everyone’s ready');
+  await ready.tap();
+  await expect(tally).toContainText('Still waiting for Bo');
+  await ready.tap();
+  await expect(tally).toHaveText('Everyone’s ready');
+  await settings(host);
+  const lives = host.page.getByLabel('Lives');
+  await lives.selectOption({ index: (await lives.evaluate(e => (e as HTMLSelectElement).selectedIndex)) ? 0 : 1 });
+  await expect(ready).toHaveAttribute('aria-pressed', 'false');
+  await expect(a.page.locator('#rollcall')).toContainText('The settings changed.');
+  await host.page.locator('#closerules').click();
+  await expect(tally).toHaveText('0 of 2 ready');
+  await start(host, [host, a, b, fan]);
+  await expect(a.page.locator('#ready')).toHaveCount(0);
+});

@@ -322,6 +322,8 @@ export class Guest {
 /** What a player says that is all the room's to judge. */
 function tell(room: Room, player: Player, message: Message) {
   switch (message.t) {
+    case 'ready':
+      return room.ready(player, message.revision, message.on);
     case 'start':
       return room.start(player);
     case 'lobbyMessage':

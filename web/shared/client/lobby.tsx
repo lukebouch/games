@@ -14,6 +14,7 @@ import { HomeTip } from './home.tsx';
 import type { Talk, Voice } from './voice.ts';
 import { openVoiceTest } from './voicetest.tsx';
 import { CastTv } from './tv.tsx';
+import { Ready } from './ready.tsx';
 import { GameCode } from './unlock.tsx';
 import { Journal } from './match.tsx';
 import { mayChange, type In } from './choices.ts';
@@ -28,13 +29,15 @@ export const Tiles = ({ code }: { code: string }) => (
 );
 
 // ---- who is here ----
-function Seat({ p, me, host, talk }: { p: Person; me: boolean; host: boolean; talk: Talk }) {
+function Seat({ p, me, host, ready, talk }: { p: Person; me: boolean; host: boolean; ready?: boolean; talk: Talk }) {
   return (
     <li class={p.connected ? '' : 'away'} data-who={p.id} style={{ '--c': COLORS[p.color] }}>
       <i />
       <TalkMark talk={talk} />
       <b>{p.name}</b>
-      <small>{[me && 'You', host && 'Host', !p.connected && 'Away'].filter(Boolean).join(', ')}</small>
+      <small>
+        {[me && 'You', host && 'Host', ready && 'Ready', !p.connected && 'Away'].filter(Boolean).join(', ')}
+      </small>
     </li>
   );
 }
@@ -76,7 +79,14 @@ export function Party({ s, room, v }: In & { v: Voice }) {
         </div>
         <ul id="seats" aria-label="Players">
           {room.players.map(p => (
-            <Seat key={p.id} p={p} me={p.id === s.id} host={p.id === room.host} talk={v.talk(p.id)} />
+            <Seat
+              key={p.id}
+              p={p}
+              me={p.id === s.id}
+              host={p.id === room.host}
+              ready={room.ready?.ids.includes(p.id)}
+              talk={v.talk(p.id)}
+            />
           ))}
         </ul>
       </div>
@@ -247,6 +257,7 @@ export function Setup({ s, room, g }: In & { g: Manifest }) {
               </svg>
             </button>
           </div>
+          {room.ready && <Ready s={s} room={room} check={room.ready} />}
           {host && why && (
             <p id="why" role="status">
               {why}

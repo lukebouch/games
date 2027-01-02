@@ -8,7 +8,6 @@ import {
   TICK,
   allowed,
   cleanSettings,
-  changeSetting,
   defaultsOf,
   seatsFor,
   type Bench,
@@ -36,6 +35,7 @@ import { helpable, supportOf } from './help.ts';
 import { restorePlayers, savePlayers, shownPlayers, welcome, type Player, type SavedRoom } from './player.ts';
 import { CANCELLED, MOST_REFUSED, REFUSED } from './limits.ts';
 import { errorOf, quiet, type Log } from './log.ts';
+import { Setup } from './setup.ts';
 import { Reports } from './reports.ts';
 import { MatchViews } from './views.ts';
 
@@ -101,8 +101,7 @@ export class Room {
   private calls = 0;
   /** Whether anything in the room changed since it was last sent. */
   private dirty = true;
-  /** Settings per game, so switching games and back loses nothing. */
-  private saved = new Map<string, Settings>();
+  private readonly setup = new Setup();
   /** Who last changed a setting. */
   private setBy = 0;
   /**
@@ -142,7 +141,7 @@ export class Room {
     r.playlist = game.playlist();
     r.game = game;
     r.phase = 'setup';
-    r.saved.set(game.info.id, r.playlist.next().settings);
+    r.setup.saved.set(game.info.id, r.playlist.next().settings);
     return r;
   }
 
@@ -154,7 +153,7 @@ export class Room {
       ...(this.keepOpenUntil !== undefined && { keepOpenUntil: this.keepOpenUntil }),
       nextId: this.nextId,
       game: this.game?.info.id ?? '',
-      settings: Object.fromEntries(this.saved),
+      settings: Object.fromEntries(this.setup.saved),
       roomSettings: this.roomSettings,
       ...(this.lobbyMessage && { lobbyMessage: this.lobbyMessage }),
       ...(this.unlocked.length && { unlocked: this.unlocked }),
@@ -173,15 +172,11 @@ export class Room {
     keep?: Keep,
   ): Room {
     const r = new Room(saved.code, games, now, log, keep);
-    for (const [id, picks] of Object.entries(saved.settings ?? {})) {
-      const g = games.find(g => g.info.id === id);
-      if (g) r.saved.set(id, { ...defaultsOf(g.info.settings), ...cleanSettings(g.info.settings, picks) });
-    }
+    r.setup.restore(saved, games);
     r.unlocked = (saved.unlocked ?? []).filter(id => games.some(g => g.info.id === id));
     Object.assign(r.roomSettings, cleanSettings(ROOM_SETTINGS, saved.roomSettings));
     if (saved.lobbyMessage) r.setLobbyMessage('admin', saved.lobbyMessage);
     r.game = games.find(g => g.info.id === saved.game) ?? null;
-    if (r.game && !r.saved.has(r.game.info.id)) r.saved.set(r.game.info.id, defaultsOf(r.game.info.settings));
     r.phase = r.game ? 'setup' : 'pick';
     r.players = restorePlayers(saved, AWAY_GRACE - RESTORED_GRACE);
     for (const p of r.players) if (p.trim) r.trims.set(p.token, p.trim);
@@ -247,7 +242,7 @@ export class Room {
   }
 
   get settings(): Settings {
-    return this.game ? this.saved.get(this.game.info.id)! : {};
+    return this.game ? this.setup.saved.get(this.game.info.id)! : {};
   }
 
   /**
@@ -302,6 +297,7 @@ export class Room {
    * Someone only disconnected keeps their place in the call for when they are back: they may still hear it meanwhile.
    */
   leave(p: Player, forGood = false) {
+    this.setup.leave(p.id);
     Object.assign(p, {
       send: null,
       slow: undefined,
@@ -362,8 +358,7 @@ export class Room {
     this.match = this.views = null;
     this.ahead.drop();
     this.phase = game ? 'setup' : 'pick';
-    if (game && !this.saved.has(game.info.id))
-      this.saved.set(game.info.id, { ...defaultsOf(game.info.settings), ...cleanSettings(game.info.settings, picks) });
+    this.setup.pick(this.game, picks);
     this.dirty = true;
   }
 
@@ -371,9 +366,8 @@ export class Room {
    * During setup, or a `live` one partway through, so the rules of a match never change unless the game says they may.
    */
   configure(p: Player, key: unknown, value: unknown) {
-    if (!this.runs(p) || this.phase === 'pick' || !allowed(this.game!.info.settings, key, value)) return;
-    if (this.phase !== 'setup' && !this.game!.info.settings[key].live) return;
-    if (!changeSetting(this.game!.info.settings, this.settings, key, value as number)) return;
+    if (!this.runs(p) || this.phase === 'pick') return;
+    if (!this.setup.change(this.game!.info, this.phase, key, value)) return;
     this.setBy = p.id;
     this.dirty = true;
     if (this.phase === 'match') {
@@ -394,10 +388,14 @@ export class Room {
   /** Only the game's. */
   reset(p: Player) {
     if (!this.runs(p) || this.phase !== 'setup') return;
-    Object.assign(this.settings, defaultsOf(this.game!.info.settings));
+    this.setup.reset(this.game!.info);
     this.dirty = true;
   }
 
+  ready(p: Player, revision: number, on: boolean) {
+    if (this.phase !== 'setup' || !this.host || p.id === this.host || this.playlist) return;
+    if (this.setup.answer(p, revision, on)) this.dirty = true;
+  }
   start(p: Player) {
     if (!this.runs(p) || (this.phase !== 'setup' && this.phase !== 'ended')) return;
     this.begin();
@@ -407,6 +405,7 @@ export class Room {
     if (this.population < this.game!.info.players[0]) return;
     this.seated = new Set();
     this.former.clear();
+    this.setup.clear();
     this.seats = seats;
     // With more people than seats, whoever sat out most recently comes first, so that everyone gets a turn. Those away
     // keep a seat too while there is one, as they always have; those here come first.
@@ -484,6 +483,7 @@ export class Room {
     if (this.playlist) return false;
     const q = this.players.find(q => q.id === id && q.connected);
     if (!q) return false;
+    this.setup.leave(q.id);
     this.host = q.id;
     // Made host, and the host is always let into the call.
     if (q.asking) this.enter(q);
@@ -696,7 +696,7 @@ export class Room {
   /** To the next Quick Play match. */
   private countDown({ settings }: ReturnType<Playlist['next']>) {
     if (--this.countdown <= 0) {
-      this.saved.set(this.game!.info.id, settings);
+      this.setup.saved.set(this.game!.info.id, settings);
       this.next = undefined;
       this.begin();
     } else if (this.countdown % (1 / TICK) === 0) this.dirty = true;
@@ -780,6 +780,7 @@ export class Room {
       phase: this.phase,
       game: this.game?.info.id ?? '',
       settings: this.settings,
+      ...(this.phase === 'setup' && this.host && !this.playlist && { ready: this.setup.view(this.host) }),
       roomSettings: this.roomSettings,
       ...(this.lobbyMessage && { lobbyMessage: this.lobbyMessage }),
       host: this.host,

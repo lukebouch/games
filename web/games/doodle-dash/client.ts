@@ -27,6 +27,7 @@ class Doodle implements Screen<View, Own> {
   private readonly cards: Cards;
   private readonly chat: Chat;
   private last: View | null = null;
+  private supportsRedo = false;
   private phase: Phase | '' = '';
   /** How often you have been told you were close, and the last second that ticked. */
   private closes = 0;
@@ -40,6 +41,7 @@ class Doodle implements Screen<View, Own> {
     this.board = new Board({ mayDraw, send, filled: () => this.click(), signal });
     this.brush = new Brush(this.board.canvas, mayDraw, {
       undo: () => this.edit('undo'),
+      redo: () => this.edit('redo'),
       clear: () => this.edit('clear'),
     });
     this.board.brush = this.brush;
@@ -74,20 +76,19 @@ class Doodle implements Screen<View, Own> {
   private click() {
     this.play(sounds.click);
   }
-  private edit(a: 'undo' | 'clear') {
-    if (!this.mayDraw) return;
+  private edit(a: 'undo' | 'redo' | 'clear') {
+    if (!this.mayDraw || (a === 'redo' && !this.supportsRedo)) return;
+    this.board.finish();
     this.ctx.send({ a });
     this.click();
   }
   private key(e: KeyboardEvent) {
-    if (document.activeElement === this.chat.input || !this.mayDraw) return;
+    if (document.activeElement === this.chat.input || !this.mayDraw || e.defaultPrevented || e.altKey) return;
     const k = e.key.toLowerCase();
-    if (e.metaKey || e.ctrlKey) {
-      if (k !== 'z') return;
+    if (k === 'z' || k === 'y') {
       e.preventDefault();
-      this.edit('undo');
-    } else if (e.altKey) return;
-    else if (k === 'z') this.edit('undo');
+      this.edit(k === 'y' || e.shiftKey ? 'redo' : 'undo');
+    } else if (e.metaKey || e.ctrlKey) return;
     else if (k === 'c') this.edit('clear');
     else this.brush.key(k);
   }
@@ -110,6 +111,8 @@ class Doodle implements Screen<View, Own> {
     ctx.broadcast?.(coverageOf(v, id => this.nameOf(id)));
     this.header.show(seen);
     show(brush.root, this.mayDraw);
+    this.supportsRedo = !!own.history;
+    if (this.mayDraw) brush.edits(own.history, v.draw.length > 0);
     if (this.phase !== v.phase) {
       this.phase = v.phase;
       if (!this.mayDraw) board.drop();

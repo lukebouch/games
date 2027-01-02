@@ -101,7 +101,7 @@ export const tutorial = (s: G.Settings): Tutorial => ({
   controls: [
     [
       'Drawing',
-      'Drag on the canvas to draw · [B] brush · [E] eraser · [G] fill bucket · [Z] undo · [C] clear · [1]-[4] brush sizes',
+      'Drag on the canvas to draw · [B] brush · [E] eraser · [G] fill bucket · [Z] undo · [Y] redo · [C] clear · [1]-[4] brush sizes',
     ],
     ['Guessing', 'Type your guess in the chat box and press [Enter]'],
     ['Touch', 'Draw with your finger and tap the palette or tools below'],

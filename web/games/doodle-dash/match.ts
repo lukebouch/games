@@ -312,7 +312,7 @@ export class DoodleDashMatch implements GameMatch<G.View, G.Own, G.Input> {
         if (this.phase.is('play') && id === this.drawer) this.drawAs(i);
     }
   }
-  private drawAs(i: Extract<G.Input, { a: 'draw' | 'fill' | 'undo' | 'clear' }>) {
+  private drawAs(i: Extract<G.Input, { a: 'draw' | 'fill' | 'undo' | 'redo' | 'clear' }>) {
     if (i.a === 'draw') this.drawing.draw(i.id, i);
     else if (i.a === 'fill') this.drawing.fill(i.c, i.x, i.y);
     else this.drawing[i.a]();
@@ -452,6 +452,7 @@ export class DoodleDashMatch implements GameMatch<G.View, G.Own, G.Input> {
     const isDrawer = id === this.drawer;
     return {
       ack: seat.ack,
+      history: isDrawer && this.phase.is('play') ? this.drawing.history : undefined,
       word: (isDrawer && this.phase.is('play')) || this.phase.is('reveal') ? this.word : null,
       choices: isDrawer && this.phase.is('choose') ? [...this.choices] : null,
       close: seat.close,

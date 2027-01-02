@@ -161,6 +161,8 @@ export type View = {
 
 /** Per-player secret state. Spectators get null word/choices. */
 export type Own = {
+  /** Only while drawing. Omitted by servers without redo. */
+  history?: { undo: boolean; redo: boolean };
   ack: number;
   word: string | null;
   choices: string[] | null;

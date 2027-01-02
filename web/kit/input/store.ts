@@ -4,6 +4,10 @@
 export function preference<T>(key: string, fallback: T, check: (stored: unknown) => T | undefined) {
   let kept: T | undefined; // for private windows, where nothing can be stored
   return {
+    /** A write was kept for this page only because the device did not let us store it. */
+    get temporary() {
+      return kept !== undefined;
+    },
     get(): T {
       if (kept !== undefined) return kept;
       try {

@@ -1,0 +1,98 @@
+.preset-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.75rem;
+}
+#rules .preset-head h2 {
+  margin: 0;
+}
+#presets {
+  font-size: 0.92rem;
+  padding: 0.5em 0.8em;
+}
+#presets[aria-expanded='true'] {
+  color: var(--card);
+  background: var(--card-ink);
+}
+#preset-panel {
+  color: var(--card-ink);
+  padding: 0.9rem;
+  margin-bottom: 1rem;
+  border-radius: 0.7rem;
+  background: var(--soft);
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+#preset-panel form {
+  margin: 0.5rem 0;
+  display: flex;
+  gap: 0.5rem;
+}
+#preset-panel input {
+  flex: 1;
+  min-width: 0;
+  width: 0;
+  font-size: 1rem;
+  padding: 0.38rem 0.64rem;
+  color: var(--card-ink);
+  border: 1px solid var(--sub);
+  background: var(--card);
+  border-radius: 0.42rem;
+}
+#preset-panel input::placeholder {
+  color: var(--sub);
+  opacity: 1;
+}
+#preset-panel button {
+  min-height: 2.5rem;
+  padding: 0.38rem 0.7rem;
+  font-size: 0.92rem;
+}
+#preset-panel button:disabled {
+  opacity: 0.65;
+}
+#preset-panel [role='status'],
+.preset small {
+  font-size: 0.88rem;
+}
+.preset {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin-top: 0.7rem;
+  border-radius: 0.5rem;
+  background: var(--card);
+  padding: 0.7rem;
+}
+.preset > div {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+.preset strong,
+.preset small {
+  display: block;
+  margin-top: 0.15rem;
+}
+.preset .use {
+  background: var(--card-ink);
+  color: var(--card);
+}
+@media (max-width: 500px) {
+  #preset-panel {
+    padding: 0.65rem;
+  }
+  #preset-panel button,
+  #presets {
+    min-height: 44px;
+  }
+  .preset > div {
+    flex-basis: 100%;
+  }
+  .preset .use {
+    flex: 1;
+  }
+}

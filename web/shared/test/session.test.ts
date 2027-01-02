@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { blocked, canHandOver, heirs, moved, range, runs, sitting } from '../client/facts.ts';
 import { PROTOCOL, SPECTATOR, type ServerMsg } from '../protocol.ts';
-import { inRoom, page, person, room } from './sessions.ts';
+import { LIMITS } from '../server/limits.ts';
+import { inRoom, page, person, room, type Fake } from './sessions.ts';
 
 test('a room they start begins with the room settings they picked before, and one they join keeps its own', () => {
   for (const created of [true, false]) {
@@ -311,12 +312,56 @@ test('it is tried for as long as the server may have the room, about 85 seconds,
   assert.deepEqual([waits[0], ...new Set(waits.slice(1, 15)), ...new Set(waits.slice(15))], [0, 1, 2]);
   const seconds = waits.reduce((a, b) => a + b);
   assert.ok(seconds >= 80 && seconds <= 90, `${seconds} s`);
-  // The server takes 60 connections a minute from one house (connectsPerMin).
-  let at = 0;
-  assert.ok(waits.filter(w => (at += w) < 60).length <= 40);
   const n = p.socks.length;
   p.wait();
   assert.equal(p.socks.length, n);
+});
+/** How long it waits after each try that reaches the server and then ends like that, for as long as it tries. */
+function reaching(end: (f: Fake) => void) {
+  const p = inRoom();
+  p.sock().dies();
+  const waits: number[] = [];
+  for (let ms = 0; p.s.joined && ms <= 10_000; ms += 500) {
+    const n = p.socks.length;
+    p.wait(ms);
+    if (p.socks.length === n) continue;
+    waits.push(ms / 1000);
+    p.sock().opens();
+    end(p.sock());
+    ms = -500;
+  }
+  return { p, waits };
+}
+const BUSY = 'Too many connections from your network. Try again in a minute.';
+test('tries that reach the server and fail, or that it is too busy for, get further apart, so 5 people fit in one house', () => {
+  for (const end of [(f: Fake) => f.dies(), (f: Fake) => f.hears({ t: 'error', text: BUSY, later: true })]) {
+    const { p, waits } = reaching(end);
+    assert.deepEqual([...waits.slice(0, 5), ...new Set(waits.slice(5))], [0, 1, 2, 4, 8, 8]);
+    let at = 0;
+    const each = waits.filter(w => (at += w) < 60).length;
+    assert.ok((each + 1) * 5 <= LIMITS.connectsPerMin, `${each} each, and the one they had`);
+    assert.ok(at >= 80 && at <= 95, `${at} s`);
+    assert.deepEqual([p.s.joined, p.s.error], [false, 'Lost the connection.']);
+  }
+});
+test('turned away as the server is too busy, they get back in by themselves once it is not', () => {
+  const p = inRoom();
+  p.sock().dies();
+  p.wait(0);
+  p.sock().opens();
+  p.sock().hears({ t: 'error', text: BUSY, later: true });
+  p.sock().dies(1013);
+  assert.deepEqual([p.s.joined, p.s.error, p.s.notice, p.sock().closed], [true, '', 'Reconnecting…', true]);
+  p.wait(1000);
+  p.sock().opens();
+  p.sock().hears({ t: 'joined', protocol: PROTOCOL, id: 1, code: 'ABC', token: 'key', created: false });
+  assert.deepEqual([p.s.joined, p.s.connected, p.socks.length], [true, true, 3]);
+  // Someone who isn't in a room yet is told.
+  const q = page();
+  q.s.enter({ code: 'ABC', spectating: false, name: 'Ann' });
+  q.sock().opens();
+  q.sock().hears({ t: 'error', text: BUSY, later: true });
+  assert.deepEqual([q.s.joined, q.s.error], [false, BUSY]);
 });
 test('a room that has closed or filled up meanwhile ends it at once', () => {
   for (const text of ['That room has closed.', 'That room is full.']) {

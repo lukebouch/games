@@ -354,7 +354,8 @@ export type ServerMsg =
   // Not let into the call: the host said no, or they asked again too soon. They can ask again in `wait` seconds.
   | { t: 'nocall'; refused: boolean; wait: number }
   | { t: 'signal'; from: number; call: number; data: string } // passed on from another browser in the call
-  | { t: 'error'; text: string; protocol?: number; build?: string };
+  // `later` is that it is only too busy for now, and someone on their way back into a room can keep trying.
+  | { t: 'error'; text: string; later?: boolean; protocol?: number; build?: string };
 /** `wait` is that they tried too many wrong codes to be told yet. */
 export type Unlocked = 'open' | 'wrong' | 'wait';
 /** A login to the server that passes sound on between browsers that can't reach each other (shared/server/relay.ts). */

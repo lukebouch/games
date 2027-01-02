@@ -1,6 +1,6 @@
 import type { IncomingMessage, Server } from 'node:http';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { MAX_SIGNAL, SMALL } from '../protocol.ts';
+import { MAX_SIGNAL, SMALL, type ServerMsg } from '../protocol.ts';
 import { signedInAs } from './adminLogin.ts';
 import { Connection } from './connection.ts';
 import type { Directory } from './directory.ts';
@@ -102,7 +102,7 @@ export class Connections {
   private refuse(ws: WebSocket, ip: string, text: string) {
     this.log('warn', 'refused', { why: text, who: who(ip) });
     ws.on('error', () => ws.terminate());
-    ws.send(JSON.stringify({ t: 'error', text }));
+    ws.send(JSON.stringify({ t: 'error', text, later: true } satisfies ServerMsg));
     ws.close(1013);
     setTimeout(() => ws.terminate(), 2000);
   }

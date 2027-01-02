@@ -12,6 +12,12 @@ test('Putter Cove keeps a canceled pull private and the scorecard agrees after t
   const play = bob.page.locator('.pc-foot');
   await expect(play).toBeVisible({ timeout: 20000 });
   await expect(play).toContainText('Shot 1');
+  const sheet = bob.page.getByRole('dialog', { name: 'Scorecard' });
+  await bob.page.getByRole('button', { name: /Scorecard/ }).tap();
+  await expect(sheet.getByRole('row', { name: /Par/ })).toBeVisible();
+  await expect(sheet).toContainText('Welcome Pier');
+  await sheet.getByRole('button', { name: 'Done' }).tap();
+  expect(bob.inputs).toHaveLength(0);
   await ann.page.mouse.move(460, 350);
   await ann.page.mouse.down();
   await ann.page.mouse.move(345, 380, { steps: 4 });
@@ -44,4 +50,15 @@ test('Putter Cove keeps a canceled pull private and the scorecard agrees after t
   await expect(play).toBeVisible();
   await expect(play).toContainText('Shot 1');
   expect(bob.last!.view.hole).toBe(1);
+  await ann.page.keyboard.press('KeyC');
+  const book = ann.page.getByRole('dialog', { name: 'Scorecard' });
+  await expect(book).toContainText('Through hole 1');
+  await expect(book.getByRole('row', { name: /Ann/ }).locator('td').last()).toHaveText('−1');
+  await expect(book.getByRole('row', { name: /Bob/ }).locator('td').last()).toHaveText('E');
+  await ann.page.keyboard.press('Escape');
+  await expect(book).not.toBeVisible();
+  await bob.page.locator('.pc-sign').tap();
+  await expect(sheet.getByRole('button', { name: 'Done' })).toBeInViewport();
+  await sheet.getByRole('button', { name: 'Done' }).tap();
+  expect(bob.inputs).toHaveLength(2);
 });

@@ -9,13 +9,14 @@ import { HOLES, LIMIT, type Point } from './course.ts';
 import { aimAt, resting, type Shot } from './roll.ts';
 
 type Drag = Point & { id: number; pulled: boolean };
-export function club(ctx: Context<Settings, Input>, cv: HTMLCanvasElement) {
+export function club(ctx: Context<Settings, Input>, cv: HTMLCanvasElement, open: () => void) {
   const { signal } = ctx;
   const keys = actions(ctx, {
     aim: stick(),
     hit: button({ keys: ['Space', 'Enter', 'NumpadEnter'], pad: ['A'] }),
     fine: button({ keys: ['ShiftLeft', 'ShiftRight'], pad: ['LB'] }),
     flag: button({ keys: ['KeyF'], pad: ['Y'] }),
+    card: button({ keys: ['KeyC'], pad: ['X'] }),
   });
   let v: View | undefined;
   let me: Player | undefined;
@@ -121,7 +122,8 @@ export function club(ctx: Context<Settings, Input>, cv: HTMLCanvasElement) {
     },
     tick() {
       if (ctx.spectating) return;
-      const { aim, hit, flag, fine } = keys.read();
+      const { aim, hit, flag, fine, card } = keys.read();
+      if (card.hit && v && v.phase !== 'over') return open();
       if (!ready() || drag) return;
       if (flag.hit) reset();
       if (aim.x || aim.y)

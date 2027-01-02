@@ -7,11 +7,20 @@ import { el, keyed, show, text } from '../../kit/ui/dom.ts';
 import { ranked } from '../../kit/match/standings.ts';
 import { COLORS } from '../../shared/protocol.ts';
 
-export function panels(ctx: Context<Settings, Input>) {
+export function panels(ctx: Context<Settings, Input>, open: () => void) {
   const round = el('b'),
     place = el('strong'),
     par = el('span');
-  const sign = el('div', 'pc-sign', round, place, par);
+  const sign = el(ctx.broadcast ? 'div' : 'button', 'pc-sign', round, place, par);
+  if (!ctx.broadcast) {
+    sign.append(el('i', '', 'Card'));
+    sign.title = 'Scorecard · C or X on a controller';
+    sign.setAttribute('aria-haspopup', 'dialog');
+    sign.onclick = () => {
+      sign.blur();
+      open();
+    };
+  }
   const turn = el('b'),
     bar = el('i'),
     power = el('span');
@@ -51,6 +60,9 @@ export function panels(ctx: Context<Settings, Input>) {
       text(round, `${v.hole + 1} / ${ctx.settings.holes}`);
       text(place, h.name);
       text(par, 'Par ' + h.par);
+      update('name', v.hole, () => {
+        if (!ctx.broadcast) sign.ariaLabel = 'Scorecard · ' + h.name + ', par ' + h.par;
+      });
       show(countdown, v.phase === 'ready');
       if (v.phase === 'ready') text(countdown, String(Math.ceil(v.left)));
       show(card, v.phase === 'card');

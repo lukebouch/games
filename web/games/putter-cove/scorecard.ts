@@ -1,0 +1,96 @@
+import { HOLES, MISS } from './course.ts';
+import { nameOf } from './names.ts';
+import { relative } from './score.ts';
+import type { Input, Settings, View } from './rules.ts';
+import type { Context } from '../../kit/game.ts';
+import { ranked } from '../../kit/match/standings.ts';
+import { el, keyed, text } from '../../kit/ui/dom.ts';
+import { COLORS } from '../../shared/protocol.ts';
+import './scorecard.css';
+
+/** A scorecard for the whole round, available while playing and once the results come up. */
+export function scorecard(ctx: Context<Settings, Input>) {
+  const holes = HOLES.slice(0, ctx.settings.holes);
+  const live = el('div', 'pc-now');
+  const title = el('h2', '', 'Scorecard');
+  title.id = 'pc-title';
+  const close = el('button', 'go', 'Done');
+  const bar = el('header', '', el('div', '', title, live), close);
+  const top = el('tr', '', el('th', '', 'Hole'));
+  const pars = el('tr', '', el('th', '', 'Par'));
+  for (const [i, h] of holes.entries()) {
+    const th = el('th', '', String(i + 1));
+    th.title = h.name;
+    th.setAttribute('aria-label', i + 1 + ' · ' + h.name);
+    top.append(th);
+    pars.append(el('td', '', String(h.par)));
+  }
+  top.append(el('th', '', 'All'), el('th', '', '±'));
+  pars.append(el('td', '', String(holes.reduce((sum, h) => sum + h.par, 0))), el('td', '', ''));
+  const rows = el('tbody');
+  const table = el('table', '', el('thead', '', top, pars), rows);
+  const note = el('p');
+  const key = el('p', '', 'E means even par. A miss counts as seven.');
+  const book = el('dialog', 'pc-book', bar, table, el('footer', '', note, key));
+  book.setAttribute('aria-labelledby', title.id);
+  close.onclick = () => book.close();
+  ctx.signal.addEventListener('abort', () => book.remove());
+  let latest: View | undefined;
+  const update = keyed();
+
+  function draw(v: View) {
+    const through = v.players[0]?.card.length ?? 0;
+    const complete = through === holes.length;
+    const hole = HOLES[v.hole].name;
+    text(live, complete ? 'Final scores' : v.phase === 'play' ? hole + ' · ' + Math.ceil(v.left) + 's' : hole);
+    text(
+      note,
+      complete ? 'All ' + through + ' holes' : through ? 'Through hole ' + through : 'Waiting for the first hole.',
+    );
+    update(
+      'scores',
+      v.players.map(p => [p.id, p.card]),
+      () => {
+        const order = ranked(v.players, p => -p.score);
+        rows.replaceChildren(
+          ...order.map(p => {
+            const name = el('th', '', nameOf(ctx, p.id));
+            name.scope = 'row';
+            name.title = name.textContent!;
+            name.style.borderColor = COLORS[p.color];
+            const scores = holes.map((h, i) => {
+              const n = p.card[i];
+              const cls = n === MISS ? 'miss' : n < h.par ? 'under' : '';
+              return el('td', cls, String(n ?? '·'));
+            });
+            const total = el('td', '', through ? String(p.score) : '–');
+            return el(
+              'tr',
+              through && p.score === order[0].score ? 'lead' : '',
+              name,
+              ...scores,
+              total,
+              el('td', '', relative(p)),
+            );
+          }),
+        );
+      },
+    );
+  }
+  function open() {
+    if (!latest || book.open || ctx.signal.aborted) return;
+    draw(latest);
+    ctx.stage.append(book);
+    book.showModal();
+  }
+  return {
+    open,
+    view(v: View) {
+      latest = v;
+      if (book.open) draw(v);
+    },
+    get resultAction() {
+      if (latest?.players[0]?.card.length) return { label: 'Scorecard', open };
+    },
+  };
+}

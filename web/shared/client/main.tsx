@@ -243,7 +243,7 @@ function draw() {
   if (!onTv()) drawCheck(s);
   if (s.isTv && !s.code) put('pair', <Pair s={s} />);
   // Back from a reconnect, what was there stays until the first word of the room.
-  if (s.joined && !s.waiting && !room) return;
+  if (s.joined && s.code && !s.waiting && !room) return;
   document.title = pageName(s);
   drawOptions(s, voice);
   drawAsks(s);
@@ -254,7 +254,7 @@ function draw() {
   drawHeirs(s);
   put('update', <Update s={s} build={pendingBuild || s.build} />);
   drawDeploy();
-  if (!room) return;
+  if (!room) return put('party', null);
   if (!s.quick) {
     const g = gameOf(room.game);
     put('party', <Party s={s} v={voice} room={room} />);

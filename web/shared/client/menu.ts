@@ -17,6 +17,8 @@ const SPOTS = [
   '#mic',
   '#hangup',
   '#openoptions',
+  '#roomfold',
+  '#scan',
   '#shelf button',
   '#setup button',
   '#setup select',
@@ -26,7 +28,7 @@ const SPOTS = [
 ].join(', ');
 const RETRY = '#stage :is(.loading, [data-loading]) button';
 /** Never the first to be on, as they aren't what somebody came for. */
-const ASIDE = ['asks', 'handover', 'reload', 'openoptions', 'call', 'mic', 'hangup'];
+const ASIDE = ['asks', 'handover', 'reload', 'openoptions', 'call', 'mic', 'hangup', 'roomfold', 'scan'];
 
 const read = padReader({ dialogs: true });
 const stepped = stepping();

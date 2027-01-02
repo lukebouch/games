@@ -2,8 +2,8 @@
 // each keeps clear of what is there already, and it is also the order they are asked in whenever only one can answer.
 import type { World } from '../../engine/world.ts';
 import { arms } from './arms/arms.ts';
-import { balloons } from './balloons/balloons.ts';
-import { surveyInSteps } from './balloons/place.ts';
+import { balloons, clearing } from './balloons/balloons.ts';
+import { anywhere, surveyInSteps } from './balloons/place.ts';
 import { ROOM as BAND_ROOM } from './band/places.ts';
 import { band } from './band/server.ts';
 import { chests } from './chests/chests.ts';
@@ -193,19 +193,19 @@ export function* openIsland(host: Host, setting: Setting): Generator<void, Opene
   ];
   yield;
   // The small animals that take to people find room among everything else, and are the last that G is for.
-  parts.push(
-    yield* pals(
-      host,
-      [
-        ...taken,
-        ...instruments,
-        ...clothes.sites,
-        ...herd.all.map(({ at }) => keepOff(at, 2.5)),
-        ...buried.caches.map(({ view }) => keepOff(view.cross, 1.5)),
-        ...buried.clues.map(c => keepOff(c, 1)),
-      ],
-      wild.herds,
-    ),
-  );
+  const full = [
+    ...taken,
+    ...instruments,
+    ...clothes.sites,
+    ...herd.all.map(({ at }) => keepOff(at, 2.5)),
+    ...buried.caches.map(({ view }) => keepOff(view.cross, 1.5)),
+    ...buried.clues.map(c => keepOff(c, 1)),
+  ];
+  parts.push(yield* pals(host, full, wild.herds));
+  yield;
+  // The one flying carpet of the match lies out in the open, anywhere that can be walked to.
+  const isClear = clearing(host.world, full);
+  const lies = anywhere(host.world, host.rnd, (x, z) => isClear(x, z, 2.5));
+  if (lies) craft.unroll(lies);
   return { parts, guests, dressed, clothes, soak, help };
 }

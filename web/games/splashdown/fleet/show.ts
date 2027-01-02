@@ -9,7 +9,7 @@ import { type Craft } from './drive.ts';
 import { Figures } from './figures.ts';
 import { mark } from './marks.ts';
 import { prompt } from './prompts.ts';
-import { colourOf, handsOn } from './models.ts';
+import { colourOf, handsOn, legsOn } from './models.ts';
 import { Ships, type Ship } from './ships.ts';
 import { seatAt, type Pose } from './solid.ts';
 import { stopped } from './told.ts';
@@ -76,10 +76,11 @@ export const showFleet: Show = stage => {
       const [ship, n] = own;
       const { yaw, pitch, roll } = ship;
       const hands = n ? null : handsOn(ship.kind, ship.steer);
-      if (hands) return { yaw, pitch, roll, sit: true, hands };
+      const legs = legsOn(ship.kind);
+      if (hands) return { yaw, pitch, roll, sit: true, hands, legs };
       // A passenger turns in their seat toward what they aim at.
       const look = id === myId ? field.cam.rotation.y : (stage.view()?.players.find(p => p.id === id)?.p?.[3] ?? yaw);
-      return { yaw: yaw + clamp(angle(look - yaw), -TURNS, TURNS), pitch, roll, sit: true };
+      return { yaw: yaw + clamp(angle(look - yaw), -TURNS, TURNS), pitch, roll, sit: true, legs };
     },
     air() {
       const ship = driven();

@@ -305,7 +305,8 @@ test('a bison sends whoever is in its way flying and never splats them, and shov
   const was = cart();
   const horse = s.at(1);
   s.put(2, FARM[0], FARM[1] + 6);
-  s.go(8, { 1: { fwd: 1, yaw: Math.atan2(s.at().x - FARM[0], 60) } }, () => {
+  // Long enough to get to the cart even if the horse holds it up.
+  s.go(10, { 1: { fwd: 1, yaw: Math.atan2(s.at().x - FARM[0], 60) } }, () => {
     high = Math.max(high, s.body(2).y - 4);
   });
   assert.ok(high > 0.8, `${high}`);

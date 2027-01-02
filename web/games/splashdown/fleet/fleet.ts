@@ -6,7 +6,7 @@ import { fixed } from '../../../shared/delta.ts';
 import type { World } from '../../../engine/world.ts';
 import type { Player } from '../fight/players.ts';
 import * as K from '../fight/messages.ts';
-import { jumper, type Host, type Part } from '../parts.ts';
+import { jumper, type Host, type Part, type Spot } from '../parts.ts';
 import { nowOf } from '../tempest/sway.ts';
 import { chauffeur } from './chauffeur.ts';
 import { CRAFT, HORN, type Drive } from './drive.ts';
@@ -28,7 +28,9 @@ export const craftOf = new WeakMap<
 /** Whatever else stands or goes about in a world that people and craft bump into, told as Jumper.near has it. */
 export const bulky = new WeakMap<World, () => readonly number[]>();
 
-export const fleet = (host: Host): Part => {
+/** And the match's one flying carpet, which lies somewhere else every time: put out, and taken away again. */
+type Carpet = { unroll(at: Spot): void; rollUp(): void };
+export const fleet = (host: Host): Part & Carpet => {
   const w = host.world;
   const vehicles = new Vehicles(host);
   const { all } = vehicles;
@@ -71,6 +73,10 @@ export const fleet = (host: Host): Part => {
   });
   return {
     is: 'craft',
+    unroll: at => vehicles.add('carpet', at, host.rnd() * Math.PI * 2),
+    rollUp() {
+      if (all.at(-1)?.at.kind === 'carpet') vehicles.drop();
+    },
     press: p => seats.press(p),
     reach: p => seats.reach(p),
     floored(p) {

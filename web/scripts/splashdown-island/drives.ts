@@ -27,7 +27,15 @@ export function setOff(w: World, m: Mark, secs = 3) {
   };
 }
 /** How far each should get in that time, with something to spare. */
-export const FAR: Record<Craft, number> = { buggy: 14, cart: 12, jetski: 14, speedboat: 12, sub: 7, pedalo: 4 };
+export const FAR: Record<Craft, number> = {
+  buggy: 14,
+  cart: 12,
+  jetski: 14,
+  speedboat: 12,
+  sub: 7,
+  pedalo: 4,
+  carpet: 14,
+};
 
 /**
  * Drives along a line of points as anybody would, slowing for the bends. Says where it was when it had got no further

@@ -183,6 +183,27 @@ export const SPEC: Record<Craft, Spec> = {
       [-0.95, 0.35, -1.45, 0.95, 1.25, 0.55],
     ],
   },
+  // Its cloth hangs a little over the ground even at rest, and they sit on that with their legs folded.
+  carpet: {
+    name: 'flying carpet',
+    seats: [
+      [0, -0.02, -0.75],
+      [-0.42, -0.02, 0.35],
+      [0.42, -0.02, 0.35],
+    ],
+    wide: 0.9,
+    long: 1.55,
+    low: 0.2,
+    high: 1.6,
+    posts: [0.85, 0, -0.85],
+    post: 0.7,
+    top: 13,
+    back: 4,
+    go: 9,
+    boost: 1,
+    mass: 0.6,
+    body: [[-0.9, 0.28, -1.55, 0.9, 0.42, 1.55]],
+  },
 };
 /** How high whatever is stuck looks for room, over the sea, in metres. */
 export const CEILING = 95;

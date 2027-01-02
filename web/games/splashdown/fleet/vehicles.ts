@@ -2,7 +2,7 @@
 import type { Player } from '../fight/players.ts';
 import * as K from '../fight/messages.ts';
 import type { World } from '../../../engine/world.ts';
-import { jumper, type Host } from '../parts.ts';
+import { jumper, type Host, type Spot } from '../parts.ts';
 import { SPEC } from './craft.ts';
 import { CRAFT, parked, type Craft, type Drive } from './drive.ts';
 import { EACH_NEAR, clear, room, waterAt, type Pose } from './solid.ts';
@@ -61,11 +61,14 @@ class Squares {
   place(v: Vehicle) {
     const to = this.row(v.at.z) * this.wide + this.column(v.at.x);
     if (to === v.square) return;
-    const old = this.lists[v.square];
-    const i = old ? old.indexOf(v) : -1;
-    if (i >= 0) old!.splice(i, 1);
+    this.remove(v);
     v.square = to;
     (this.lists[to] ??= []).push(v);
+  }
+  remove(v: Vehicle) {
+    const list = this.lists[v.square];
+    const i = list ? list.indexOf(v) : -1;
+    if (i >= 0) list!.splice(i, 1);
   }
   /** Puts into `found` whatever may be within `far` metres, and more. */
   near(x: number, z: number, far: number, found: Vehicle[]) {
@@ -95,27 +98,37 @@ export class Vehicles {
     const w = host.world;
     this.squares = new Squares(w);
     for (const m of w.marks ?? []) {
-      if (m.kind !== 'craft' || !(CRAFT as readonly string[]).includes(m.is ?? '')) continue;
-      const kind = m.is as Craft;
-      const moored = kind === 'sub' && (waterAt(w, m.x, m.z)?.y ?? m.y) - m.y > 2;
-      const v: Vehicle = {
-        at: parked(this.all.length, kind, m.x, m.y, m.z, m.yaw),
-        hinders: new Hindrance(),
-        seats: SPEC[kind].seats.map(() => 0),
-        awake: !moored,
-        still: 0,
-        trail: [],
-        vx: 0,
-        vz: 0,
-        toot: 0,
-        stood: 0,
-        empty: 0,
-        moored,
-        square: -1,
-      };
-      this.all.push(v);
-      this.squares.place(v);
+      if (m.kind === 'craft' && (CRAFT as readonly string[]).includes(m.is ?? '')) this.add(m.is as Craft, m, m.yaw);
     }
+  }
+
+  /** Puts out one more, before the match begins. */
+  add(kind: Craft, { x, y, z }: Spot, yaw: number) {
+    const moored = kind === 'sub' && (waterAt(this.host.world, x, z)?.y ?? y) - y > 2;
+    const v: Vehicle = {
+      at: parked(this.all.length, kind, x, y, z, yaw),
+      hinders: new Hindrance(),
+      seats: SPEC[kind].seats.map(() => 0),
+      awake: !moored,
+      still: 0,
+      trail: [],
+      vx: 0,
+      vz: 0,
+      toot: 0,
+      stood: 0,
+      empty: 0,
+      moored,
+      square: -1,
+    };
+    this.all.push(v);
+    this.squares.place(v);
+    this.changed = true;
+  }
+  /** Takes away the last that was put out. */
+  drop() {
+    const v = this.all.pop();
+    if (v) this.squares.remove(v);
+    this.changed = true;
   }
 
   /** Has it go by itself again, if it was left alone. */
@@ -145,7 +158,9 @@ export class Vehicles {
   /** Whether one would have room at `x`, `z` as it is now. */
   fits(q: Drive, x: number, z: number): boolean {
     const w = this.host.world;
-    return q.kind === 'sub' ? clear(w, q.kind, x, q.y, z, q.yaw) : room(w, q.kind, x, q.y, z, q.yaw, Math.sin(q.pitch));
+    return q.kind === 'sub' || q.kind === 'carpet'
+      ? clear(w, q.kind, x, q.y, z, q.yaw)
+      : room(w, q.kind, x, q.y, z, q.yaw, Math.sin(q.pitch));
   }
 
   /** Notes where one has got to, for `near`. */

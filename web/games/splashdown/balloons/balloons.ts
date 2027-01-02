@@ -32,7 +32,7 @@ export const balloonsOf = new WeakMap<
 type Place = { x: number; z: number };
 
 /** Whether anything of a match's own is too near a place that needs so much room round it. */
-function clearing(w: World, there: readonly (Place & { room: number })[]) {
+export function clearing(w: World, there: readonly (Place & { room: number })[]) {
   const taken = [
     ...there,
     ...(w.posts ?? []).map(({ x, z, r }) => ({ x, z, room: r })),

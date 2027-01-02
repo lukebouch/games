@@ -116,7 +116,7 @@ export const INFO: GameInfo = {
     'once you are soaked through you are out. A raincoat takes the first of it. You land with a Squirter and little',
     'water, so look for more: carry up to three water guns, fill them by standing in any water or from a jug anywhere',
     'else, and find golden guns, climbing boots, a jetpack or a grappling hook. Take a boat, a buggy, a zip line or a submarine',
-    'to get about, dive to sunken ruins, open treasure chests, go fishing, and mind the bears. No two days there are',
+    'to get about, dive to sunken ruins, open treasure chests, look for the one flying carpet, go fishing, and mind the bears. No two days there are',
     'the same: the weather, the season, the visitors and what lies where all change, and once in a while a great wave',
     'comes in. The ring closes in stages, so keep inside the next one. One life each, with friends on one side against',
     'robots, split in two, or every man standing: everyone alone, and the last one in wins. In Infection,',

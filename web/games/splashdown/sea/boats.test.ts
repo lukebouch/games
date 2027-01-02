@@ -74,7 +74,7 @@ function setup(is: Craft) {
 
 test('a swimmer climbs into every boat with G, and out again into the water, where they swim at the surface', () => {
   for (const is of CRAFT) {
-    if (is === 'buggy' || is === 'cart') continue;
+    if (is === 'buggy' || is === 'cart' || is === 'carpet') continue;
     const { m, b, go, tap, seats } = setup(is);
     go(1);
     assert.ok(b().swim && !b().swim!.under, is);

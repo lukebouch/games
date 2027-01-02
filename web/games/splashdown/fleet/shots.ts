@@ -4,7 +4,7 @@ import { COLORS } from '../../../shared/protocol.ts';
 import { POSE, fighter } from '../screen/models.ts';
 import { SPEC } from './craft.ts';
 import { BOOST, CRAFT, type Craft } from './drive.ts';
-import { craft, handsOn, type Look } from './models.ts';
+import { craft, handsOn, legsOn, type Look } from './models.ts';
 import { seatAt } from './solid.ts';
 
 const LOOK: Look = {
@@ -33,6 +33,7 @@ function full(b: Boxes, kind: Craft, x: number, z: number, yaw: number, l: Parti
       c: COLORS[(i * 3 + 1) % COLORS.length],
       team: -1,
       sit: true,
+      legs: legsOn(kind),
       ...(hands ? { hands } : {}),
     });
   });
@@ -42,7 +43,7 @@ const pair = (kind: Craft, far: number, up: number, fov = 40) => ({
   to: [0, 0.9, 0] as [number, number, number],
   fov,
   size: 14,
-  ground: kind === 'cart' || kind === 'buggy' ? 0 : -1.4,
+  ground: kind === 'cart' || kind === 'buggy' || kind === 'carpet' ? 0 : -1.4,
   draw: (b: Boxes) => {
     const w = kind === 'speedboat' || kind === 'sub' ? 2.6 : 2;
     full(b, kind, w, 0, 0.5);
@@ -60,7 +61,7 @@ export const FLEET = {
     fov: 40,
     size: 20,
     ground: -0.6,
-    draw: (b: Boxes) => CRAFT.forEach((k, i) => full(b, k, (i - 2.5) * 4.4, 0, 0.7, { far: 1 })),
+    draw: (b: Boxes) => CRAFT.forEach((k, i) => full(b, k, (i - 3) * 4.4, 0, 0.7, { far: 1 })),
   },
 };
 /** How many boxes each is made of, near to and far away. */

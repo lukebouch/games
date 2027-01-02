@@ -1,9 +1,9 @@
 // Where in each of the fleet a small animal goes: in the bow of a boat with its ears back, on the back of a cart
-// looking where they have been, or in the bottom of a basket.
+// looking where they have been, or at the back of a carpet.
 import { out, type Pose } from '../fleet/solid.ts';
 
 /**
- * By craft, in the order of fleet/drive.ts CRAFT: buggy, cart, jet ski, speedboat, submarine, balloon, swan boat. To
+ * By craft, in the order of fleet/drive.ts CRAFT: buggy, cart, jet ski, speedboat, submarine, swan boat, carpet. To
  * the right, up and behind, and how far it is turned from the way that goes.
  */
 const SEATS: readonly (readonly (readonly [right: number, up: number, back: number, turn: number])[])[] = [
@@ -18,8 +18,8 @@ const SEATS: readonly (readonly (readonly [right: number, up: number, back: numb
     [0, 0.62, 2.2, Math.PI],
   ],
   [],
-  [[0.02, 0.2, 0.05, 0.5]],
   [[0, 0.42, -0.72, 0.15]],
+  [[0, 0.4, 1.1, 0]],
 ];
 /** How many go in one. */
 export const ridesIn = (craft: number) => SEATS[craft]?.length ?? 0;

@@ -1,5 +1,5 @@
 // What all craft have in common in how they go: turning, going along, coming to rest, and how a motor pulls. How each
-// kind goes is in wheels.ts, afloat.ts and dive.ts.
+// kind goes is in wheels.ts, afloat.ts, dive.ts and soar.ts.
 // The server and browsers both run it, so it goes only by the world, the craft and the control.
 import * as K from '../fight/messages.ts';
 import type { World } from '../../../engine/world.ts';

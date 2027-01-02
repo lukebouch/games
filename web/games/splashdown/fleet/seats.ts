@@ -1,12 +1,13 @@
 // Getting in and out of whatever there is to drive, on the server: who may get into what, and where they are put down.
 import { isRobot } from '../../../kit/robots.ts';
+import { cast } from '../../../engine/world.ts';
 import type { Player } from '../fight/players.ts';
 import * as P from '../fight/guns.ts';
 import { AGAINST, jumper, type Host, type Spot } from '../parts.ts';
 import { SPEC } from './craft.ts';
-import { sit } from './drive.ts';
-import { meet, out } from './solid.ts';
-import { HALF, PERSON, standAt } from './stands.ts';
+import { sit, type Drive } from './drive.ts';
+import { meet, out, waterAt } from './solid.ts';
+import { HALF, PERSON, standAt, tideOf } from './stands.ts';
 import { REACH, besideOf, levelWith } from './told.ts';
 import type { Vehicle, Vehicles } from './vehicles.ts';
 
@@ -15,6 +16,8 @@ const ASIDE = 0.45;
 const FURTHER = 0.7;
 /** How high over its foot it must be seen from where they are put down. */
 const EYE = 1.25;
+/** Higher than this over land and water they come off a carpet into the air, and may open their parachute, in metres. */
+const HIGH = 2.4;
 /** Robots get in with someone of theirs who stops within this many metres of them, for this many ticks. */
 const HAIL = 22;
 const WAIT = 25;
@@ -161,6 +164,34 @@ export class Seats {
     delete b.drive;
     delete b.seat;
   }
+  /** Whether a carpet is so high up that whoever gets off it falls. */
+  private isHigh({ kind, x, y, z }: Drive): boolean {
+    if (kind !== 'carpet') return false;
+    const w = this.host.world;
+    const sea = waterAt(w, x, z, tideOf(this.host), true);
+    return !(sea && y - sea.y < HIGH) && !cast(w, x, y + 0.1, z, 0, -1, 0, HIGH);
+  }
+  /** Off the side of it, to fall clear of it. */
+  private leap(p: Player, q: Drive, n: number) {
+    const b = jumper(p);
+    const w = this.host.world;
+    const { wide, high, seats } = SPEC[q.kind];
+    const level = { ...q, pitch: 0, roll: 0 };
+    const own = seats[n][0] < 0 ? -1 : 1;
+    const side = [own, -own].find(s => {
+      const at = out(level, s * (wide + ASIDE), 0.5, seats[n][2]);
+      return P.fits(w, at.x, at.y, at.z);
+    });
+    const at = side ? out(level, side * (wide + ASIDE), 0.5, seats[n][2]) : { x: q.x, y: q.y + high + 0.05, z: q.z };
+    Object.assign(b, at);
+    const away = (side ?? 0) * 3;
+    b.vx = q.vx + Math.cos(q.yaw) * away;
+    b.vy = Math.max(0, q.vy) + 2.5;
+    b.vz = q.vz - Math.sin(q.yaw) * away;
+    b.ground = false;
+    b.rail = { on: 'flung', n: -1, t: 0 };
+    if (!P.fits(w, b.x, b.y, b.z)) P.unstick(w, b);
+  }
   /** Puts them down beside it, or if there is no room, on top. */
   getOut(p: Player) {
     const at = this.vehicles.seatOf(p);
@@ -172,6 +203,11 @@ export class Seats {
     const [v, n] = at;
     if (!n && b.drive) v.at = b.drive;
     const q = v.at;
+    if (this.isHigh(q)) {
+      this.letGo(p);
+      this.leap(p, q, n);
+      return;
+    }
     const spot = this.beside(v, n, true) ?? this.beside(v, n, false);
     this.letGo(p);
     b.ground = false;

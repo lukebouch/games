@@ -11,11 +11,12 @@ import { EACH_NEAR, meet, seatAt, type Near } from './solid.ts';
 import { pushOut } from './aside.ts';
 import { afloat } from './afloat.ts';
 import { dive } from './dive.ts';
+import { soar } from './soar.ts';
 import { wheel } from './wheels.ts';
 import { sway } from '../tempest/sway.ts';
 
 /** Everything there is to drive, in the order the view numbers them. */
-export const CRAFT = ['buggy', 'cart', 'jetski', 'speedboat', 'sub', 'pedalo'] as const;
+export const CRAFT = ['buggy', 'cart', 'jetski', 'speedboat', 'sub', 'pedalo', 'carpet'] as const;
 export type Craft = (typeof CRAFT)[number];
 /**
  * How big and heavy whatever people and craft bump into is: everything there is to drive, by its place in CRAFT, and
@@ -100,6 +101,7 @@ export function moveOn(w: World, at: Drive, k: K.Control, tide?: Tide, near?: Ne
   q.on = manned && k.b & K.GADGET ? HORN : 0;
   const going = { w, q, from: at, k, tide, near, manned };
   if (q.kind === 'sub') dive(going);
+  else if (q.kind === 'carpet') soar(going);
   else if (isBoat(q.kind)) afloat(going);
   else wheel(going);
   return q;

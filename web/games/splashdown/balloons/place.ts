@@ -68,6 +68,15 @@ export function* surveyInSteps(w: World): Generator<void, Berth[]> {
   known.set(w.terrain, all);
   return all;
 }
+/** Any one of those spots, for something that could be anywhere, or null if none of those tried is `clear`. */
+export function anywhere(w: World, rnd: () => number, clear: (x: number, z: number) => boolean): Berth | null {
+  const all = survey(w);
+  for (let i = 0; all.length && i < 200; i++) {
+    const b = all[Math.floor(rnd() * all.length)];
+    if (!b.field && clear(b.x, b.z) && opens(w, b.x, b.z)) return b;
+  }
+  return null;
+}
 /** How far apart two are tied down, in metres, and how likely one is to be on a field made for it. */
 const APART = 105;
 const FIELD = 0.65;

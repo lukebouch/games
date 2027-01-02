@@ -33,6 +33,14 @@ function teach({ kind }: Ship): string {
     });
     return `${dives} · ${out}`;
   }
+  if (kind === 'carpet') {
+    const flies = forDevice({
+      keys: 'Space climbs · C comes down',
+      pad: 'A climbs · B comes down',
+      touch: 'Jump climbs · Crouch comes down',
+    });
+    return `${flies} · ${out}`;
+  }
   if (SPEC[kind].boost > 1)
     return `${forDevice({ keys: 'Hold Space', pad: 'Hold A', touch: 'Hold Jump' })} for a boost · ${out}`;
   return forDevice({
@@ -45,10 +53,12 @@ function teach({ kind }: Ship): string {
 export function prompt(m: Mine, all: readonly Ship[], own: readonly [Ship, number] | null, long: number) {
   if (!own) {
     const ship = nearest(m, all);
-    return ship && `${press()} to ${ship.seats[0] ? 'ride in' : 'drive'} the ${SPEC[ship.kind].name}`;
+    if (!ship) return null;
+    const does = ship.seats[0] ? 'ride in' : 'drive';
+    return `${press()} to ${ship.kind === 'carpet' ? 'ride' : does} the ${SPEC[ship.kind].name}`;
   }
   const [ship, n] = own;
   if (!n) return long <= TAUGHT ? teach(ship) : null;
-  if (!ship.seats[0]) return `${press()} to take the wheel`;
+  if (!ship.seats[0]) return `${press()} to ${ship.kind === 'carpet' ? 'fly it' : 'take the wheel'}`;
   return long < TAUGHT ? `${press()} to get out` : null;
 }

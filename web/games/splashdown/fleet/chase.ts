@@ -18,6 +18,7 @@ const STANDS: Record<Craft, readonly [up: number, back: number]> = {
   speedboat: [1.9, 8.2],
   sub: [2, 8.4],
   pedalo: [1.6, 6],
+  carpet: [1.9, 7],
 };
 /** Shares of its height that it tries, from the lowest. */
 const RISES = [0, 0.25, 0.6, 1];

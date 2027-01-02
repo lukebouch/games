@@ -11,7 +11,7 @@ import { drawMarks } from './marks.ts';
 import { craft } from './models.ts';
 import { noises } from './noises.ts';
 import type { Ship } from './ships.ts';
-import { out, under } from './solid.ts';
+import { out, under, waterAt } from './solid.ts';
 import { drawSpray, drawWake, layWake } from './wakes.ts';
 
 /** How far off they are drawn at all, in metres, and within what they are drawn in full and in part. */
@@ -113,8 +113,19 @@ export class Figures {
     craft(at(solid.rig), ship.kind, ship, ship.kind === 'sub' ? at(foam.rig) : null);
     if (ship.far > 1) return;
     if (ship.marks.length) drawMarks(solid.rig, ship, time);
-    if (!world() || !(ship.kind in WHEELS) || ship.on & ALOFT) return;
+    const w = world();
     const { wide, long } = SPEC[ship.kind];
+    if (w && ship.kind === 'carpet') {
+      // On whatever is under it, which shows whoever flies it how high they are.
+      const y = Math.max(under(w, ship.x, ship.z, ship.y), waterAt(w, ship.x, ship.z)?.y ?? -Infinity);
+      field.shades.rig
+        .reset()
+        .move(ship.x, y + 0.015, ship.z)
+        .ry(ship.yaw)
+        .box(wide * 2, 0.004, long * 2, '#000');
+      return;
+    }
+    if (!w || !(ship.kind in WHEELS) || ship.on & ALOFT) return;
     at(field.shades.rig, 0.015).box(wide * 2.3, 0.004, long * 2.2, '#000');
   }
 

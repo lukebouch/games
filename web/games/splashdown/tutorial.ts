@@ -161,7 +161,7 @@ export function tutorial(s: Settings): Tutorial {
       text: lines(
         `**Boats, buggies, carts, balloons and a submarine** stand about for anyone: ${take} beside one to get in, and`,
         'again to get out. **Zip lines**, cable cars and circus cannons go between the hills and over the water. There is',
-        'plenty to find on the way: **treasure chests**, sunken ruins and wild animals.',
+        'plenty to find on the way: **treasure chests**, sunken ruins, wild animals and, somewhere on the map, one **flying carpet**.',
       ),
       picture: about,
     },

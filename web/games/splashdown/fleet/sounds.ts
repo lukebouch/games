@@ -56,6 +56,12 @@ export const motor =
       for (let i = 0; i < 2; i++)
         hiss(noise, t + (i * len) / 2 + 0.03, 0.09, 0.3, out, ['bandpass', between(500, 800), 260]);
       tone({ wave: 'triangle', from: between(900, 980), to: 1240, t: t + 0.1, len: 0.11, vol: 0.05, out });
+    } else if (kind === 'carpet') {
+      // Only the wind, the cloth flapping in it, and something that glitters.
+      const out = swell(k, 0.35 + 0.35 * to, PIECE);
+      hiss(noise, t, len * 4, 0.08 + 0.3 * to, out, ['bandpass', 420 + 900 * to]);
+      hiss(crunch, t + between(0.05, 0.3), 0.07, 0.25 * to, out, ['lowpass', 420]);
+      tone({ wave: 'sine', from: between(1500, 2600), t: t + between(0, 0.25), len: 0.2, vol: 0.025, out });
     } else {
       const out = swell(k, 0.55 + load * 0.2, PIECE);
       for (const [m, v] of [
@@ -153,6 +159,12 @@ export const horn =
         hiss(noise, t + at, 0.08, 0.12, out, ['bandpass', 1500, 900]);
       }
     }
+    // A run up a harp, in a scale from far away.
+    else if (kind === 'carpet')
+      [392, 415, 494, 523, 587, 784].forEach((f, i) => {
+        tone({ wave: 'triangle', from: f, t: t + i * 0.055, len: 0.4, vol: 0.16, out });
+        tone({ wave: 'sine', from: f * 2, t: t + i * 0.055, len: 0.25, vol: 0.05, out });
+      });
     // One ping, and what comes back of it.
     else {
       for (const [at, v] of [

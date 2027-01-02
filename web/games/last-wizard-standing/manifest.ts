@@ -2,4 +2,9 @@ import type { Manifest } from '../../shared/client/game.ts';
 import info from './rules.ts?info';
 import art from './art.svg';
 
-export default { info, art, load: async () => (await import('./client.ts')).lastWizardStanding } satisfies Manifest;
+export default {
+  info,
+  art,
+  author: 'Jack',
+  load: async () => (await import('./client.ts')).lastWizardStanding,
+} satisfies Manifest;

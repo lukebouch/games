@@ -1,10 +1,11 @@
 import { HOLES, MISS } from './course.ts';
 import { nameOf } from './names.ts';
 import { relative } from './score.ts';
+import { postcard } from './postcard.ts';
 import type { Input, Settings, View } from './rules.ts';
 import type { Context } from '../../kit/game.ts';
 import { ranked } from '../../kit/match/standings.ts';
-import { el, keyed, text } from '../../kit/ui/dom.ts';
+import { el, keyed, show, text } from '../../kit/ui/dom.ts';
 import { COLORS } from '../../shared/protocol.ts';
 import './scorecard.css';
 
@@ -15,7 +16,8 @@ export function scorecard(ctx: Context<Settings, Input>) {
   const title = el('h2', '', 'Scorecard');
   title.id = 'pc-title';
   const close = el('button', 'go', 'Done');
-  const bar = el('header', '', el('div', '', title, live), close);
+  const save = el('button', '', 'Save PNG');
+  const bar = el('header', '', el('div', '', title, live), save, close);
   const top = el('tr', '', el('th', '', 'Hole'));
   const pars = el('tr', '', el('th', '', 'Par'));
   for (const [i, h] of holes.entries()) {
@@ -33,14 +35,23 @@ export function scorecard(ctx: Context<Settings, Input>) {
   const key = el('p', '', 'E means even par. A miss counts as seven.');
   const book = el('dialog', 'pc-book', bar, table, el('footer', '', note, key));
   book.setAttribute('aria-labelledby', title.id);
+  close.autofocus = true;
   close.onclick = () => book.close();
   ctx.signal.addEventListener('abort', () => book.remove());
   let latest: View | undefined;
   const update = keyed();
+  save.onclick = () => {
+    if (!latest || latest.players[0]?.card.length !== holes.length) return;
+    const link = el('a');
+    link.download = 'putter-cove-' + holes.length + '-holes.png';
+    link.href = postcard(latest.players, id => nameOf(ctx, id)).toDataURL('image/png');
+    link.click();
+  };
 
   function draw(v: View) {
     const through = v.players[0]?.card.length ?? 0;
     const complete = through === holes.length;
+    show(save, complete);
     const hole = HOLES[v.hole].name;
     text(live, complete ? 'Final scores' : v.phase === 'play' ? hole + ' · ' + Math.ceil(v.left) + 's' : hole);
     text(

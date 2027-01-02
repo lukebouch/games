@@ -1,0 +1,32 @@
+import { card, create, expect, hit, join, pick, test, told, watch } from './kit.ts';
+
+test('guests can change and undo a vote, and the host can choose another game', async ({ visit }) => {
+  const host = await visit('Ann');
+  const a = await visit('Bo', { hasTouch: true, isMobile: true, viewport: { width: 375, height: 670 } });
+  const b = await visit('Cal');
+  const fan = await visit('Fan');
+  const code = await create(host);
+  await Promise.all([join(a, code), join(b, code), watch(fan, code)]);
+  const lead = host.page.locator('#votehint');
+  await hit(a, card(a, 'Night Shift'));
+  await expect(card(a, 'Night Shift')).toHaveAttribute('aria-pressed', 'true');
+  await expect(lead).toHaveText('Night Shift leads with 1 vote.');
+  await card(b, 'Paintball').click();
+  await expect(lead).toContainText('Paintball and Night Shift are tied');
+  await card(b, 'Night Shift').click();
+  for (const g of [host, a, b, fan]) await expect(card(g, 'Night Shift')).toContainText('2 votes');
+  await expect(card(fan, 'Night Shift')).toBeDisabled();
+  await hit(a, card(a, 'Night Shift'));
+  await expect(card(a, 'Night Shift')).toHaveAttribute('aria-pressed', 'false');
+  await expect(lead).toHaveText('Night Shift leads with 1 vote.');
+  await b.page.locator('#othersfold').click();
+  await card(b, 'JailBreak').click();
+  await expect(host.page.locator('#othersfold')).toContainText('1 vote');
+  await expect(lead).toHaveText('JailBreak leads with 1 vote.');
+  await pick(host, 'Boom Party');
+  await told(a, g => g.room?.game === 'boom-party', 'the host chose Boom Party');
+  await host.page.locator('#change').click();
+  await expect(lead).toHaveText('JailBreak leads with 1 vote.');
+  await b.page.locator('#leave').click();
+  await expect(lead).toContainText('Guests can vote');
+});

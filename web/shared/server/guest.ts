@@ -327,6 +327,8 @@ function tell(room: Room, player: Player, message: Message) {
     case 'lobbyMessage':
       room.setLobbyMessage(player, message.text);
       return;
+    case 'vote':
+      return room.vote(player, message.game);
     case 'pick':
       return room.pick(player, message.game, message.settings);
     case 'set':

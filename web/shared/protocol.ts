@@ -213,6 +213,8 @@ export type RoomView = {
   settings: Settings;
   roomSettings: RoomSettings;
   lobbyMessage?: string;
+  /** A guest's suggestion by player id. Present only while this shelf accepts votes. */
+  votes?: Record<number, string>;
   host: number;
   players: Person[];
   spectators: number;
@@ -462,6 +464,7 @@ export type ClientMsg =
   | { t: 'tv'; protocol?: number; key: string; tv: string; code: string }
   | { t: 'cast'; tv: string } // a player: show this room on that TV
   | { t: 'lobbyMessage'; text: string } // empty clears it
+  | { t: 'vote'; game: string } // guest: suggest a game, or '' to withdraw it
   | { t: 'pick'; game: string; settings?: Settings } // host: choose a game, or '' to go back to choosing
   | { t: 'unlock'; code: string } // host: a game code, to open the locked games in this room
   | { t: 'set'; key: string; value: number } // host: one of the game's settings

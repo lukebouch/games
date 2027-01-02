@@ -5,6 +5,7 @@ import { Board } from './board.ts';
 import { Brush } from './brush.ts';
 import { Cards } from './cards.ts';
 import { Chat } from './chat.ts';
+import { Gallery } from './gallery.ts';
 import { Header } from './header.ts';
 import { GAME, NAMES, type Event, type Input, type Own, type Phase, type Settings, type View } from './rules.ts';
 import { coverageOf, hintOf, noteOf, placeholderOf, type Seen } from './seen.ts';
@@ -26,6 +27,7 @@ class Doodle implements Screen<View, Own> {
   private readonly header: Header;
   private readonly cards: Cards;
   private readonly chat: Chat;
+  private readonly gallery?: Gallery;
   private last: View | null = null;
   private phase: Phase | '' = '';
   /** How often you have been told you were close, and the last second that ticked. */
@@ -37,6 +39,7 @@ class Doodle implements Screen<View, Own> {
     const { stage, signal, spectating, myId } = ctx;
     const send = (i: Input) => ctx.send(i);
     const mayDraw = () => this.mayDraw;
+    if (!ctx.broadcast) this.gallery = new Gallery(stage, signal);
     this.board = new Board({ mayDraw, send, filled: () => this.click(), signal });
     this.brush = new Brush(this.board.canvas, mayDraw, {
       undo: () => this.edit('undo'),
@@ -92,6 +95,9 @@ class Doodle implements Screen<View, Own> {
     else this.brush.key(k);
   }
 
+  get resultAction() {
+    return this.gallery?.action;
+  }
   rejoined() {
     this.chat.forget();
   }
@@ -118,6 +124,7 @@ class Doodle implements Screen<View, Own> {
     const placeholder = placeholderOf(seen);
     if (chat.input.placeholder !== placeholder) chat.input.placeholder = placeholder;
     board.view(v);
+    if (v.phase === 'reveal') this.gallery?.keep(v, board.canvas);
     this.cards.show(seen);
     chat.show(v.chat);
     if (own.close > this.closes) {

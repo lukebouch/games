@@ -22,6 +22,7 @@ const SPOTS = [
   '#setup select',
   '#howto summary',
   '#endbtns button',
+  '#endaction',
   '#stage [data-press] button',
 ].join(', ');
 const RETRY = '#stage :is(.loading, [data-loading]) button';

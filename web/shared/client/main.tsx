@@ -261,7 +261,8 @@ function draw() {
     put('pick', <Pick s={s} room={room} />);
     put('setup', g && <Setup key={g.info.id} s={s} room={room} g={g} />);
   }
-  put('end', <End s={s} room={room} />);
+  const action = room.phase === 'ended' && !s.isTv ? play.screen?.resultAction : undefined;
+  put('end', <End s={s} room={room} action={action} />);
   text($('gamecrowd'), crowd(room));
   roster();
 }

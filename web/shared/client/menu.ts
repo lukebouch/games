@@ -72,7 +72,9 @@ function whereAbouts(dialog: HTMLDialogElement | null) {
   return stuck ? RETRY : SPOTS;
 }
 function goBack(dialog: HTMLDialogElement | null, spots: Spot[]) {
-  if (dialog) dialog.close();
+  const maps = dialog?.querySelector<HTMLButtonElement>('#allmaps[aria-expanded=true]');
+  if (maps) maps.click();
+  else if (dialog) dialog.close();
   else spots.find(e => e.id === 'change')?.click();
 }
 const firstOf = (spots: Spot[]) =>

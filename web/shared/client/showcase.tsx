@@ -4,6 +4,7 @@ import { optionsFor } from '../protocol.ts';
 import { choose, mayChange, tooFew, type Choice, type In } from './choices.ts';
 import { headcount } from './facts.ts';
 import type { Manifest } from './game.ts';
+import { MapPicker, seatsOn } from './mapPicker.tsx';
 
 const STEP = { prev: 'm12.5 4-6 6 6 6', next: 'm7.5 4 6 6-6 6' };
 /** How long the host stops at a choice before it is sent, and how long it is shown without the room agreeing. */
@@ -183,10 +184,10 @@ export function Showcase({
       if (p) new Image().src = p;
     }
   }, [open, here, options.length]);
-  const small = tooFew(o, n);
-  const seats = c?.picture ? `Up to ${o[2] ?? info.players[1]}` : '';
-  const note = small ? `Fits ${o[2]}` : seats;
-  return (
+  const seats = k === 'map' ? seatsOn(info, room.settings, o[0]) : (o[2] ?? info.players[1]);
+  const small = seats < n;
+  const note = small ? `Fits ${seats}` : c?.picture ? `Up to ${seats}` : '';
+  const carousel = (
     <section
       id="showcase"
       role="group"
@@ -215,5 +216,20 @@ export function Showcase({
       )}
       <Dots options={options} at={at} n={n} />
     </section>
+  );
+  if (!open || k !== 'map' || options.length < 2) return carousel;
+  return (
+    <MapPicker
+      info={info}
+      settings={room.settings}
+      pictures={choices}
+      options={options}
+      host={host}
+      n={n}
+      at={at}
+      select={i => step(i - at)}
+    >
+      {carousel}
+    </MapPicker>
   );
 }

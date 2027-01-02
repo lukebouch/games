@@ -1,7 +1,7 @@
 import './style.css';
 import art from './art.svg';
 import { GAME, type Input, type Own, type Player, type Settings, type View } from './rules.ts';
-import { courseOf } from './courses.ts';
+import { courseOf, numberAt } from './courses.ts';
 import { fitCourse } from './fit.ts';
 import { board } from './board.ts';
 import { club } from './club.ts';
@@ -61,7 +61,7 @@ function open(ctx: Context<Settings, Input>): Screen<View, Own> {
         ctx.spectating ? '' : v.phase === 'card' ? 'Lowest total wins.' : v.phase === 'over' ? '' : forDevice(HINT),
       );
       ctx.broadcast?.({
-        title: `${v.hole + 1} · ${layout.holes[v.hole].name}`,
+        title: `${numberAt(layout, v.hole)} · ${layout.holes[v.hole].name}`,
         phase: v.phase,
         board: stage.cv,
         rows: ranked(v.players, p => -p.score).map(p => ({

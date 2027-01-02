@@ -1,4 +1,4 @@
-import { courseOf } from './courses.ts';
+import { courseOf, numberAt } from './courses.ts';
 import { LIMIT, MISS } from './course.ts';
 import { nameOf } from './names.ts';
 import type { Input, Player, Settings, View } from './rules.ts';
@@ -43,7 +43,11 @@ export function panels(ctx: Context<Settings, Input>, open: () => void) {
     const holes = course.holes.slice(0, v.hole + 1);
     card.replaceChildren(
       el('h2', '', title),
-      row(el('b', '', 'Hole'), ...holes.map((_, i) => el('span', '', String(i + 1))), el('strong', '', 'All')),
+      row(
+        el('b', '', 'Hole'),
+        ...holes.map((_, i) => el('span', '', String(numberAt(course, i)))),
+        el('strong', '', 'All'),
+      ),
       ...rows.map(p => {
         const name = el('b', '', nameOf(ctx, p.id));
         name.style.borderColor = COLORS[p.color];

@@ -1,4 +1,4 @@
-import { courseOf } from './courses.ts';
+import { courseOf, numberAt } from './courses.ts';
 import { MISS } from './course.ts';
 import { nameOf } from './names.ts';
 import { relative } from './score.ts';
@@ -23,9 +23,10 @@ export function scorecard(ctx: Context<Settings, Input>) {
   const top = el('tr', '', el('th', '', 'Hole'));
   const pars = el('tr', '', el('th', '', 'Par'));
   for (const [i, h] of holes.entries()) {
-    const th = el('th', '', String(i + 1));
+    const n = numberAt(course, i);
+    const th = el('th', '', String(n));
     th.title = h.name;
-    th.setAttribute('aria-label', i + 1 + ' · ' + h.name);
+    th.setAttribute('aria-label', n + ' · ' + h.name);
     top.append(th);
     pars.append(el('td', '', String(h.par)));
   }
@@ -61,7 +62,11 @@ export function scorecard(ctx: Context<Settings, Input>) {
     );
     text(
       note,
-      complete ? 'All ' + through + ' holes' : through ? 'Through hole ' + through : 'Waiting for the first hole.',
+      complete
+        ? 'All ' + through + ' holes'
+        : through
+          ? 'Through hole ' + numberAt(course, through - 1)
+          : 'Waiting for the first hole.',
     );
     update(
       'scores',

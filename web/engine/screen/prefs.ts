@@ -2,7 +2,18 @@
 import { VIEWS } from '../behind.ts';
 import { clamp } from '../../kit/math.ts';
 
+export const CROSSHAIRS = {
+  White: '#fff',
+  Lime: '#a3ff35',
+  Cyan: '#33f5ff',
+  Pink: '#ff67ca',
+  Gold: '#ffdb41',
+};
+export type CrosshairColor = keyof typeof CROSSHAIRS;
+
 export type LookPrefs = {
+  crosshair: CrosshairColor;
+  boldCrosshair: boolean;
   /** How fast they look about, and whether up and down are the other way over. */
   sens: number;
   invert: boolean;
@@ -23,6 +34,8 @@ type Range = [min: number, max: number];
 export const SENS: Range = [0.1, 4];
 export const FOV: Range = [60, 100];
 export const LOOK: LookPrefs = {
+  crosshair: 'White',
+  boldCrosshair: false,
   sens: 1,
   invert: false,
   reverseScroll: false,
@@ -43,6 +56,8 @@ export const storedNumber = (v: unknown, usual: number, range: Range) =>
 export function lookPrefs(v: unknown): LookPrefs {
   const p = (v ?? {}) as Partial<LookPrefs>;
   return {
+    crosshair: typeof p.crosshair === 'string' && Object.hasOwn(CROSSHAIRS, p.crosshair) ? p.crosshair : LOOK.crosshair,
+    boldCrosshair: p.boldCrosshair === true,
     sens: storedNumber(p.sens, LOOK.sens, SENS),
     invert: p.invert === true,
     reverseScroll: p.reverseScroll === true,

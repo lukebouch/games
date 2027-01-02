@@ -166,6 +166,7 @@ function Row({ o }: { o: Option }) {
         <label class="tick" title={title}>
           <input type="checkbox" checked={o.get()} disabled={disabled} onChange={e => set(e.currentTarget.checked)} />
           {name}
+          {o.preview?.()}
         </label>
       );
     }

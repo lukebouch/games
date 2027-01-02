@@ -7,8 +7,8 @@ import type { Play } from './play.ts';
 const LIGHTINGS =
   'Auto adjusts lighting to keep play smooth. Medium adds soft shadows, cloud shade and sunbeams. High adds bounced daylight, reflections and glossy paint. Ultra adds volumetric clouds, rolling mist, windblown grass, wet paint and rain on Lantern Express at night.';
 
-export const optionsFor = ({ input, night, field, struggle, benchmark, match }: Play): Option[] => [
-  ...lookOptions(input, 'paintballs'),
+export const optionsFor = ({ hud, input, night, field, struggle, benchmark, match }: Play): Option[] => [
+  ...lookOptions(input, 'paintballs', hud.cross.root),
   {
     kind: 'switch',
     label: 'Alt + scroll up for a brighter light',

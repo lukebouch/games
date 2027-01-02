@@ -1,3 +1,4 @@
+import type { ComponentChild } from 'preact';
 import type { Coverage } from './broadcast.tsx';
 import type { Bench, GameInfo, Person, Settings, Tune, Wire } from '../protocol.ts';
 import type { Ears } from '../../kit/proximity.ts';
@@ -35,7 +36,7 @@ export type Option = {
       set(n: number): void;
       /** What it shows beside the slider. */ shown?(n: number): string;
     }
-  | { kind: 'switch'; get(): boolean; set(on: boolean): void }
+  | { kind: 'switch'; get(): boolean; set(on: boolean): void; preview?(): ComponentChild }
   | { kind: 'choice'; choices: readonly string[]; get(): string; set(choice: string): void }
   /** Something to do, not to keep: a button saying `does`, which closes the dialog first. */
   | { kind: 'action'; does: string; act(): void }

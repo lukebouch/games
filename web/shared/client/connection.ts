@@ -48,33 +48,49 @@ export class Connection {
     this.use(ws);
   }
   /**
-   * Moves to another connection, if the server compresses it. This one carries on until that is known, and if it
-   * doesn't, and is only let go of once the server speaks on the new one, so to the server they are never gone.
+   * Opens another beside this one, which carries on. Once it is open it takes over, if it is still `wanted`. This one is
+   * only let go of when the server lets them in on the other, and is gone back to if the server won't. `moved` is told
+   * each time. `small` is as for the constructor.
    */
-  shrink(moved: () => void) {
+  replace(small: boolean, wanted: (ws: Socket) => boolean, moved: () => void) {
     const here = this.mark();
-    const ws = this.open(true);
+    const ws = this.open(small);
     ws.onclose = () => {};
     ws.onopen = () => {
-      if (!here() || !this.ready || !ws.extensions) return ws.close();
+      if (!here() || !this.ready || !wanted(ws)) return ws.close();
+      this.was?.close();
       this.was = this.ws;
-      this.use(ws);
+      this.use(ws, moved);
       this.send(this.on.hello());
       moved();
     };
   }
-  private use(ws: Socket) {
+  private use(ws: Socket, moved?: () => void) {
     this.ws = ws;
+    /** Whether it went back to the one before. */
+    const back = () => {
+      const { was } = this;
+      this.was = null;
+      if (was?.readyState !== 1) return false;
+      this.ws = was;
+      ws.close();
+      moved?.();
+      return true;
+    };
     ws.onmessage = e => {
+      const text = String(e.data);
       if (ws === this.ws) {
-        this.was?.close();
-        this.was = null;
+        if (this.was) {
+          if (JSON.parse(text).t === 'error' && back()) return;
+          this.was?.close();
+          this.was = null;
+        }
         this.on.alive?.();
       } else if (ws !== this.was) return;
-      receive(String(e.data), this.on.heard);
+      receive(text, this.on.heard);
     };
     ws.onclose = e => {
-      if (ws === this.ws) this.on.lost(e.code);
+      if (ws === this.ws && !back()) this.on.lost(e.code);
     };
   }
   drop() {

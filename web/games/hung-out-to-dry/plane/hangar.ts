@@ -116,6 +116,7 @@ export class Hangar {
   private props: InstancedMesh;
   private cam: Vector3 | null = null;
   private shadow?: Mesh<BufferGeometry, MeshBasicMaterial>;
+  private racing = false;
   private away = AWAY;
   private near: Craft[] = [];
   private trash: { dispose(): void }[] = [];
@@ -146,8 +147,9 @@ export class Hangar {
     this.scene.add(this.shadow);
     this.trash.push(coat);
   }
+  /** What the first frame draws unseen. Only a race has a ghost, even if the lobby got one ready. */
   get hidden() {
-    return this.shadow ? [this.shadow] : [];
+    return this.racing && this.shadow ? [this.shadow] : [];
   }
   /** A replay is a drawing only. Keep it out of traffic, sounds, startled birds and the pilot count. */
   ghost(me: Drawn, at: Pose) {
@@ -213,7 +215,10 @@ export class Hangar {
     const { id, score, kinds } = whose;
     const { props } = this;
     const model = this.model(whose);
-    if (whose.rally && !this.shadow) this.prepareGhost(model);
+    if (whose.rally) {
+      this.racing = true;
+      if (!this.shadow) this.prepareGhost(model);
+    }
     let craft = this.crafts.get(id);
     if (craft?.model !== model) {
       if (craft) this.scene.remove(craft.root);

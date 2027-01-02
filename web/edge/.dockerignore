@@ -1,0 +1,7 @@
+*
+!package.json
+!package-lock.json
+!publish.ts
+!worker.ts
+!wrangler.jsonc
+!_headers

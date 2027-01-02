@@ -96,7 +96,7 @@ test('a wooden chest has a gun or gear and paint, a gilded one the best there is
   for (const l of many(true, false)) {
     assert.equal(l.length, 3);
     assert.ok(isGold(l[0]));
-    assert.ok(l.slice(1).every(k => ['wings', 'jets', 'scuba', 'hook', 'rpg', 'smock'].includes(k)));
+    assert.ok(l.slice(1).every(k => ['climbers', 'jets', 'scuba', 'hook', 'rpg', 'smock'].includes(k)));
     assert.notEqual(l[1], l[2]);
   }
   assert.ok(has(many(false, true), 'scuba') > has(many(false, false), 'scuba') * 3);

@@ -10,7 +10,7 @@ import { EVERY, SIDE, STEPS, sample, type Slide, type Still } from './slide.ts';
 /** Finds it uncovers: how many on the bared face and how many on top of what it leaves, and which. */
 const BARED = 1;
 const ONTOP = 3;
-const WORTH: readonly Kind[] = ['goldRifle', 'goldSniper', 'goldMachine', 'smock', 'rpg', 'wings', 'jets'];
+const WORTH: readonly Kind[] = ['goldRifle', 'goldSniper', 'goldMachine', 'smock', 'rpg', 'climbers', 'jets'];
 /** How often a spot is tried for each of those, and for each thing it brought down, further out every time. */
 const TRIES = 40;
 const TRIES_NEAR = 30;

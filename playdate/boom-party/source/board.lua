@@ -79,6 +79,22 @@ setColor(kWhite); fillCircle(3, 3, 3)
 setColor(kBlack); fillCircle(3, 3, 2)
 gfx.popContext()
 
+-- Bake each side's badge once. Use these on the field and in the roster.
+local badges = { Sun = gfx.image.new(11, 11), Moon = gfx.image.new(11, 11) }
+gfx.pushContext(badges.Sun)
+setColor(kWhite); fillCircle(5, 5, 5)
+setColor(kBlack); fillCircle(5, 5, 2)
+for i = 0, 7 do
+	local a = i * pi / 4
+	drawLine(5 + cos(a) * 3, 5 + sin(a) * 3, 5 + cos(a) * 5, 5 + sin(a) * 5)
+end
+gfx.popContext()
+gfx.pushContext(badges.Moon)
+setColor(kWhite); fillCircle(5, 5, 5)
+setColor(kBlack); fillCircle(5, 5, 4)
+setColor(kWhite); fillCircle(7, 3, 3)
+gfx.popContext()
+
 local mw, mh = 0, 0
 local picture = nil
 local picX, picY, picW, picH = 0, 0, BOARD_W, 240
@@ -323,11 +339,19 @@ function Board.take(m, events)
 	end
 end
 
+-- Keep a ghost’s badge inside the picture that gets redrawn on the next frame.
+local function badge(p, x, y)
+	local top = y - floor(tankR) - 11
+	if top < picY then top = y + floor(tankR) + 1 end
+	drawImg(badges[p.team], max(0, min(BOARD_W - 11, x - 5)), top)
+end
+
 local function drawSpecialTank(p, sx, sy, blink)
 	local life = p.life
 	local r = tankR
 	if life == "ghost" then
 		ghostImg:draw(sx - ghostHalf, sy - ghostHalf)
+		if p.team then badge(p, sx, sy) end
 		if not p.robot and p.charge > 0 then
 			setColor(kBlack)
 			fillRect(sx - r, sy + r + 2, (2 * r) * min(1, p.charge / R.LOB_CHARGE), 2)
@@ -429,6 +453,7 @@ function Board.draw(m)
 			end
 			drawImg(p._spr1, tx, ty)
 			if p._spr2 then drawImg(p._spr2, tx, ty) end
+			if p.team then badge(p, sx, sy) end
 			if p.shield > 0 and (p.shield > R.BLINK or blink) then
 				drawImg(shieldImg, sx - sh, sy - sh)
 			end
@@ -452,11 +477,13 @@ function Board.draw(m)
 	end
 
 	local phase = m.phase
-	if phase == "countdown" then Board.banner(tostring(max(1, ceil(m.left))))
+	if phase == "countdown" then
+		local n = tostring(max(1, ceil(m.left)))
+		Board.banner(mine.team and ("Team " .. mine.team .. "  " .. n) or n)
 	elseif phase == "play" and m.settings.time - m.left < R.SHOUT then Board.banner("GO!")
 	elseif phase == "over" then
 		local w = m:find(m.winner)
-		Board.banner(w and (w.robot and (w.name .. " wins!") or "You win!") or (m.size == 1 and "Practice over" or "Draw!"))
+		Board.banner(m.winningTeam and ("Team " .. m.winningTeam .. " wins!") or w and (w.robot and (w.name .. " wins!") or "You win!") or (m.size == 1 and "Practice over" or "Draw!"))
 	end
 end
 
@@ -516,7 +543,7 @@ function Board.panel(m)
 		lastBarW = barW
 		setColor(kWhite); fillRect(x0, 0, PANEL, 240)
 		setColor(kBlack); setLineWidth(1); drawLine(x0, 0, x0, 240)
-		gfx.setFont(smallFont); gfx.drawText("BOOM PARTY", x0 + 6, 4)
+		gfx.setFont(smallFont); gfx.drawText(mine.team and ("Team " .. mine.team) or "BOOM PARTY", x0 + 6, 4)
 		drawClock(secs, x0 + 6, 18)
 		gfx.setFont(smallFont)
 		local y = 52
@@ -524,7 +551,8 @@ function Board.panel(m)
 		for i = 1, #players do
 			local p = players[i]
 			if p.life ~= "spectator" then
-				swatch(x0 + 10, y + 7, 5, p.color)
+				if p.team then drawImg(badges[p.team], x0 + 5, y + 2)
+				else swatch(x0 + 10, y + 7, 5, p.color) end
 				local name = p.name
 				if #name > 8 then name = name:sub(1, 7) .. "…" end
 				if not p.robot then name = "*" .. name .. "*" end

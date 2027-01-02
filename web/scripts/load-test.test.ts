@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ATTACK_DEFEND, DEFENSE_ONLY, MAP_NAMES } from '../games/paintball/rules.ts';
+import { LIMIT as PUTTS } from '../games/putter-cove/course.ts';
 import { games } from '../games/server.ts';
 import { dice, testMatch } from '../kit/testing/match.ts';
 import { seatsFor } from '../shared/protocol.ts';
@@ -78,7 +79,8 @@ test('rooms take turns at what is otherwise drawn by lot, among those with seats
 
 for (const game of games)
   test(`${game.info.id}: what players send is taken, run and answered`, () => {
-    const t = testMatch(game, 2, settingsFor(game.info, 0, 2, game.info.id === 'splashdown' ? { fill: 1 } : {}));
+    const settings = settingsFor(game.info, 0, 2, game.info.id === 'splashdown' ? { fill: 1 } : {});
+    const t = testMatch(game, 2, settings);
     const scripts = [1, 2].map(i => scriptFor(game.info.id, dice(i)));
     // Where controls carry no number, `ack` is how many of theirs have been run.
     const counted = [0, 0];
@@ -104,8 +106,25 @@ for (const game of games)
         }
       }
       t.tick();
+      if (t.over && game.info.id === 'putter-cove') {
+        // One message per putt. Even the longest course allows only 54, so check the entire round for both players.
+        for (const [n, { view, own }] of t.seen(1, 2).entries()) {
+          const player = view.players.find((p: { id: number }) => p.id === n + 1);
+          assert.equal(player.card.length, game.info.settings.holes.value);
+          assert.equal(own.ack, counted[n]);
+          assert.equal(
+            own.ack,
+            player.card.reduce((sum: number, score: number) => sum + Math.min(score, PUTTS), 0),
+          );
+        }
+        return;
+      }
     }
-    assert.ok(sent > 100 && acked > 100 && acked <= sent, `${acked} of ${sent}`);
+    if (game.info.id === 'button-bonk' || game.info.id === 'moon-market') {
+      // A single shot or bid every round. Check that both players were heard through the last round.
+      assert.deepEqual(counted, [settings.rounds, settings.rounds]);
+      assert.deepEqual([t.own(1)?.ack, t.own(2)?.ack], counted);
+    } else assert.ok(sent > 100 && acked > 100 && acked <= sent, `${acked} of ${sent}`);
     if (game.info.id === 'paintball') assert.ok(shots > 0);
   });
 

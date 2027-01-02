@@ -336,7 +336,7 @@ export const castle: State = {
   build,
   on: d => (d.season === 'winter' ? (d.white ?? 0) + 0.8 : 0),
   finds: [
-    [TOWERS[1][0] + 0.3, TOWERS[1][2] + 0.05, TOWERS[1][1] + 0.7, ['sniper', 'goldSniper', 'wings'], 'up'],
+    [TOWERS[1][0] + 0.3, TOWERS[1][2] + 0.05, TOWERS[1][1] + 0.7, ['sniper', 'goldSniper', 'climbers'], 'up'],
     [-194.6, 25, -126.5, ['smock', 'tent', 'smoke']],
     [-186.6, 25, -122.2, ['grenades', 'boots', 'hook']],
   ],

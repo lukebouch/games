@@ -98,6 +98,8 @@ export type GameContext = {
   openOptions: () => void;
 };
 export type GameScreen = {
+  /** A game can offer something to revisit from the result, for instance the drawings from this match. */
+  resultAction?: { label: string; open(): void };
   /** `view` and `own` come from this game's own match on the server. */
   view: (view: any, own: any) => void;
   /**
@@ -130,6 +132,12 @@ export type ClientGame = {
    * How its views travel, if not as they are: the screen is handed each one unpacked. The same as its server half's.
    */
   wire?: Wire;
+  /**
+   * What its server half has dealt of the next match (ServerGame.ahead), to get ready for while the room waits: in the
+   * lobby, and from the results on. Called again if it is dealt again, and with null once nobody waits for it here any
+   * more. A match that starts says nothing: it takes over whatever is ready by then.
+   */
+  prepare?(ahead: unknown): void;
 };
 /** What the lobby needs of a game before anyone picks it. */
 export type Manifest = {

@@ -6,6 +6,8 @@ import {
   BLUE,
   CAPTURE_SECONDS,
   EXPLORE,
+  FREEZE_TAG,
+  THAW,
   MODE_NAMES,
   ROUND_SECONDS,
   SETS_TO_WIN,
@@ -15,7 +17,7 @@ import {
   playSeconds,
   type Settings,
 } from './rules.ts';
-import { ALIVE, type FlagView, type Own, type PlayerView, type View } from './protocol.ts';
+import { ALIVE, AWAY, type FlagView, type Own, type PlayerView, type View } from './protocol.ts';
 
 /** Seconds of play that Go! stays up. */
 const GO = 0.9;
@@ -48,6 +50,7 @@ export function statusLine(s: Looking): string {
   }
   if (v.phase === 'ready') return MODE_NAMES[v.mode];
   if (v.phase === 'over') return '';
+  if (v.mode === FREEZE_TAG) return freezeLine(s);
   if (v.overtime && !v.hill && !v.flags) return 'Overtime: the next splat wins';
   if (v.hill) return hillLine(v, v.hill, s);
   if (v.ring) return ringLine(v, v.ring.s);
@@ -55,6 +58,17 @@ export function statusLine(s: Looking): string {
   if (flags) return flags;
   if (s.safe) return 'Safe: no paint gets in or out';
   return s.own.shield && s.me && s.alive ? 'Protected until you shoot' : '';
+}
+const warming = (ticks: number) => `${Math.floor((100 * ticks) / THAW)}%`;
+function freezeLine({ v, me, myId, name, spectating, alive, safe }: Looking) {
+  if (!spectating && me?.ice) return 'Teammates can bring you back';
+  const rescue = alive ? v.players.find(p => p.ice?.by === myId) : undefined;
+  if (rescue?.ice) return `Thawing ${name(rescue.id)} · ${warming(rescue.ice.warm)}`;
+  if (v.overtime) return 'Overtime · First team ahead wins';
+  if (safe) return 'Safe in base · Step out to thaw';
+  if (alive && me && v.players.some(p => p.team === me.team && p.ice && !(p.f & AWAY)))
+    return 'Stay close to the ice for 1s';
+  return '1 point per frozen rival each second';
 }
 function roundLine(v: View, { number, attack, capture }: NonNullable<View['round']>, me: PlayerView | undefined) {
   if (v.phase === 'switch') return '';
@@ -130,6 +144,13 @@ export function middleWords(s: Looking): Middle {
   if (!spectating && own.out) return { big: own.out === 'late' ? 'Watching' : 'Out', ...outWords(s, own.out) };
   if (own.outside && alive)
     return { big: `Get inside the ring! ${seconds(own.outside)}`, sub: 'Head for the middle of the map' };
+  if (!spectating && s.me?.ice) {
+    const { left, warm, by } = s.me.ice;
+    return {
+      big: `Frozen · ${seconds(left)}`,
+      sub: by ? `${s.name(by)} is thawing you · ${warming(warm)}` : 'Back at base when the ice melts',
+    };
+  }
   if (!spectating && own.back !== undefined)
     return { big: `Back in ${seconds(own.back)}`, ...(own.by ? splatWords(s) : { sub: 'You were away too long' }) };
   return { big: v.left > lengthOf(s) - GO ? 'Go!' : '', sub: '' };
@@ -158,6 +179,7 @@ function startWords(s: Looking) {
 }
 function goalOf(v: View, me: PlayerView | undefined) {
   if (v.mode === EXPLORE) return 'Paint can’t splat anyone';
+  if (v.mode === FREEZE_TAG) return (me ? TEAM_NAMES[me.team] + ' · ' : '') + 'Freeze rivals and thaw teammates';
   if (me && isTeams(v.mode)) return `You’re on ${TEAM_NAMES[me.team]}`;
   if (isHill(v.mode)) return 'Hold the hill';
   return v.ring ? 'One life: stay inside the ring' : 'Everyone for themselves';

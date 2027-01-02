@@ -1,9 +1,20 @@
 // What a match writes down as it is played, one line for each thing that happened.
+import type { Sale } from '../../games/moon-market/rules.ts';
 import type { Invoice } from '../../games/moving-day/rules.ts';
 
 export type Point = [number, number];
 /** One of the players, as they start or as they are now. `at` ends with the last of its axes, whatever is between. */
-export type Seat = { id: number; at?: number[]; team: number; level: number; money: number };
+export type Seat = {
+  id: number;
+  at?: number[];
+  team: number;
+  level: number;
+  money: number;
+  score: number;
+  gain: number;
+  basket: number[];
+  sale: Sale | null;
+};
 /** `k` is what kind of line it is, `t` the seconds into the match, and which of the rest are there depends on the kind. */
 export type Line = {
   k: string;

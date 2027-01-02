@@ -1,0 +1,160 @@
+button.pc-sign {
+  pointer-events: auto;
+  padding-right: 0.2em;
+  font-weight: 800;
+  cursor: pointer;
+}
+button.pc-sign::before {
+  content: '';
+  position: absolute;
+  inset: -5px 0;
+  min-height: 44px;
+}
+.pc-sign i {
+  padding: 0.35em 0.62em;
+  background: #23717c;
+  border-radius: 999px;
+  font-style: normal;
+}
+.pc-sign:is(:hover, :focus-visible) i {
+  background: var(--sun);
+  color: var(--navy);
+}
+
+.pc-book {
+  box-sizing: border-box;
+  width: min(41rem, calc(100% - 12px));
+  max-width: none;
+  max-height: calc(100dvh - 12px);
+  padding: 0;
+  margin: auto;
+  border: 3px solid #123444;
+  border-radius: 1.2rem;
+  background: #fff9df;
+  color: #123444;
+  font: 800 clamp(13px, 3.35vw, 18px)/1.2 var(--body);
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 6px 0 #06314160;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+.pc-book::backdrop {
+  background: #062635ab;
+}
+.pc-book header {
+  position: sticky;
+  top: 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 0.35em;
+  align-items: center;
+  background: #123444;
+  color: #fff9df;
+  padding: 0.55em 0.8em 0.7em;
+}
+.pc-book h2 {
+  font: 400 1.55em/1 var(--display);
+  margin: 0 0 0.12em;
+}
+.pc-now {
+  color: #ffdb62;
+}
+.pc-book header > div {
+  margin-right: auto;
+}
+.pc-book button {
+  font-size: 1em;
+  min-height: 44px;
+  padding: 0.45em 0.9em;
+}
+.pc-book button:focus {
+  outline-offset: -5px;
+  outline-color: #ffdb62;
+}
+.pc-book button.go:focus {
+  outline-color: #123444;
+}
+.pc-book table {
+  width: 100%;
+  table-layout: fixed;
+  border-spacing: 0;
+  text-align: center;
+  font-weight: 800;
+}
+.pc-book :is(td, th) {
+  padding: 0.52em 0;
+}
+.pc-book th:first-child {
+  width: 29%;
+  text-align: left;
+  padding-left: 0.55em;
+  border-left: 0.32em solid transparent;
+  overflow-wrap: anywhere;
+}
+.pc-book tr > :nth-last-child(-n + 2) {
+  width: 2.2em;
+  background: #1234440b;
+}
+.pc-book thead {
+  background: #fce294;
+}
+.pc-book thead tr + tr > * {
+  padding-top: 0;
+}
+.pc-book tbody tr:nth-child(even) {
+  background: #f8efd1;
+}
+.pc-book tbody .lead {
+  box-shadow: inset 0 0 0 2em #71e0c238;
+}
+.pc-book .miss {
+  color: #ab3125;
+}
+.pc-book .under {
+  color: #006752;
+}
+.pc-book footer {
+  border-top: 2px dashed #d7bc81;
+  padding: 0.67em 0.82em;
+  font-size: 0.93em;
+}
+.pc-book p {
+  margin: 0;
+}
+.pc-book p + p {
+  margin-top: 0.18em;
+  font-weight: 600;
+}
+@media (max-height: 400px) {
+  .pc-book {
+    font-size: 14px;
+  }
+  .pc-book header {
+    padding-block: 0.25em;
+  }
+  .pc-book :is(td, th) {
+    padding-block: clamp(0px, calc((100dvh - 253px) / 20), 0.25em);
+  }
+  .pc-book footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.1em 0.5em;
+    padding-block: 0.28em;
+  }
+  .pc-book p + p {
+    margin-top: 0;
+  }
+}
+@media (max-height: 282px) {
+  .pc-book {
+    font-size: 12px;
+  }
+  .pc-book header {
+    padding-block: 0;
+  }
+  .pc-book footer {
+    padding-block: 0.15em;
+  }
+}

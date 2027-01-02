@@ -61,7 +61,7 @@ export class Field extends Ground {
     const ring = this.m.ring!;
     const node = typeof s === 'number' ? s : nodeAt(nav, s.x, s.y, s.z);
     if (node < 0) return Math.hypot((s as Spot).x - ring.x, (s as Spot).z - ring.z);
-    const far = Math.hypot(nav.x[node] - ring.x, nav.z[node] - ring.z);
+    const far = Math.hypot(nav.x(node) - ring.x, nav.z(node) - ring.z);
     return this.out ? Math.max(far, this.out[node]) : far;
   }
   /**
@@ -92,7 +92,7 @@ export class Field extends Ground {
     let best = -1;
     for (let i = from; i < to; i++) {
       if (!good[i] || nav.off[i] || nav.low[i] || nav.wet[i] || this.outward(i) >= r) continue;
-      if (best < 0 || Math.abs(nav.y[i] - y) < Math.abs(nav.y[best] - y)) best = i;
+      if (best < 0 || Math.abs(nav.y(i) - y) < Math.abs(nav.y(best) - y)) best = i;
     }
     return best;
   }

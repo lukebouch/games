@@ -21,13 +21,14 @@ test('the crew gets a count-in, a move, a getaway and an invoice', () => {
 
 import { deal, furnish, pack } from './match.ts';
 import { HOUSES } from './houses/index.ts';
+import { HOUSE_NAMES, JOB_NAMES } from './houses/names.ts';
 import { apart, IDLE, overlaps, RADIUS, REACH, type Mover } from './physics.ts';
 import { LENGTH, WIDTH, truck } from './house.ts';
 import { SHOWPIECES, spec } from './items.ts';
 
 test('deals use distinct spots, fit in the bed and honour the note',()=>{
   const t=testMatch(movingDay,1);
-  for(const h of HOUSES.slice(0,3)) for(const n of [1,3,5,8]) for(const note of ['collector','vase',null] as const) {
+  for(const h of HOUSES.slice(0,HOUSE_NAMES.length)) for(const n of [1,3,5,8]) for(const note of ['collector','vase',null] as const) {
     const items=t.lucky(()=>deal(h,n,note));
     assert.equal(items.length,Math.min(28,6+n*3),h.name);
     assert.equal(items.filter(i=>SHOWPIECES.includes(spec(i).name)).length,Math.ceil(n/2));
@@ -110,7 +111,7 @@ test('50 deals at every crew size in every house are varied and fit the truck',(
   const notes=['vase','collector',null] as const;
   for(let seed=1;seed<=50;seed++) {
     const t=testMatch(movingDay,1,{}, {seed});
-    for(const h of HOUSES.slice(0,3)) for(let crew=1;crew<=8;crew++) {
+    for(const h of HOUSES.slice(0,HOUSE_NAMES.length)) for(let crew=1;crew<=8;crew++) {
       const items=t.lucky(()=>deal(h,crew,notes[seed%3])), kinds=items.map(spec);
       const label=h.name+' crew '+crew+' seed '+seed;
       assert.equal(items.length,Math.min(28,6+crew*3),label);
@@ -214,10 +215,17 @@ test('the clipboard charges the cap and credits the complete collection',()=>{
   t.run(8); assert.equal(m.invoice!.total,v.total);
 });
 
+test('the house the crew picks agrees with the one on the TV and in the journal',()=>{
+  assert.deepEqual(HOUSES.map(h=>h.name),JOB_NAMES);
+  for (const [i, name] of HOUSE_NAMES.entries()) {
+    assert.equal(HOUSES[i].name,name);
+    assert.ok(HOUSES[i+HOUSE_NAMES.length].second);
+  }
+});
 test('a crew of nine or more gets a pair of houses, with a job each and a truck for both',()=>{
-  for (const house of [0,1,2]) for (const people of [8,9,16]) {
+  for (const house of HOUSE_NAMES.keys()) for (const people of [8,9,16]) {
     const {m}=testMatch(movingDay,people,{house,robots:0}), big=people>8, h=HOUSES[m.house];
-    assert.equal(m.house,big?house+3:house);
+    assert.equal(m.house,big?house+HOUSE_NAMES.length:house);
     assert.equal(new Set(m.world.movers.map(p=>p.color)).size,people);
     assert.ok(m.world.movers.every((a,i)=>m.world.movers.every((b,j)=>i===j || apart(a,b)>2*RADIUS)));
     if (big) assert.ok(m.world.items.some(i=>i.x>h.second!) && m.world.items.some(i=>i.x<h.second!));
@@ -228,7 +236,7 @@ test('a crew of nine or more gets a pair of houses, with a job each and a truck 
 test('a pair of houses deals two packable jobs, with one vase of Grandma’s',()=>{
   for (let seed=1;seed<=10;seed++) {
     const t=testMatch(movingDay,1,{}, {seed});
-    for (const h of HOUSES.slice(3)) for (let crew=9;crew<=16;crew++) {
+    for (const h of HOUSES.slice(HOUSE_NAMES.length)) for (let crew=9;crew<=16;crew++) {
       const items=t.lucky(()=>furnish(h,crew,'vase'));
       assert.equal(items.length,Math.min(28,6+3*Math.ceil(crew/2))+6+3*Math.floor(crew/2)-(crew===16?2:0));
       assert.deepEqual(items.map(i=>i.id),items.map((_,n)=>n+1));

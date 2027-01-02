@@ -1,4 +1,15 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
+
+/**
+ * How many connections may be compressed at once, from MOST_COMPRESSED. What makes no sense is none, as is 0. Left out,
+ * it is none without worker threads either: unpacking then waits for the rooms, which in a crowd slows controls.
+ */
+export function compressedIn(text = '', workers = 0) {
+  if (!text.trim()) return workers ? 16 : 0;
+  const n = Number(text);
+  return Number.isInteger(n) && n > 0 ? n : 0;
+}
 
 export const LIMITS = {
   connections: 500,
@@ -47,18 +58,33 @@ export class Window {
   }
 }
 
+type Env = Record<string, string | undefined>;
+const digest = (s: string) => createHash('sha256').update(s).digest();
+/** Whether it comes from the Worker in edge/, which alone knows EDGE_SECRET. */
+export function fromEdge({ headers }: Pick<IncomingMessage, 'headers'>, env: Env = process.env) {
+  const said = headers['x-bonus-room-edge'];
+  return !!env.EDGE_SECRET && typeof said === 'string' && timingSafeEqual(digest(said), digest(env.EDGE_SECRET));
+}
 /**
- * The visitor's address. Headers count when TRUST_PROXY=1, or when it is unset and compose publishes the port on
- * loopback only, where just a local proxy can reach it. The tunnel's header is believed only for the tunnel's hostname,
- * which Caddy doesn't route, so LAN visitors can't forge it.
+ * Whether it came to the hostname that is only for the Worker, ORIGIN_HOST, from anyone else. They would get around the
+ * one public address, so they are told there is nothing there.
  */
-export function visitor(
-  req: Pick<IncomingMessage, 'headers' | 'socket'>,
-  env: Record<string, string | undefined> = process.env,
-): string {
+export function trespassing(req: Pick<IncomingMessage, 'headers'>, env: Env = process.env) {
+  const host = (req.headers.host ?? '').toLowerCase().replace(/\.?(:\d+)?$/, '');
+  return !!env.ORIGIN_HOST && host === env.ORIGIN_HOST.toLowerCase() && !fromEdge(req, env);
+}
+
+/**
+ * The visitor's address. The Worker says it, along with its secret. For everyone else, headers count when
+ * TRUST_PROXY=1, or when it is unset and compose publishes the port on loopback only, where just a local proxy can
+ * reach it. The tunnel's header is believed only for the tunnel's hostname, which Caddy doesn't route, so LAN visitors
+ * can't forge it.
+ */
+export function visitor(req: Pick<IncomingMessage, 'headers' | 'socket'>, env: Env = process.env): string {
   const h = req.headers;
   let ip = req.socket.remoteAddress ?? 'unknown';
-  if (
+  if (fromEdge(req, env)) ip = String(h['x-bonus-room-visitor'] || ip);
+  else if (
     env.TRUST_PROXY ? env.TRUST_PROXY === '1' : /^(127\.\d+\.\d+\.\d+|\[?::1\]?|localhost)$/.test(env.HOST_BIND ?? '')
   ) {
     const tunnel = env.TUNNEL_HOST && (h.host ?? '').toLowerCase() === env.TUNNEL_HOST;

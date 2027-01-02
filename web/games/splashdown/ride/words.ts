@@ -19,7 +19,7 @@ function does(kind: Kind): string {
   const words: Partial<Record<Kind, string>> = {
     paint: 'Water jug: more for every gun you carry',
     smock: 'Raincoat: it takes the first of a soaking for you',
-    wings: `Wings: ${forDevice({ keys: 'press Space', pad: 'press A', touch: 'tap Jump' })} in the air, high up, to fly`,
+    climbers: `Climbing boots: ${forDevice({ keys: 'hold Space', pad: 'hold A', touch: 'hold Jump' })} and push at a wall or a cliff to climb it`,
     boots: 'Spring boots: you jump more than twice as high',
     radar: `Radar: ${forDevice({
       keys: 'your map (Y)',
@@ -56,7 +56,7 @@ const RARE: readonly Kind[] = [
   'rpg',
   'smock',
   'sentry',
-  'wings',
+  'climbers',
   'boots',
   'radar',
   'scuba',

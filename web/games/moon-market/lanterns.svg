@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 224">
+ <defs>
+  <g id="ropes">
+   <path stroke="#170f2c" stroke-width="5" fill="none" d="M-4 11q145 110 320-18"/>
+   <use href="#lamp" transform="translate(65 98) rotate(7)"/>
+   <use href="#lamp" transform="translate(178 90) rotate(-5) scale(.7)"/>
+   <use href="#lamp" transform="translate(268 38) rotate(-8) scale(.5)"/>
+  </g>
+  <radialGradient id="light">
+   <stop stop-color="#ffa74f" stop-opacity=".55"/>
+   <stop offset="1" stop-color="#ff923d" stop-opacity="0"/>
+  </radialGradient>
+  <g id="lamp">
+   <circle r="83" fill="url(#light)"/>
+   <path d="M0-55V44" stroke="#1a122c" stroke-width="4"/>
+   <path d="M-10-25H10M-10 25H10M0 30v14" stroke="#df7a5c" stroke-width="7"/>
+   <rect x="-20" y="-23" width="40" height="46" rx="16" fill="#f78455" stroke="#562441" stroke-width="3"/>
+   <ellipse rx="13" ry="23" fill="#ffc96a"/>
+   <path d="M-19-12H19M-20-5H20M-20 4H20M-19 12H19" stroke="#c44c48" opacity=".7" stroke-width="2"/>
+  </g>
+ </defs>
+ <use href="#ropes"/><use href="#ropes" transform="translate(1200 -14) scale(-1 1)"/>
+</svg>

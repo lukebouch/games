@@ -134,6 +134,13 @@ export const VISITS: Record<string, Visit> = {
       [[2, 16, 33], [-4, 13, 14], [-4, 7, -10], 48],
     ],
   },
+  'Skyline Gardens': {
+    light: 'Honey sunlight',
+    shots: [
+      [[-23, 17, 39], [6, 9, 34], [0, 11.5, 0], 47],
+      [[35, 8, -18], [23, 7.6, -10], [0, 5, 0], 49, [0, 13, 0]],
+    ],
+  },
 };
 
 // Tip up to catch the northern lights above the cable and the ship.

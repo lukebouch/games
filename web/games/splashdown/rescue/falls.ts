@@ -23,7 +23,7 @@ export class Falls {
     const { m } = this;
     const { help, soak } = this.opened;
     const b = jumper(p);
-    if (m.infests || b.floored || !help.hasFriend(p)) return false;
+    if (m.infects || b.floored || !help.hasFriend(p)) return false;
     const q = m.find(by);
     if (q && isRobot(p.id)) m.crew?.warn(p, q);
     p.by = by;
@@ -54,7 +54,7 @@ export class Falls {
   /** Whoever is down on a side with nobody left up is out, as nobody will come. */
   abandon() {
     const { m } = this;
-    if (!m.teams || m.infests) return;
+    if (!m.teams || m.infects) return;
     for (const team of [RED, BLUE]) {
       const here = m.players.filter(p => p.team === team && !p.fate);
       if (here.every(p => jumper(p).floored)) for (const p of here) this.sink(p, false);

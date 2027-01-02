@@ -1,7 +1,7 @@
 // Paint, and the island's people: what a ball meets of them, what it leaves on them, and what they think of it.
 import { BALL_R, ticks } from '../../../engine/numbers.ts';
 import { sees } from '../../../engine/world.ts';
-import type { Player } from '../fight/players.ts';
+import { paintOf, type Player } from '../fight/players.ts';
 import type { Spot } from '../parts.ts';
 import { strewn } from '../toys/toy.ts';
 import { CROSS, DUCK, GONE, HOVER, RUN } from './act.ts';
@@ -43,7 +43,7 @@ export class Paint {
     const { village } = this;
     const { f, n } = this.met;
     const now = village.host.ticks;
-    f.coat = [...f.coat, stainOf(f, n, at, village.host.teams ? p.team : p.color)].slice(-COAT);
+    f.coat = [...f.coat, stainOf(f, n, at, paintOf(village.host.teams, p))].slice(-COAT);
     f.dries = village.after(DRIES);
     f.cross.set(p.id, village.after(HUFFS));
     f.up = village.after(30);

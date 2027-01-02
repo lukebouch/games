@@ -162,8 +162,8 @@ test('the ring still puts out whoever is down', () => {
   assert.deepEqual(m.view().floored, []);
 });
 
-test('there is none of it alone or in an infestation', () => {
-  for (const settings of [{ party: R.SOLO }, { mode: R.INFEST }]) {
+test('there is none of it alone or in an infection', () => {
+  for (const settings of [{ party: R.SOLO }, { mode: R.INFECT }]) {
     const { m, me, soak } = sides(settings);
     const [other] = m.players.filter(p => p !== me && (!m.teams || p.team !== me.team));
     soak(other, me);

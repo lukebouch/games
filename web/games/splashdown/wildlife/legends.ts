@@ -122,7 +122,7 @@ const MADE: readonly Legend[] = [
     rest: 1.5,
     leaves: 'runs',
     gold: 'goldMachine',
-    rare: ['wings', 'boots', 'rpg'],
+    rare: ['climbers', 'boots', 'rpg'],
   },
   {
     name: 'The Hermit',
@@ -178,7 +178,7 @@ const MADE: readonly Legend[] = [
     rest: 1.6,
     leaves: 'flies',
     gold: 'goldSniper',
-    rare: ['wings', 'jets', 'radar'],
+    rare: ['climbers', 'jets', 'radar'],
   },
   {
     name: 'The Golden Jackalope',
@@ -202,7 +202,7 @@ const MADE: readonly Legend[] = [
     rest: 0,
     leaves: 'sinks',
     gold: 'goldMachine',
-    rare: ['boots', 'wings', 'key'],
+    rare: ['boots', 'climbers', 'key'],
     shy: true,
   },
 ];

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+ <defs>
+  <g id="berry">
+   <circle r="15" fill="#7849bd" stroke="#381e46" stroke-width="4.2"/>
+   <circle cx="-2" cy="-3" r="11" fill="#aa73e5"/>
+   <ellipse cx="-6" cy="-6" rx="4" ry="3" fill="#f5ceff" transform="rotate(-30 -6 -6)"/>
+  </g>
+ </defs>
+ <g stroke="#381e46" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M47 39Q40 14 62 6" fill="none"/>
+  <path d="M50 23Q63 5 89 17l-11 4 6 8L70 27l-1 8Z" fill="#80c941"/>
+  <path d="M48 23Q42 5 15 10l9 8-8 8 16-2 3 6Z" fill="#5eb363"/>
+ </g>
+ <use href="#berry" x="48" y="80"/>
+ <use href="#berry" x="34" y="60"/>
+ <use href="#berry" x="63" y="61"/>
+ <use href="#berry" x="25" y="38"/>
+ <use href="#berry" x="74" y="39"/>
+ <use href="#berry" x="50" y="33"/>
+ <use href="#berry" x="50" y="54"/>
+</svg>

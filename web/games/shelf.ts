@@ -2,13 +2,18 @@
 export const SHELF = [
   'paintball',
   'splashdown',
+  'putter-cove',
   'moving-day',
   'boom-party',
+  'signal-cabin',
   'hung-out-to-dry',
   'night-shift',
+  'rapid-rescue',
   'jailbreak',
+  'moon-market',
   'doodle-dash',
   'tanks-rebirth',
+  'button-bonk',
 ];
 /** Games kept in the code, and tested, but off the shelf: nobody can pick them. */
 export const OFF: string[] = [];

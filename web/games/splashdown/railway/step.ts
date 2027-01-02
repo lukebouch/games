@@ -7,7 +7,7 @@ import type { Jumper, Way } from '../jumper.ts';
 import { whirling } from '../tempest/whirled.ts';
 import { landOn, meet } from './boarding.ts';
 import { letGo, ride } from './carried.ts';
-import { ROOF, into, outOf, trainAt, type Spot } from './cars.ts';
+import { into, outOf, trainAt, type Spot } from './cars.ts';
 import { beside, onTrack, newOn, on } from './line.ts';
 import { railsOf } from './rails.ts';
 
@@ -47,11 +47,11 @@ export function onTime(w: World, b: Jumper, tick?: number): void {
   else if (last?.hit !== undefined && now - last.hit < DAZED) b.train = { t: now, hit: last.hit };
   else b.train = { t: now };
 }
-/** Off by themselves, on a jetpack, on wings or on their hook's line. */
+/** Off by themselves, on a jetpack or on their hook's line. */
 function leaves(b: Jumper, k: Control, at: Body) {
   if (b.hook && k.b & GADGET && !b.gripped) return true;
   if (!(k.b & JUMP) || b.jumping || at.ground) return false;
-  return !!b.jets || (!!b.wings && at.y > ROOF);
+  return !!b.jets;
 }
 /** On the train, or near enough it to get on, or to be in its way. */
 export const trained: Way = (w, b, m, k) => {

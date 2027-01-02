@@ -44,8 +44,11 @@ function setup(change: Partial<G.Settings> = {}) {
   const play = () => begin(t);
   return { t, m, p, q, put: place, go, play, w };
 }
-/** Shots that hit someone crossing 9 metres away at a run, by someone who aims perfectly at what they see. */
-function shoot(rtt: number, jitter = 0, says = true) {
+/**
+ * Shots that hit someone crossing 9 metres away at a run, by someone who aims perfectly at what they see. `lost` is what
+ * the server leaves out of its time before the first of them, in seconds.
+ */
+function shoot(rtt: number, jitter = 0, says = true, lost = 0) {
   const { t, m, p, q, put } = setup();
   const ahead = new Predictor();
   const past = new Timeline<{ time: number; v: K.View }>();
@@ -108,7 +111,7 @@ function shoot(rtt: number, jitter = 0, says = true) {
   };
   let ready = false;
   for (let n = 0; n < 100 * 60; n++) {
-    now += TICK;
+    now += n === 100 ? lost : TICK;
     if (m.phase.is('play') && !ready) {
       put(p, 0, 0);
       p.weapon = P.newWeapon();
@@ -130,6 +133,13 @@ test('whoever aims well at what they see hits it, through 160 ms of lag and with
   ]) {
     const { shots, hits } = shoot(rtt, jitter);
     assert.ok(shots === 29 && hits >= 0.9 * shots, `${rtt}, ${jitter}: ${hits} of ${shots}`);
+  }
+});
+test('it is so again soon after the server has stalled, and left out what it could not make up for', () => {
+  for (const lost of [0.2, 0.5, 1.07]) {
+    const { shots, hits, rewind } = shoot(0.08, 0.02, true, lost);
+    assert.ok(shots === 29 && hits >= 0.9 * shots, `${lost}: ${hits} of ${shots}`);
+    assert.ok(Math.abs(rewind - shoot(0.08, 0.02).rewind) < 1.5, `${lost}: ${rewind}`);
   }
 });
 test("past the most there is, lag is the shooter's own problem", () => {

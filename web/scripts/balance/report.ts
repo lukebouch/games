@@ -113,7 +113,8 @@ function exposures(used: Row[], before?: Before) {
     a => a.label,
   );
   if (!samples.size) return [];
-  const isRate = used[0].game === 'boom-party';
+  const table = used[0].game === 'button-bonk';
+  const isRate = table || used[0].game === 'boom-party';
   const changes = exposureChanges(used, before);
   const lines = [...samples]
     .sort((a, b) => b[1].length - a[1].length)
@@ -122,7 +123,14 @@ function exposures(used: Row[], before?: Before) {
       const words = isRate ? rateText(values) : `${mean(values).toFixed(1)} (n=${list.length})`;
       return `${label}  ${words}${changeText(changes.get(label) ?? [], isRate, ' s')}`;
     });
-  return [isRate ? 'Wins per starting square' : 'Mean observed survival in seconds by robot exposure', ...lines];
+  return [
+    table
+      ? 'Wins by first seat'
+      : isRate
+        ? 'Wins per starting square'
+        : 'Mean observed survival in seconds by robot exposure',
+    ...lines,
+  ];
 }
 /** Compares means within a match, only where it happened to somebody in both matches. */
 function exposureChanges(used: Row[], before?: Before) {

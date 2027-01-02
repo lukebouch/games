@@ -1,0 +1,230 @@
+[data-screen='game'][data-game='rapid-rescue'] {
+  --bg: #087b84;
+  --text: #fffce5;
+  --deep: #103f43;
+  --card: #fff6d2;
+  --card-ink: #203b36;
+  --edge: #e6b960;
+  --go: #ffcd48;
+  --go-edge: #b85a1f;
+  --go-ink: #382315;
+}
+.rr-field,
+.rr-field canvas,
+.rr-over {
+  position: absolute;
+  inset: 0;
+}
+.rr-field canvas {
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+.rr-over {
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  top: var(--over-top, 0px);
+  bottom: var(--over-bottom, 0px);
+  color: #fff9dc;
+}
+.rr-score,
+.rr-sign {
+  background: #133f38;
+  border: 2px solid #fff6c5;
+  outline: 2px solid #10352f;
+  box-shadow:
+    0 4px 0 #102e27,
+    0 7px 14px #062c2b40;
+  font: 1rem/1.1 var(--display);
+}
+.rr-score {
+  position: absolute;
+  top: 0.8rem;
+  left: 0.8rem;
+  padding: 0.36em 0.76em 0.48em 0.28em;
+  border-radius: 1.25em;
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  & .kit-icon {
+    width: 2.7em;
+  }
+  & strong {
+    font-weight: inherit;
+    font-size: 1.16em;
+  }
+  & small {
+    font-size: 0.8em;
+    color: #ffe171;
+    margin-left: 0.7em;
+  }
+}
+.rr-track {
+  display: flex;
+  gap: 2px;
+  margin-top: 0.35em;
+  & i {
+    height: 0.38em;
+    flex: 1;
+    background: #638277;
+    border-radius: 1em;
+  }
+  & .safe {
+    background: #ffd243;
+  }
+  & .lost {
+    background: linear-gradient(55deg, transparent 31%, #ff9166 32% 62%, transparent 63%);
+  }
+}
+.rr-sign {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 0.4rem;
+  text-align: center;
+  border-radius: 1.2rem;
+  padding: 2.9rem 1.2rem 1.35rem;
+  margin: 1rem;
+  max-width: 28rem;
+  background: repeating-linear-gradient(0deg, #134840, #134840 41px, #0d3f37 41px, #0d3f37 43px);
+  & .kit-icon {
+    width: 5.2rem;
+    position: absolute;
+    top: -2.7rem;
+  }
+  & small {
+    font-size: 1.15rem;
+    color: #ffe171;
+  }
+  & strong {
+    font-weight: inherit;
+    font-size: clamp(1.48rem, 5vw, 2.3rem);
+  }
+  & span:not(.kit-icon) {
+    font:
+      600 1rem/1.35 system-ui,
+      sans-serif;
+  }
+  & b {
+    position: absolute;
+    bottom: -2.8rem;
+    border: 3px solid #fff7d8;
+    background: #e54529;
+    font: 1.8rem/3rem var(--display);
+    width: 3.35rem;
+    border-radius: 50%;
+    box-shadow: 0 3px #642c22;
+  }
+}
+[data-game='rapid-rescue'] {
+  & #hint {
+    background: #103f43ec;
+    color: #fffce5;
+    padding: 0.38rem 0.75rem;
+    border-radius: 1rem;
+  }
+  & .kit-touch {
+    --c: #ffcf45;
+    --ink: #423322;
+  }
+  & .kit-press {
+    background: #d94522;
+    border-color: #fffbe9;
+    box-shadow:
+      0 0.24em 0 #66241d,
+      inset 0 0 0 0.2em #f77830;
+    text-shadow: 0 1px #8c2110;
+  }
+  & .kit-press.held {
+    background: var(--c);
+    color: var(--ink);
+    text-shadow: none;
+    box-shadow: none;
+    translate: 0 3px;
+  }
+}
+[data-game='rapid-rescue']:not([data-tv]) {
+  & aside {
+    top: auto;
+    bottom: calc(var(--over-bottom, 0px) + 0.5rem);
+  }
+  & #roster {
+    background: #103f43df;
+    border-radius: 0.8rem;
+    padding: 0.35rem 0.6rem;
+  }
+}
+.touch:not(.pad)[data-game='rapid-rescue'] {
+  & #bar {
+    grid-template-columns: 1fr auto;
+    padding: 0.3rem 0.5rem;
+    gap: 0.3rem;
+  }
+  & #title {
+    display: none;
+  }
+  & #clock {
+    font-size: 1rem;
+    justify-self: start;
+  }
+  & #tools {
+    grid-column: 2;
+    flex-wrap: nowrap;
+    gap: 0.3rem;
+  }
+  & #tools button {
+    padding: 0.15em 0.4em;
+    font-size: 0.8rem;
+    white-space: nowrap;
+    min-height: 2.5rem;
+  }
+  & #hint {
+    font-size: 0.8rem;
+  }
+}
+@media (width < 700px), (height < 520px) {
+  .rr-score {
+    font-size: 0.79rem;
+    left: 0.5rem;
+    top: 0.5rem;
+  }
+  .rr-score .kit-icon {
+    width: 2rem;
+  }
+  [data-game='rapid-rescue']:not([data-tv]) aside {
+    display: none;
+  }
+}
+.touch[data-game='rapid-rescue']:not([data-tv]) aside {
+  display: none;
+}
+@media (height < 480px) {
+  .rr-sign {
+    padding: 0.6rem 1rem;
+    gap: 0.2rem;
+  }
+  .rr-sign .kit-icon {
+    display: none;
+  }
+  .rr-sign b {
+    bottom: -2rem;
+    line-height: 2rem;
+    font-size: 1.3rem;
+    width: 2.4rem;
+  }
+  .rr-score {
+    font-size: 0.7rem;
+    padding: 0.29em 0.55em 0.4em;
+  }
+  .rr-score .kit-icon {
+    display: none;
+  }
+  [data-game='rapid-rescue'] .kit-press {
+    width: 4.5rem;
+    height: 4.5rem;
+  }
+}
+[data-game='rapid-rescue'][data-phase='ended'] .rr-over {
+  display: none;
+}

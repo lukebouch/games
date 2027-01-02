@@ -13,18 +13,17 @@ import { guideOf } from '../../engine/nav.ts';
 import type { World } from '../../engine/world.ts';
 import type { GameMatch, ServerContext } from '../../kit/game.ts';
 import { endMusic } from '../../kit/match/music.ts';
-import { Phases } from '../../kit/match/phase.ts';
 import { Seats } from '../../kit/match/seats.ts';
 import { outcome, placeOf } from '../../kit/match/standings.ts';
 import { clamp, lerp, shuffle } from '../../kit/math.ts';
 import { isRobot } from '../../kit/robots.ts';
+import { finish } from '../../kit/steps.ts';
 import { SPECTATOR, TICK } from '../../shared/protocol.ts';
+import { ahead } from './ahead.ts';
 import { settle } from './arms/pocket.ts';
+import { Camps } from './camps.ts';
 import { Barrage } from './barrage.ts';
-import { isGilded, marksOf } from './chests/hoard.ts';
-import { closingRing } from './closing.ts';
 import { deal as dealDress, statesOf } from './dress/deal.ts';
-import { withDress } from './dress/world.ts';
 import { board, heightOver, step, type Jumper } from './drop.ts';
 import * as P from './fight/guns.ts';
 import * as K from './fight/messages.ts';
@@ -32,33 +31,32 @@ import * as G from './fight/numbers.ts';
 import { REWIND, ago, newPlayer, type Bait, type Flying, type Player } from './fight/players.ts';
 import { inRing, type Ring } from './fight/ring.ts';
 import { Finds } from './finds.ts';
-import { STANDS, flightOver, ticksOf, type Flight } from './flight.ts';
-import { KINDS, WORN, deal, gunWith, hideKeys } from './gear.ts';
-import { hostOf } from './host.ts';
+import { STANDS, ticksOf, type Flight } from './flight.ts';
+import { WORN, gunWith } from './gear.ts';
+import { countdown, hostOf } from './host.ts';
 import { scoutHunt } from './hunt/server.ts';
-import { island, isIsland, isPlayable } from './island.ts';
+import { island, isIsland } from './island.ts';
 import { Journal } from './journal.ts';
-import { openIsland, type Opened } from './opening.ts';
-import { pals } from './pals/server.ts';
+import { groundOf, layOut } from './layout.ts';
+import type { Opened } from './opening.ts';
 import { isCarried, unaided } from './jumper.ts';
 import { type Host, jumper, plainly, type Part, type Spot } from './parts.ts';
-import { chartOf } from './chart.ts';
-import { USE_ELSE, USE_FIND, type Chute, type Own, type View } from './protocol.ts';
+import { USE_ELSE, USE_FIND, type Ahead, type Chute, type Own, type View } from './protocol.ts';
 import { Crew } from './robots/crew.ts';
 import { Jumps } from './robots/jump.ts';
 import { Falls } from './rescue/falls.ts';
 import { kept } from './rescue/step.ts';
+import { prepare, take, type Ready } from './ready.ts';
 import * as R from './rules.ts';
 import { ashoreIn } from './sea/ashore.ts';
 import { DAYS as SKIES } from './skies/days.ts';
-import { pick as pickSky } from './skies/skies.ts';
+import { pick as pickSky, played } from './skies/skies.ts';
 import './sound/music.ts';
 import { leavesOf } from './steeds/ground.ts';
-import { stock } from './stock.ts';
 import { scoutToys } from './toys/toys.ts';
-import { DAYS, dayFor } from './twists/days.ts';
+import { DAYS } from './twists/days.ts';
 import { fightOf, flightView, ownFight, statsOf } from './view.ts';
-import { deal as dealTown, parties, withTown } from './visitors/town.ts';
+import { deal as dealTown, parties } from './visitors/town.ts';
 import { read, type Input } from './wardrobe/wish.ts';
 import { scoutShore } from './wave/coming.ts';
 
@@ -69,16 +67,6 @@ const ACTIVE = K.FIRE | K.JUMP | K.USE;
 /** Ticks after it has left that browsers are told how long ago the plane set off. */
 const AFTER = 1200;
 
-/** A world that is this match's alone, for what stands about in it only this time. */
-const ownOf = (w: World): World => (w.under ? w : { ...w, under: w });
-/** What there is to find at each of LOOT this time. `day` is one of DAYS, which may swap some of it. */
-function findsFor(w: World, day: number, rnd: () => number) {
-  const { swap } = DAYS[day];
-  const chart = chartOf(w);
-  const loot = stock(deal(chart.loot.length, rnd), rnd, chart);
-  const swapped = loot.map(n => (n && swap ? 1 + KINDS.indexOf(swap(KINDS[n - 1], rnd)) : n));
-  return hideKeys(swapped, marksOf(w, 'chest').filter(isGilded).length, rnd);
-}
 type Having<H extends keyof Part> = Part & Required<Pick<Part, H>>;
 
 export class Splashdown implements GameMatch<View, Own, Input> {
@@ -87,10 +75,11 @@ export class Splashdown implements GameMatch<View, Own, Input> {
   readonly world: World;
   /** The island with this match's own things standing about on it, for whatever keeps people out of them. */
   readonly land: World;
-  /** Two sides, or everyone alone. */
+  /** Anyone may have others on their side, and `split` is that there are two of those from the start. */
   readonly teams: boolean;
+  readonly split: boolean;
   /** Whoever is soaked through joins the side that did it, rather than going out. */
-  readonly infests: boolean;
+  readonly infects: boolean;
   readonly ring: Ring;
   readonly flight: Flight;
   /** What is different today: one of DAYS. */
@@ -100,7 +89,7 @@ export class Splashdown implements GameMatch<View, Own, Input> {
   /** Who is visiting and what is different about the places, for the log. */
   readonly today: { visitors: string[]; places: string[] };
   /** Its `left` is in ticks. */
-  readonly phase = new Phases<K.Phase>('ready', G.ticks(G.COUNTDOWN));
+  readonly phase = countdown();
   ticks = 0;
   readonly barrage: Barrage;
   readonly finds: Finds;
@@ -116,7 +105,7 @@ export class Splashdown implements GameMatch<View, Own, Input> {
   readonly diary: Journal;
   /** How far off anyone can be made out this tick, as a share of how far on a clear day. */
   sight = 1;
-  private readonly ctx: ServerContext<R.Settings>;
+  private readonly ctx: ServerContext<R.Settings, Ahead>;
   private readonly sides: Sides;
   /** It started with someone alone and no robots, so there is nobody to be the last one left of. */
   private readonly alone: boolean;
@@ -128,6 +117,7 @@ export class Splashdown implements GameMatch<View, Own, Input> {
   private readonly jumps = new Jumps(this);
   /** Which of STANDS each person started from. */
   private readonly stands = new Map<number, number>();
+  readonly camping = new Camps(this);
   /** What is plainest to press G or Q for, for each person, as `Own.use` tells them, looked into every few ticks. */
   private readonly meant = new Map<number, string>();
   /** Ticks since the plane set off, which one it did at, and how long it is in the air. */
@@ -138,67 +128,66 @@ export class Splashdown implements GameMatch<View, Own, Input> {
   private asked: { [H in keyof Part]?: readonly Part[] } = {};
   private known = 0;
 
-  /** Visitors only come to the island itself. `how` is what is different about its places. */
+  /**
+   * Visitors only come to the island itself. `how` is what is different about its places. See ahead.ts for those.
+   * `ready` is the island laid out for this match already, with all of that settled.
+   */
   constructor(
-    ctx: ServerContext<R.Settings>,
+    ctx: ServerContext<R.Settings, Ahead>,
     rnd: () => number = Math.random,
     field: World = island(ctx.settings.map),
     town = isIsland(field) ? dealTown(rnd) : [],
     how?: number,
+    ready?: Ready,
   ) {
     this.ctx = ctx;
     this.rnd = rnd;
     const settings = (this.settings = { ...ctx.settings });
-    const whole = settings.minutes * 60;
     // Which sky it is comes first, as what the places are like goes by the season.
-    this.sky = pickSky(settings.sky, rnd, ctx.music);
-    const states = how ?? (isIsland(field) ? dealDress(rnd, SKIES[this.sky]) : 0);
-    this.today = { visitors: parties(town).map(p => p.visitor.id), places: statesOf(states).map(s => s.id) };
-    this.world = ownOf(withTown(withDress(field, states), town));
-    this.ring = closingRing(this.world, whole * (1 - R.QUIET), rnd);
+    const sky = ready?.ground.sky ?? ctx.ahead?.sky ?? pickSky(settings.sky, rnd, ctx.music);
+    const states = how ?? ctx.ahead?.dress ?? (isIsland(field) ? dealDress(rnd, SKIES[sky]) : 0);
+    const ground = ready?.ground ?? finish(groundOf({ field, sky, states, town }, settings, rnd));
+    this.sky = sky;
+    this.world = ground.world;
+    this.land = ground.land;
+    this.ring = ground.ring;
+    this.today = {
+      visitors: parties(ground.town).map(p => p.visitor.id),
+      places: statesOf(ground.states).map(s => s.id),
+    };
+    played(ctx.music, sky);
     this.barrage = new Barrage(this);
 
-    this.teams = settings.party !== R.SOLO;
-    this.infests = R.infests(settings);
-    this.seats = new Seats(ctx, newPlayer, [], this.teams ? undefined : G.MOST);
+    this.teams = R.hasSides(settings);
+    this.split = settings.party !== R.SOLO;
+    this.infects = R.infects(settings);
+    this.seats = new Seats(ctx, newPlayer, [], this.split ? undefined : G.MOST);
     this.seats.addPeople();
     const { people } = this.seats;
     // Settled here for the whole match, whoever comes and goes: friends only make one side if as many robots as that
     // find room on the other.
     const together = settings.party === R.TOGETHER && !(settings.fill > 0 && people.length * 2 > G.MOST);
-    this.sides = { teams: this.teams, together, most: G.MOST };
+    this.sides = { teams: this.split, together, most: G.MOST };
     const order = dealSides(people, this.sides, rnd);
     const robots = this.robotsFor(people.length);
     this.alone = people.length === 1 && !robots;
-    seatRobots(this.seats, robots, { names: G.ROBOTS, sideOf: () => (this.teams ? this.smaller() : G.SOLO), rnd });
-    this.crew = robots ? this.hire(whole) : null;
+    seatRobots(this.seats, robots, { names: G.ROBOTS, sideOf: () => (this.split ? this.smaller() : G.SOLO), rnd });
+    this.camping.pitch();
+    this.crew = robots ? this.hire(settings.minutes * 60) : null;
     for (const p of this.seats.robots) order.push(this.players.indexOf(p));
     for (const i of order) this.enter(this.players[i]);
     this.song = ctx.music.cue('island').seed;
 
-    this.land = { ...this.world };
-    this.flight = flightOver(field.w, field.d, rnd);
+    const layout = ready?.layout ?? finish(layOut(ground, settings, this.host()));
+    this.flight = layout.flight;
     this.long = ticksOf(this.flight);
-    this.day = dayFor(settings.twist, rnd);
-    this.finds = new Finds(this, findsFor(this.world, this.day, rnd));
-    const host = this.host();
-    this.opened = openIsland(host, {
-      island: isPlayable(field) ? field : null,
-      world: this.world,
-      flight: this.flight,
-      states,
-      town,
-      day: this.day,
-      sky: this.sky,
-      seconds: whole,
-      room: ctx.music,
-      smocks: this.finds.smocks,
-    });
+    this.day = layout.day;
+    this.finds = new Finds(this, layout);
+    this.opened = layout.opened;
     this.falls = new Falls(this, this.opened);
     this.parts = this.opened.parts;
-    // The small animals that take to people find room among everything else, and are the last that G is for.
-    this.parts = [...this.parts, pals(host, this.opened.taken, this.opened.herds)];
-    this.marks.prepare();
+    this.marks.prepare(layout.landings);
+    ready?.begin(this);
     for (const p of shuffle([...this.players], rnd)) this.takeOff(p);
     this.lookOut();
     this.diary = new Journal(this);
@@ -248,7 +237,7 @@ export class Splashdown implements GameMatch<View, Own, Input> {
   }
   /** What the parts of the island may do in this match. */
   host(): Host {
-    return hostOf(this);
+    return hostOf(() => this, this);
   }
   /** People are all on one of the two sides. */
   get together() {
@@ -266,6 +255,9 @@ export class Splashdown implements GameMatch<View, Own, Input> {
   /** Ticks since the plane set off, up to a while after it has gone, and the one it did at. */
   get aloft() {
     return { aloft: Math.min(this.flying, this.long + AFTER), since: this.since };
+  }
+  get camps() {
+    return this.camping.all;
   }
   /** How wet they are, 0 to 1. */
   wetness(p: Player) {
@@ -315,6 +307,8 @@ export class Splashdown implements GameMatch<View, Own, Input> {
     if (seat) this.drop(seat);
     const p = this.seats.newcomer(id, color);
     p.team = team;
+    // A robot may have had to change colour for them.
+    if (!late) this.camping.pitch();
     this.diary.note('join', p, seat);
     if (late) this.eliminate(p, 'late');
     return p;
@@ -533,8 +527,8 @@ export class Splashdown implements GameMatch<View, Own, Input> {
     this.falls.abandon();
     const remaining = this.players.filter(p => !p.fate);
     // The clock stays at zero in overtime. Only solo practice ends on time.
-    // An infestation could go back and forth for ever, so there the bigger side wins once time is up.
-    const isUp = this.alone || (this.infests && this.left[0] !== this.left[1]);
+    // An infection could go back and forth for ever, so there the bigger side wins once time is up.
+    const isUp = this.alone || (this.infects && this.camping.leads());
     const isDecided =
       (isUp && !this.phase.left) || (!this.alone && new Set(remaining.map(p => this.sideOf(p))).size <= 1);
     // Robots alone play to a decision. In a room, it stops when the last person is out.
@@ -636,7 +630,7 @@ export class Splashdown implements GameMatch<View, Own, Input> {
     delete b.floored;
     for (const kind of WORN) delete b[kind];
   }
-  /** Soaked through in an infestation: from now on they are on `team`, and lie there a moment before they get up. */
+  /** Soaked through in an infection: from now on they are on `team`, and lie there a moment before they get up. */
   private turn(p: Player, team: number, by: Player | undefined) {
     // Robots of the side they leave hear of it, as they would of anyone going out.
     if (by && isRobot(p.id)) this.crew?.warn(p, by);
@@ -692,11 +686,11 @@ export class Splashdown implements GameMatch<View, Own, Input> {
     const q = this.find(by);
     // Whoever was down already has been counted.
     const counts = !jumper(p).floored;
-    if (counts && !this.infests) p.downs++;
+    if (counts && !this.infects) p.downs++;
     if (!this.falls.floors(p, by)) {
       this.fall(p, by);
       p.near.clear();
-      if (this.infests) this.turn(p, blow.team, q);
+      if (this.infects) this.turn(p, blow.team, q);
       else this.eliminate(p, 'splat');
       this.tellOut({ by, on: p.id });
     }
@@ -739,14 +733,14 @@ export class Splashdown implements GameMatch<View, Own, Input> {
     return placeOf(this.players, p, stood);
   }
   /**
-   * Whichever side, or person, lasted longest. With both sides still in, as when only robots are left or an infestation
+   * Whichever side, or person, lasted longest. With both sides still in, as when only robots are left or an infection
    * runs out of time, the one with more.
    */
   private winners(): string[] {
     const here = this.players.filter(p => (isRobot(p.id) || this.seats.person(p.id)) && p.fate !== 'late');
     const left = (side: number) => (this.teams ? here.filter(p => p.team === side && !p.fate).length : 0);
     return lastSides(here, p => this.sideOf(p), left).map(side =>
-      this.teams ? G.TEAM_NAMES[side] : this.nameOf(this.find(side)!),
+      this.teams ? this.camping.nameOf(side) : this.nameOf(this.find(side)!),
     );
   }
 
@@ -783,15 +777,20 @@ export class Splashdown implements GameMatch<View, Own, Input> {
 
 export const splashdown = R.GAME.server({
   input: read,
-  start: ctx => new Splashdown(ctx),
+  start: ctx =>
+    new Splashdown(ctx, undefined, undefined, undefined, undefined, take(ctx.ahead, ctx.settings, ctx.failed)),
   wire: K.wire as never,
-  prepare: s => {
+  prepare: (s, ahead, spent = 0) => {
     const w = island(s.map);
     scoutShore(w);
     leavesOf(w);
-    scoutToys(w, 1.5);
-    scoutHunt(w, 1.5);
     if (s.fill && guideOf(w, 2)) ashoreIn(w);
+    const toys = scoutToys(w, 1.5);
+    // The match itself comes before finding all there is to hunt for, which one can begin without.
+    if (ahead && !prepare(ahead, s, toys, spent)) return;
+    if (toys) scoutHunt(w, 1.5);
+    else scoutToys(w, 1.5);
   },
+  ahead,
 });
 export type { Input };

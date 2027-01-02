@@ -21,7 +21,8 @@ import { hostName, moved } from './facts.ts';
 import { Views, type ViewMsg } from './views.ts';
 
 export type Ports = {
-  open: () => Socket;
+  /** `small` asks for one that is compressed, which costs the server more. */
+  open: (small: boolean) => Socket;
   /** Seconds. */
   now: () => number;
   later: (run: () => void, ms: number) => void;
@@ -33,6 +34,8 @@ export type Ports = {
   clock: { reset: () => void; sample: (sent: number, server: number) => void };
   /** An update is being applied now, so a connection lost is the server restarting. */
   updating?: () => boolean;
+  /** Whether what is on screen can carry on over another connection, unnoticed. */
+  lasting?: () => boolean;
 };
 /** What the page does about it. `changed` comes last, whenever there is something new to draw. */
 export type Hooks = {
@@ -61,7 +64,21 @@ export type Hooks = {
   left: () => void;
 };
 type Said<T extends ServerMsg['t']> = Extract<ServerMsg, { t: T }>;
-const TRIES = 12;
+/**
+ * A lost connection is tried again every second while the server keeps their place in the room (AWAY_GRACE), and then
+ * every 2. After about 85 seconds of waiting it ends: a room that everyone lost has closed by then, as it is kept for a
+ * minute (EMPTY_GRACE) from when the server notices, which takes it up to 20 seconds.
+ */
+const PATIENT_MS = 84_000;
+const SOON_TRIES = 15;
+const SOON_MS = 1000;
+const LATER_MS = 2000;
+/**
+ * The server only takes so many connections a minute from one house (`connectsPerMin`), and counts each that reaches it.
+ * So after one that did, but didn't get them in, the next waits a second, then 2, 4 and at most this. That is about 10 a
+ * minute, which leaves room for 5 people at once.
+ */
+const REACHED_MS = 8000;
 const OTHER_TAB = 4001;
 /** What the server closes with as it stops to restart, as when an update is applied. */
 const RESTART = 1012;
@@ -78,8 +95,19 @@ const RESTART_MS = 2000;
  */
 const WEAK = 1.5;
 const DEAD = 6;
+/**
+ * Unanswered for SILENT, or for DOUBTED once there is reason to think that it has gone, as when the page wakes, another
+ * is opened beside it. That one takes over if it opens before a word comes on the first, so one that is only slow, or
+ * stuck for a moment, is kept. SILENT is longer than the server itself is ever stuck, when another would be no better. At
+ * most once in SPARING seconds, as the server only takes so many from one house.
+ */
+const SILENT = 3;
+const DOUBTED = 1;
+const SPARING = 10;
 /** Seconds the server may take to answer before the connection is shown as slow. */
 const SLUGGISH = 0.25;
+/** Seconds longer than at best that an answer takes once more is on its way here than the network carries. */
+const BEHIND = 0.3;
 /** Seconds between telling the server that they are still doing things. */
 const ACTIVE = 30;
 
@@ -125,7 +153,23 @@ export class Session {
   private asked = 0;
   /** When it was last asked. */
   private pinged = 0;
+  /** The least an answer took on this connection, and how much longer than that the last one did. */
+  private quickest = Infinity;
+  private late = 0;
+  /** Whether this page asks for compressed connections, and whether it has asked for one instead of this one. */
+  private small = false;
+  private shrinking = false;
+  /** How long it may go unanswered before another is opened beside it, and when one last was. */
+  private patience = SILENT;
+  private spared = -Infinity;
+  /** Counts the connections it has moved to, as only the last is watched. It may go back to one. */
+  private turn = 0;
   private tries = 0;
+  /** How long it has waited between those, in all. */
+  private waited = 0;
+  /** Whether the server was reached on this connection, without being let in yet, and how many in a row ended so. */
+  private reached = false;
+  private unseated = 0;
   /** When they last did anything, and when the server was last told how long ago that was. */
   private active = 0;
   private told = 0;
@@ -142,6 +186,7 @@ export class Session {
       lost: code => this.lost(code),
       alive: () => {
         this.asked = 0;
+        this.patience = SILENT;
         if (this.weak) {
           this.weak = false;
           hooks.changed();
@@ -225,12 +270,13 @@ export class Session {
   }
   /**
    * The network may be back, or the page was asleep and its connection may have gone meanwhile. One being waited for is
-   * tried now, and one that is open is asked whether it is still there.
+   * tried now, and one that is open is asked whether it is still there, and given less time to say so.
    */
   nudge() {
     if (!this.joined && !this.isTv) return;
-    if (!this.connected) this.connect();
-    else this.ping1();
+    if (!this.connected) return this.connect();
+    this.patience = DOUBTED;
+    this.ping1();
   }
   /** A TV only stops showing the room, and shows its code again. */
   leave() {
@@ -272,9 +318,61 @@ export class Session {
   private connect() {
     if (this.incompatible) return;
     if (this.isTv) this.tvReturn = this.code;
-    this.link.connect();
+    this.reached = false;
+    this.link.connect(this.small);
+    this.opened();
+  }
+  private opened() {
+    this.quickest = Infinity;
+    this.late = 0;
+    this.shrinking = false;
     this.asked = this.pinged = this.ports.now();
-    this.watch(this.link.mark());
+    const turn = ++this.turn;
+    const here = this.link.mark();
+    this.watch(() => here() && turn === this.turn);
+  }
+  /** Opens another beside one that may have gone. */
+  private spare() {
+    const { asked } = this;
+    const now = this.ports.now();
+    if (!this.joined || !this.connected || now - this.spared < SPARING) return;
+    this.spared = now;
+    this.link.replace(
+      this.small,
+      () => this.asked === asked,
+      () => {
+        if (this.isTv) this.tvReturn = this.code;
+        this.opened();
+      },
+    );
+  }
+  /**
+   * Answers wait behind the views before them, so on a network that is too slow for those each takes longer than the
+   * last. After a stall it is the other way round, and somewhere far away they all take as long. Only players move, whose
+   * place is kept for them: a viewer could find the room full.
+   */
+  private measure(took: number) {
+    const { late } = this;
+    this.quickest = Math.min(this.quickest, took);
+    this.late = took - this.quickest;
+    if (this.late < BEHIND || this.small || this.shrinking || this.spectating) return;
+    if (this.room?.phase !== 'match' || !this.ports.lasting?.()) return;
+    if (late < BEHIND || this.late < late) {
+      // Not sure yet, so it asks again sooner than it would.
+      const here = this.link.mark();
+      return this.ports.later(() => {
+        if (here()) this.sync();
+      }, 250);
+    }
+    this.shrinking = true;
+    this.link.replace(
+      true,
+      ws => !!ws.extensions,
+      () => {
+        this.small = true;
+        this.opened();
+      },
+    );
   }
   private watch(here: () => boolean, deferred = 0) {
     const scheduled = this.ports.now();
@@ -295,6 +393,8 @@ export class Session {
         this.weak = weak;
         this.hooks.changed();
       }
+      // A page that was held up runs this before it reads what has come.
+      if (this.asked && now - this.asked >= this.patience && now - scheduled < 1) this.spare();
       if (now - this.pinged >= 1) this.sync();
       this.watch(here, deferred);
     }, 500);
@@ -303,6 +403,7 @@ export class Session {
   /** The first thing to say on a new connection: what this page is here for. */
   private hello(): ClientMsg {
     const { code, token, ports } = this;
+    this.reached = true;
     if (this.isTv) return { t: 'tv', protocol: PROTOCOL, key: ports.tv.key(), tv: this.tv || ports.tv.get(), code };
     if (this.quick) return { t: 'quick', protocol: PROTOCOL, token };
     if (this.spectating) return { t: 'watch', protocol: PROTOCOL, code };
@@ -315,6 +416,7 @@ export class Session {
     const was = this.shownPing;
     if (took >= 0) this.ping = this.ping ? this.ping * 0.75 + took * 0.25 : took;
     if (this.shownPing !== was) this.hooks.changed();
+    this.measure(took);
   }
   /** The ping in steps of 50 ms, while it is shown. */
   private get shownPing() {
@@ -323,7 +425,10 @@ export class Session {
   private failed(m: Said<'error'>) {
     if (m.protocol !== undefined && !this.accept(m)) return;
     if (this.isTv) this.tell(m.text);
-    else if (this.joined) this.exit(m.text);
+    else if (this.joined && m.later) {
+      this.link.drop();
+      this.lost(0);
+    } else if (this.joined) this.exit(m.text);
     else this.complain(m.text);
   }
   private inRoom(code: string) {
@@ -366,7 +471,8 @@ export class Session {
     const restarted = this.restarting;
     this.joined = true;
     this.waiting = waiting;
-    this.tries = 0;
+    this.tries = this.waited = this.unseated = 0;
+    this.reached = false;
     this.room = null;
     this.code = code;
     this.restarting = false;
@@ -412,15 +518,19 @@ export class Session {
     // Once it is restarting, every try that fails is too, until it is back.
     if (code === RESTART || this.ports.updating?.()) this.restarting = true;
     this.tries++;
+    if (this.reached) this.unseated++;
     if (this.restarting && !tv) {
       if (this.tries > RESTART_TRIES) return this.exit('Bonus Room took too long to come back. Join your room again.');
       return this.tryAgain(RESTART_MS);
     }
-    if (this.tries > TRIES && !tv) return this.exit('Lost the connection.');
+    if (this.waited >= PATIENT_MS && !tv) return this.exit('Lost the connection.');
     this.notice = this.status = tv && !this.joined ? 'Can’t reach the server. Trying again…' : 'Reconnecting…';
     if (tv) return this.tryAgain(Math.min(30, this.tries) * 1000);
     // At once the first time, as most drops are a moment's.
-    this.tryAgain(this.tries === 1 ? 0 : 1000);
+    let ms = this.tries === 1 ? 0 : this.tries <= SOON_TRIES ? SOON_MS : LATER_MS;
+    if (ms && this.reached) ms = Math.max(ms, Math.min(REACHED_MS, SOON_MS * 2 ** (this.unseated - 1)));
+    this.waited += ms;
+    this.tryAgain(ms);
   }
   private tryAgain(ms: number) {
     this.weak = false;

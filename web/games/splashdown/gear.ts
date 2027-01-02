@@ -8,7 +8,7 @@ import { BLUNDERBUSS, BOUNCER, BUBBLES, SLINGSHOT } from './arms/guns.ts';
  * Guns, some of them of gold; jugs of water (`paint`), which bring more for every gun carried; water balloons
  * (`grenades`) and a sentry to set down; a raincoat (`smock`) to pull on, which takes the first of a soaking for
  * whoever wears it;
- * wings for one more flight; boots to jump high in; a radar, which shows everyone near on the map; a scuba tank to
+ * boots to climb walls and cliffs in, and others to jump high in; a radar, which shows everyone near on the map; a scuba tank to
  * breathe from under water and fins to swim fast in; a jetpack; a grappling hook;
  * and a golden key, for the gilded chests. Then guns that are each for one thing, more to throw or set down, and a bush
  * to wear, which are finds of their own (arms/).
@@ -27,7 +27,7 @@ export const KINDS = [
   'grenades',
   'smock',
   'sentry',
-  'wings',
+  'climbers',
   'boots',
   'radar',
   'scuba',
@@ -49,7 +49,7 @@ export const KINDS = [
 export type Kind = (typeof KINDS)[number];
 /** What is worn or carried once and has a flag of its own on whoever has it. */
 export const WORN = [
-  'wings',
+  'climbers',
   'boots',
   'radar',
   'scuba',
@@ -100,7 +100,7 @@ const ODDS: Record<Kind, number> = {
   grenades: 15,
   smock: 11,
   sentry: 3,
-  wings: 5,
+  climbers: 5,
   boots: 5,
   radar: 4,
   scuba: 4,
@@ -151,7 +151,7 @@ export const NAMES: Record<Kind, string> = {
   grenades: 'Water balloons',
   smock: 'Raincoat',
   sentry: 'Sentry',
-  wings: 'Wings',
+  climbers: 'Climbing boots',
   boots: 'Spring boots',
   radar: 'Radar',
   scuba: 'Scuba tank',
@@ -233,7 +233,7 @@ const WEIGHT: Record<Kind, number> = {
   grenades: 0.005,
   smock: 0.01,
   sentry: 0.02,
-  wings: 0.01,
+  climbers: 0.005,
   boots: 0.005,
   radar: 0.005,
   scuba: 0.015,

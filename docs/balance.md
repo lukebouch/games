@@ -13,9 +13,11 @@ npm run balance -- --game splashdown --players 8 --set party=2 --set minutes=7
 npm run balance -- --game hung-out-to-dry --players 4 --set mode=1
 npm run balance -- --game moving-day --players 3 --set house=0 --set notes=0
 npm run balance -- --game jailbreak --players 3 --seconds 180
+npm run balance -- --game button-bonk --players 2,4,8 --set table=2 --runs 12
+npm run balance -- --game moon-market --players 3,5,7 --set rounds=9 --runs 12
 ```
 
-Omit `--game` to cover all seven supported games. The default is four seats, except Night Shift runs two and four, and Splashdown runs eight. One run per roster starts at seed 1. Each additional run increases the seed by one. A comma-separated roster list reuses the same seeds for each count. Choose a specific game to override settings. Use numeric entries from its rules file, one `--set key=value` per change. Use `--players` for the total roster including the guard. The harness can request exact robot counts beyond the host menu's presets. Splashdown supports 8, 18 or 24. Hung Out to Dry teams require even counts. The game still applies its own conditional settings and mode rules.
+Omit `--game` to cover all nine supported games. The default is four seats, except Night Shift runs two and four, and Splashdown runs eight. One run per roster starts at seed 1. Each additional run increases the seed by one. A comma-separated roster list reuses the same seeds for each count. Choose a specific game to override settings. Use numeric entries from its rules file, one `--set key=value` per change. Use `--players` for the total roster including the guard. The harness can request exact robot counts beyond the host menu's presets. Splashdown supports 8, 18 or 24. Hung Out to Dry teams require even counts. The game still applies its own conditional settings and mode rules.
 
 The lab runs one process at a time. Each trial has a 1,200-second simulated limit by default, configurable from 1 to 3,600. A batch allows at most 1,000 trials. Each worker has a 10-minute wall timeout, 1,536 MiB V8 old-space limit and 8 MiB output limit. These do not cap total resident memory. Large islands and navigation can be costly. Use a short single-game run before scaling up. A worker error or timeout stops the batch.
 
@@ -48,6 +50,8 @@ Incomplete matches and truncated journals are excluded from outcome estimates. J
 
 ## What to inspect
 
+- **Button Bonk** reports the top score, margin, draws, five-point shots and misses. Wins by first seat follow each button from its opening coordinates even as seats rotate. A tie gives nobody a win.
+- **Moon Market** reports stars, the winning margin and draws alongside the numbers of canceled offers, purchases and coins paid. A set needs one of each fruit. Use `--players` for the number of shoppers. Both table games take two to eight robots.
 - **Paintball** rotates through fitting maps by seed when no map is fixed. Compare outright Red and Blue wins and draws within each team map. Split by roster and settings. A live robot within two horizontal metres of an anchor for 20 sampled seconds gets a possible stuck flag with time and location. Defending a position can trigger it too.
 - **Splashdown** uses the normal island and allows a zero-human start to play until a side wins. Ordinary matches still stop when the last human is out. Survival runs from journal start through elimination or the end of observation. Each robot counts once per named landing, pickup or travel mode. Drivers count robots seen driving. Longer survival creates more chances to collect gear or ride vehicles. These associations do not establish a benefit.
 - **Boom Party** groups wins by exact starting square. A draw gives nobody a win. The generated obstacles and opponents around a square vary. Expect sparse samples.

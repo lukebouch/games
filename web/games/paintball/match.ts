@@ -26,6 +26,7 @@ import { Journal } from './journal.ts';
 import { MAPS, worldOf } from './maps/index.ts';
 import './music.ts';
 import { peering, shineOf } from './night.ts';
+import { beside, freeze, thaw } from './freeze.ts';
 import { fire, isGun, lands, newBody, newWeapon, shooterOf, stepAndTrigger, swingOf } from './physics.ts';
 import { newPlayer, REWIND, type Player } from './players.ts';
 import { playlist, surprise } from './playlist.ts';
@@ -147,6 +148,9 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   nameOf(p: Player) {
     return p.bot || this.seats.name(p.id);
   }
+  get freezeTag() {
+    return this.settings.mode === G.FREEZE_TAG;
+  }
   get balls() {
     return this.barrage.balls;
   }
@@ -233,13 +237,14 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   }
   /** Gives someone back what they had when they were removed: all they earned, and within a round their lives left. */
   private resume(p: Player, { p: old, at, round }: Gone) {
-    const { splats, outs, held, caps, points, rank, grenades, sentries } = old;
-    Object.assign(p, { splats, outs, held, caps, points, rank, grenades, sentries });
+    const { splats, outs, held, caps, saves, points, rank, grenades, sentries } = old;
+    Object.assign(p, { splats, outs, held, caps, saves, points, rank, grenades, sentries });
     p.weapon = newWeapon(old.weapon.gun);
     if (round !== this.round?.number) return;
     const { respawns, fate, lasted, by } = old;
     Object.assign(p, { respawns, fate, lasted, by });
     p.back = Math.max(0, old.back - (this.ticks - at));
+    if (old.ice && p.back) p.ice = { ...old.ice, warm: 0, by: undefined };
   }
   private smaller() {
     return smallerSide(this.players, team => this.tally[team], this.rnd);
@@ -300,8 +305,8 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
     }
   }
 
-  private spawn(p: Player) {
-    const { x, y, z, yaw } = this.spawner.place(p);
+  private spawn(p: Player, by?: Player) {
+    const { x, y, z, yaw } = (by && beside(this, by)) ?? this.spawner.place(p);
     p.alive = true;
     p.life++;
     if (this.defending(p)) p.respawns ??= G.DEFENDER_LIVES - 1;
@@ -440,6 +445,15 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
       this.playRound(this.round, up);
       return;
     }
+    if (this.freezeTag)
+      thaw(this, (p, by) => {
+        if (by) {
+          by.saves++;
+          this.score.earn(by, G.POINTS.save);
+        }
+        this.spawn(p, by);
+        if (by) this.say({ e: 'thaw', by: by.id, on: p.id });
+      });
     if (this.onHill) this.hillFight.hold();
     for (const p of this.flags?.tick(this.players) ?? []) {
       p.caps++;
@@ -463,6 +477,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   }
   /** A tick of someone's life, or of waiting for the next. */
   private live(p: Player) {
+    if (p.ice) return;
     if (p.back && !--p.back && !p.away) this.spawn(p);
     if (!p.alive) return;
     // Gone too long: this life is over, though nobody splatted them.
@@ -484,6 +499,11 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
   private end(p: Player, fate: K.Fate) {
     p.alive = false;
     p.streak = 0;
+    if (this.freezeTag && fate === 'splat') {
+      p.ice = freeze(this.world, p, this.ticks);
+      p.back = G.ticks(G.FROZEN);
+      return;
+    }
     if (this.ring || this.overtime || p.respawns === 0) return this.eliminate(p, fate);
     if (p.respawns !== undefined) p.respawns--;
     p.back = this.wait(p);
@@ -550,7 +570,7 @@ export class PaintballMatch implements GameMatch<K.View, K.Own, Input> {
       const helper = this.find(id);
       if (helper && !(this.teams && helper.team !== team)) this.score.earn(helper, G.POINTS.assist);
     }
-    if (this.teams && !this.onHill && !this.flags) this.tally[team]++;
+    if (this.teams && !this.onHill && !this.flags && !this.freezeTag) this.tally[team]++;
   }
 
   // ---- Rounds, and the end

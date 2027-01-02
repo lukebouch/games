@@ -27,3 +27,21 @@ test('Fjord Rally keeps a phone pilot’s gate after a retry', async ({ visit })
   if (await g.page.locator('.hd-more').isVisible()) await g.page.locator('.hd-more').tap();
   await endMatch(g);
 });
+
+test('the windsock and flying hints leave the Fjord Rally clock clear on a short screen', async ({ visit }) => {
+  const g = await visit('Robin', { viewport: { width: 667, height: 240 } });
+  await create(g);
+  await pick(g, 'Hung Out to Dry');
+  await settings(g);
+  await g.page.locator('#settings').getByLabel(/^Mode/).selectOption({ label: 'Fjord Rally' });
+  await start(g);
+  const { page } = g;
+  await expect(page.locator('.hd-race time')).toBeVisible({ timeout: 60000 });
+  await expect(page.locator('.hd-keys .roll')).toBeInViewport({ ratio: 1 });
+  const clock = await page.locator('.hd-race .hd-cloth').boundingBox();
+  for (const item of [page.locator('.hd-fuel'), ...(await page.locator('.hd-keys p:not(.off)').all())]) {
+    const rect = (await item.boundingBox())!;
+    expect(rect.y >= clock!.y + clock!.height || rect.x >= clock!.x + clock!.width).toBe(true);
+  }
+  await endMatch(g);
+});

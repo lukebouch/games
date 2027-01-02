@@ -191,7 +191,7 @@ export class Hud {
       ask: this.panel<string>('pb-ask', m => h('p', null, m)),
       watch: this.panel<Watched>('pb-watch', m => watched(m)),
       recap: this.panel<Recap>('pb-recap', m => h(Recap, m)),
-      end: this.panel<End>('pb-end', m => h(EndOf, { m })),
+      end: this.panel<End>('pb-end hud-podium', m => h(EndOf, { m })),
     };
     status.root.role = made.recap.root.role = 'status';
     feed.root.ariaLive = 'off';

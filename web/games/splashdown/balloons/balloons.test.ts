@@ -17,6 +17,9 @@ import { isRobot } from '../../../kit/robots.ts';
 import { TICK } from '../../../shared/protocol.ts';
 import { UP, balloonsOf, type One } from './balloons.ts';
 import { CEILING, fly, resting, type Balloon } from './fly.ts';
+import { fenceOf } from './fence.ts';
+import { closingRing } from '../closing.ts';
+import { circleOf } from '../fight/ring.ts';
 import { courseTo, steer } from './helm.ts';
 import { berths, survey } from './place.ts';
 import { TOUCHES, newFoot, twisterOf } from '../tempest/wind.ts';
@@ -267,6 +270,55 @@ test('the more holes the sooner it is down, never fast, and one without gas come
   const many = lands(20);
   assert.ok(whole > 130 && some < whole * 0.75 && many < 45 && many > 10, `${whole}, ${some}, ${many}`);
   assert.ok(lands(0, 0) < 60);
+});
+test('the ring takes one in the air along as it closes, over whatever is in the way', () => {
+  const w = island();
+  const rnd = dice(23);
+  for (let run = 0; run < 24; run++) {
+    const s = 60 * [3, 6, 10][run % 3];
+    const ring = closingRing(w, s, rnd);
+    const from = { x: (rnd() - 0.5) * 300, z: (rnd() - 0.5) * 300 };
+    const high = 8 + rnd() * 60;
+    let q: Balloon = {
+      ...resting(0, from.x, Math.max(0, groundAt(w, from.x, from.z)) + high, from.z, blown(dealWinds(rnd), 3.2)),
+      tied: false,
+      down: false,
+      load: 1,
+      heat: 0.56,
+    };
+    let was = true;
+    for (let left = s; left > 0; left -= TICK) {
+      q = { ...q, gas: 1, fence: fenceOf(ring, left) };
+      const { x, z } = q;
+      const told = Math.round(left / TICK) % 97 ? '' : JSON.stringify(q);
+      const burn = q.vy < (high - q.y) * 0.1;
+      q = fly(w, q, burn, false);
+      if (told) {
+        const again = fly(w, JSON.parse(told) as Balloon, burn, false);
+        assert.deepEqual(JSON.parse(JSON.stringify(again)), JSON.parse(JSON.stringify(q)));
+      }
+      const c = circleOf(ring, left - TICK);
+      const isIn = Math.hypot(q.x - c.x, q.z - c.z) < c.r;
+      // One that came down may be left behind there.
+      if (was && !q.down) assert.ok(isIn, `run ${run}: outside with ${left} s left, at ${q.x}, ${q.y}, ${q.z}`);
+      was = isIn;
+      assert.ok(Math.hypot(q.x - x, q.z - z) < 0.6, 'it is never thrown about');
+      assert.ok(q.y >= groundAt(w, q.x, q.z) - 1e-3);
+    }
+  }
+});
+test('one that goes up outside the ring is blown back in', () => {
+  const fence = { x: FARM[0] - 200, z: FARM[1], r: 100, vx: 0, vz: 0, vr: 0 };
+  let q: Balloon = {
+    ...resting(0, FARM[0], 50, FARM[1], dealWinds(dice(9))),
+    tied: false,
+    down: false,
+    load: 1,
+    heat: 0.6,
+    fence,
+  };
+  for (let t = 0; t < 40 / TICK; t++) q = fly(cleared, q, q.vy < (60 - q.y) * 0.1, false);
+  assert.ok(!q.down && Math.hypot(q.x - fence.x, q.z - fence.z) < fence.r, `${q.x}, ${q.z}`);
 });
 test('a twister takes one round with it, well out from the middle, and throws it off', () => {
   const w = island();

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { TICK } from '../../../shared/protocol.ts';
-import { CROUCH, type Control, FIRE, GADGET, IDLE, JUMP, pack, tidy } from '../fight/messages.ts';
+import { CROUCH, type Control, GADGET, IDLE, JUMP, pack, tidy } from '../fight/messages.ts';
 import { groundAt, lieAt, sunk } from '../../../engine/world.ts';
 import type { Jumper } from '../jumper.ts';
 import { Splashdown } from '../match.ts';
@@ -9,7 +9,7 @@ import { SOLO, defaults } from '../rules.ts';
 import { NONE } from '../twists/days.ts';
 import { nearestFries } from './feast.ts';
 import { CEILING, OUT, fly, hatch } from './fly.ts';
-import { DIZZIED, DOWN, GULL, MESS, UNDER } from './told.ts';
+import { DIZZIED, DOWN, GULL, UNDER } from './told.ts';
 
 const seeded = (seed: number) => {
   let r = seed * 7919 + 1;
@@ -278,7 +278,7 @@ test('it can come up into a room of air under the sea, and go out again', () => 
   assert.ok(ways > 0);
 });
 
-test('everyone is told that it is under, and it lets go of nothing down there', () => {
+test('everyone is told that it is under', () => {
   const { m, go, out, gull } = setup();
   const { x, z } = deepSea(m.world, 7);
   Object.assign(m.find(1)!.body, { x, y: 3, z });
@@ -287,8 +287,6 @@ test('everyone is told that it is under, and it lets go of nothing down there', 
   go(0.1, { b: JUMP });
   go(4, { fwd: 1, pitch: -1.2 });
   assert.ok(gull()!.f & UNDER);
-  go(0.1, { b: FIRE, fwd: 1, pitch: -1.2 });
-  assert.equal(m.view().poops?.length, 0);
   go(3, { b: JUMP });
   assert.ok(!(gull()!.f & UNDER));
 });
@@ -304,57 +302,6 @@ test('ground it is somehow inside puts it back on top', () => {
   g.rising = 0;
   fly(w, g, IDLE);
   assert.ok(g.y >= top);
-});
-
-test('its poop lands on heads, does them no harm, and comes off in water', () => {
-  const { m, go, out, gull } = setup();
-  out();
-  go(2);
-  go(0.1, { b: JUMP });
-  go(1, { b: JUMP });
-  const p = m.find(2)!;
-  const g = gull()!;
-  p.shield = 0;
-  // Right under it, and it goes on as it was, so a little further along.
-  const b = p.body;
-  b.x = g.x;
-  b.z = g.z;
-  b.y = lieAt(m.world, g.x, g.z);
-  for (let i = 0; i < 8 && !m.viewFor(1).gull?.[1]; i++) {
-    go(0.02, { b: FIRE, fwd: -1 });
-    for (let j = 0; j < 100; j++) {
-      const d = m.view().poops?.[0];
-      if (d) {
-        const t = (m.ticks - d.t) * TICK;
-        b.x = d.p[0] + d.v[0] * t;
-        b.z = d.p[2] + d.v[2] * t;
-      }
-      go(TICK, { fwd: -1 });
-    }
-  }
-  assert.ok(m.viewFor(1).gull![1] > 0, 'hit');
-  assert.ok(p.alive);
-  assert.equal(m.find(1)!.splats, 0);
-  assert.equal(m.viewFor(2).gull, undefined);
-  assert.deepEqual(m.view().pooped!.slice(0, 2), [2, 1]);
-  m.parts.find(q => q.after)!.doused!(p);
-  assert.deepEqual(m.view().pooped, []);
-});
-
-test('its poop stays where it lands for a while, and not on water', () => {
-  const { m, go, out, gull } = setup();
-  out();
-  go(2);
-  go(0.1, { b: JUMP });
-  go(1, { b: JUMP });
-  go(0.1, { b: FIRE });
-  for (let i = 0; i < 300 && !m.view().messes!.length; i++) go(TICK);
-  const l = m.view().messes!;
-  assert.equal(l.length, MESS);
-  assert.ok(l[6] > 0.5, 'on the ground');
-  assert.ok(Math.hypot(l[2] - gull()!.x, l[4] - gull()!.z) < 40);
-  go(31);
-  assert.deepEqual(m.view().messes, []);
 });
 
 test('it eats fries, there are always more, and paint only makes it dizzy', () => {
@@ -383,10 +330,10 @@ test('it eats fries, there are always more, and paint only makes it dizzy', () =
     (i, j) => Math.hypot(f[i] - gull()!.x, f[i + 2] - gull()!.z) - Math.hypot(f[j] - gull()!.x, f[j + 2] - gull()!.z),
   )[0];
   const [x, y, z] = f.slice(near, near + 3);
-  const eaten = () => m.viewFor(1).gull![0] > 0;
+  const eaten = () => m.viewFor(1).gull! > 0;
   steer(x, y + 25, z, () => eaten() || Math.hypot(x - gull()!.x, z - gull()!.z) < 2);
   steer(x, y + 0.2, z, eaten);
-  assert.equal(m.viewFor(1).gull![0], 1);
+  assert.equal(m.viewFor(1).gull, 1);
   assert.equal(m.view().fries!.length, 9);
   assert.notDeepEqual(m.view().fries, f);
   const g = gull()!;
@@ -429,14 +376,14 @@ test('a flock keeps its haul through watching and reconnecting, and cannot keep 
   assert.equal(m.view().gulls!.length, 2 * GULL);
   assert.equal(m.viewFor(1).flock, 1);
   assert.equal(m.viewFor(3).flock, 1);
-  assert.equal(m.viewFor(1).gull![0], 1);
-  assert.equal(m.viewFor(3).gull![0], 0);
+  assert.equal(m.viewFor(1).gull, 1);
+  assert.equal(m.viewFor(3).gull, 0);
   assert.equal(m.viewFor(2).flock, undefined);
   m.leave(1);
   m.tick();
   assert.equal(m.view().gulls!.length, GULL);
   m.join(1, 1);
-  assert.equal(m.viewFor(1).gull![0], 1);
+  assert.equal(m.viewFor(1).gull, 1);
   assert.equal(m.viewFor(1).out, 'splat');
   m.remove(3);
   m.tick();

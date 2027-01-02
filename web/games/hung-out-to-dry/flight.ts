@@ -14,7 +14,7 @@ import { HIDE, Pour, Whisks } from './line/airborne.ts';
 import { Colors } from './line/colors.ts';
 import { Pins } from './line/pins.ts';
 import { Moments } from './marks/moments.ts';
-import { take, type Readying } from './scene/ready.ts';
+import { finished } from './scene/ready.ts';
 import type { World } from './scene/scene.ts';
 import { Ears } from './sound/ears.ts';
 import { Engine } from './sound/engine.ts';
@@ -35,8 +35,6 @@ export { drop, prepare } from './scene/ready.ts';
 type Ctx = Context<rules.Settings, rules.Input>;
 type Say = (words: string | null, part?: number) => void;
 const WASHING = 'Hanging out the washing…';
-/** How long it is got ready for at a time, in milliseconds, before the page has a turn. */
-const SLICE = 24;
 /** The last seconds of a match, which are counted. */
 const COUNTED = 10;
 /** Seconds before the start at which your engine is heard to catch, and is running. */
@@ -46,25 +44,12 @@ const RUNS = 1.35;
 const STEPS = 64;
 const step = (v: number) => Math.round(v * STEPS) / STEPS;
 
-/** Gets it ready a slice at a time, so the page stays alive. False if the game was left meanwhile. */
-async function finish(job: Readying, signal: AbortSignal, say: Say) {
-  while (!job.run(SLICE)) {
-    say(WASHING, job.at);
-    await new Promise(resolve => setTimeout(resolve));
-    if (signal.aborted) return false;
-  }
-  return true;
-}
-
 export async function flight(ctx: Ctx, say: Say): Promise<Screen<rules.View, rules.Own> | null> {
-  const job = take();
-  const { world } = job;
-  ctx.signal.addEventListener('abort', () => world.dispose());
-  world.told = lost => say(lost ? 'The graphics stopped. Waiting for them to come back…' : null);
-  say(WASHING, job.at);
+  const lost = (is: boolean) => say(is ? 'The graphics stopped. Waiting for them to come back…' : null);
+  const getting = finished(ctx.signal, at => say(WASHING, at), lost);
   sounds.rehearse();
-  if (!(await finish(job, ctx.signal, say))) return null;
-  return new Flight(ctx, world, () => say(null));
+  const world = await getting;
+  return world && new Flight(ctx, world, () => say(null));
 }
 
 class Flight implements Screen<rules.View, rules.Own> {

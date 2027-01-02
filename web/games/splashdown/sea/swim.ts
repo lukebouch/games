@@ -187,13 +187,7 @@ function inShallows(w: World, b: Jumper, m: Weapon, k: Control, top: Surface | n
   return b.swim || b.breath !== undefined ? ashore(b) : null;
 }
 function fallIn(b: Jumper): Swim {
-  const s: Swim = { t: 0, ...(b.vy < -3 ? { rise: true as const } : {}) };
-  // The sea is the end of a flight on wings.
-  if (b.glide) {
-    delete b.glide;
-    delete b.wings;
-  }
-  return s;
+  return { t: 0, ...(b.vy < -3 ? { rise: true as const } : {}) };
 }
 /** Whether they swim up against a ladder, which then takes them. */
 function isAtLadder(w: World, b: Jumper, k: Control): boolean {

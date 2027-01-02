@@ -4,6 +4,7 @@ import { gzipSync } from 'node:zlib';
 import { facing, farOf } from '../../../engine/far/far.ts';
 import { countryOf } from '../../../engine/land.ts';
 import { surroundings } from '../../../engine/surroundings.ts';
+import { finish } from '../../../kit/steps.ts';
 import { island } from '../island.ts';
 import { MAPS } from '../maps.ts';
 import profiles from './coasts.json' with { type: 'json' };
@@ -53,8 +54,9 @@ test('all three profiles stay small, and the two in view fit the original horizo
   for (const [map, here] of MAPS.entries()) {
     const land = island(map).backdrop!.land!;
     const sun = [-0.4, 0.72, 0.57] as const;
-    const full = farOf(land, sun);
-    const only = farOf({ ...land, far: { ...land.far!, seen: land.far!.seen.filter(f => f.kind === 'coast') } }, sun);
+    const full = finish(farOf(land, sun));
+    const coasts = land.far!.seen.filter(f => f.kind === 'coast');
+    const only = finish(farOf({ ...land, far: { ...land.far!, seen: coasts } }, sun));
     const count = (meshes: typeof full) => meshes.reduce((n, m) => n + m.pos.length / 12, 0);
     assert.ok(full.length <= 8);
     assert.ok(count(full) < 125_000, here.name + ': ' + count(full) + ' horizon faces');

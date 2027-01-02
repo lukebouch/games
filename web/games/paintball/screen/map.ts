@@ -2,7 +2,7 @@
 import type { Dot } from '../../../engine/screen/field-map.ts';
 import { colorOf } from '../look.ts';
 import { Minimap, type Pin } from '../minimap.ts';
-import type { View } from '../protocol.ts';
+import { AWAY, type View } from '../protocol.ts';
 import { radiusOf } from '../ring.ts';
 import { TEAM_COLORS } from '../rules.ts';
 import type { Play } from './play.ts';
@@ -61,6 +61,11 @@ export class MatchMap {
       const d = flags.carrier(f);
       pins.push({ x: d ? d.x : f.p[0], z: d ? d.z : f.p[2], kind: 'flag', c: TEAM_COLORS[i] });
     });
+    for (const p of match.view.players) {
+      if (!p.ice || !this.play.mate(p) || p.f & AWAY) continue;
+      const [x, , z] = p.ice.p;
+      pins.push({ x, z, c: '#77e0fe', kind: 'ice' });
+    }
     return pins;
   }
 }

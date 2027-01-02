@@ -33,6 +33,12 @@ import type { Told as Forage, Mine as Foraging } from './forage/server.ts';
 import type { Told as Hunt, Mine as Hunting } from './hunt/told.ts';
 import type { Told as Pals, ToldOne as PalOne } from './pals/told.ts';
 
+/**
+ * What is dealt of a match before it starts, for browsers to get its island ready: which of MAPS and of skies/days.ts
+ * DAYS, and what is different about the places (dress/deal.ts).
+ */
+export type Ahead = { map: number; sky: number; dress: number };
+
 export const AIR = 7;
 export const ABOARD = 4;
 /** Whose canopy, where their feet landed and the way they faced. */
@@ -82,8 +88,7 @@ export type View = K.View &
     air: number[];
     /** Where each canopy came down. */
     chutes: Chute[];
-    /** Who flies on wings they found, and who wears a smock. */
-    gliding: number[];
+    /** Who wears a smock. */
     smocks: number[];
     /** What lies at each place in LOOT: 0 for nothing, or one more than its place in KINDS. */
     loot: number[];

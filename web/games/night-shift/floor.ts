@@ -1,4 +1,5 @@
 // The museum as it is played in: everything drawn, and only what is in the light lit.
+import { MuseumCamera, focusOn } from './closeup.ts';
 import type { Vec } from './map.ts';
 import { maps } from './maps/index.ts';
 import { guardName, nameOf } from './names.ts';
@@ -27,7 +28,7 @@ import { still } from '../../kit/canvas/motion.ts';
 import { mixPoint } from '../../kit/canvas/smooth.ts';
 import { Stage } from '../../kit/canvas/stage.ts';
 import { BODY, labelAt, widthOf, type Ink } from '../../kit/canvas/text.ts';
-import { View, fitWorld, scaled } from '../../kit/canvas/view.ts';
+import { View, scaled } from '../../kit/canvas/view.ts';
 import type { Context } from '../../kit/game.ts';
 import { aimAngle, type Aim } from '../../kit/input/actions.ts';
 import { pointIn } from '../../kit/input/pointer.ts';
@@ -69,6 +70,9 @@ export class MuseumFloor {
   rattled = 0;
   /** Where the dinosaur last fell apart, and when. */
   private bones: (Vec & { at: number }) | null = null;
+  close = false;
+  private readonly camera = new MuseumCamera();
+  private readonly plans = new Map<boolean, { map: number; k: number; cv: HTMLCanvasElement }>();
   private eye = new View(1, 0, 0);
   private beat = 0;
   /** Emptied of anyone who can't be seen, so it never outlives them. */
@@ -126,11 +130,12 @@ export class MuseumFloor {
       return paintClip(this.ctx, stage, v, near, dark => this.paintRooms(v, dark));
     }
     const px = scaled(this.ctx.covered(stage.cv), stage.dpr);
-    this.eye = fitWorld(stage, { x: 0, y: 0, w: m.W, h: m.H }, { room: 0.2, px });
     this.you.off.fade(dt);
     const past = this.timeline.at(now, DELAY, AHEAD);
     const mix = (a: Vec, b: Vec): Vec => mixPoint(a, b, past.f, 1.5);
     const me = this.you.drawnAt();
+    const focus = this.close ? focusOn(snap, this.ctx.myId, me) : null;
+    this.eye = this.camera.frame(m, stage, px, focus, dt);
     const f: Frame = {
       ...snap,
       now,
@@ -206,7 +211,26 @@ export class MuseumFloor {
       b.fillStyle = '#7d86d6';
       b.fillRect(0, 0, m.W, m.H);
     };
-    this.stage.still(String(v.map), this.eye, paint, dark ? 'dark' : 'lit');
+    // A replay always holds its view still. Only paint what the clip shows.
+    if (v.phase === 'over') {
+      this.plans.clear();
+      return this.stage.still(String(v.map), this.eye, paint, dark ? 'dark' : 'lit');
+    }
+    // Store the whole building, so a step does not repaint every floorboard.
+    // Cap each plan at two megapixels on large, high-density displays.
+    const k = Math.min(Math.ceil(this.eye.k), Math.floor(Math.sqrt(2_000_000 / (m.W * m.H))));
+    let plan = this.plans.get(dark);
+    if (!plan || plan.map !== v.map || plan.k !== k) {
+      const cv = plan?.cv ?? document.createElement('canvas');
+      cv.width = k * m.W;
+      cv.height = k * m.H;
+      const b = cv.getContext('2d')!;
+      b.scale(k, k);
+      paint(b);
+      plan = { map: v.map, k, cv };
+      this.plans.set(dark, plan);
+    }
+    this.stage.g.drawImage(plan.cv, 0, 0, m.W, m.H);
   }
 
   private traceLight(v: Seen, guard: Frame['guard']) {
@@ -441,8 +465,10 @@ export class MuseumFloor {
   /** Names by the doors would run off the edge of a small screen. */
   private label(p: Vec, text: string, color: string, size: number) {
     const { stage, eye } = this;
+    const at = eye.at(p.x, p.y);
+    if (at.x < 0 || at.x > stage.w) return;
     const half = widthOf(stage.g, text, Math.max(12, size * eye.k), INK) / 2 + 3;
-    const x = stage.w > half * 2 ? clamp(eye.at(p.x, p.y).x, half, stage.w - half) : stage.w / 2;
+    const x = stage.w > half * 2 ? clamp(at.x, half, stage.w - half) : stage.w / 2;
     labelAt(stage.g, text, eye.world({ x, y: 0 }).x, p.y, size, { ...INK, color, min: 12 });
   }
 

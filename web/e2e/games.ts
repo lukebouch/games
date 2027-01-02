@@ -3,7 +3,7 @@
 // What each listens to, as of when this was written:
 //                  keyboard                                      touch                                   pad
 //  boom-party      WASD/arrows, Space bomb, F fire (or mouse)    drive, aim and bomb thumbs              yes
-//  night-shift     WASD/arrows, Space, E, Q (mouse aims)         walk and aim thumbs, three buttons      yes
+//  night-shift     WASD/arrows, Space, E, Q, Z (mouse aims)      walk and aim thumbs, four buttons      yes
 // paintball       WASD, Space, C/Shift, R, F, Q, E, 1-4, night 5 and T, V, Tab, [ ], Esc  move and look drags, six
 // buttons  yes
 //  moving-day      WASD/arrows, Space/E, Shift/F, Q/R (or mouse) walk drag, Grab, Heave and Turn         yes

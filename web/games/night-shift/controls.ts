@@ -15,6 +15,7 @@ export function controls(ctx: Context<Settings, Input>, surface: HTMLCanvasEleme
       c: button({ keys: ['KeyQ'], pad: ['Y'], touch: act('Use a decoy or check cameras', 'Decoy') }),
       b: button({ keys: ['KeyE'], pad: ['X', 'LT'], mouse: 2, touch: act('Pose, or room lights', 'Pose') }),
       a: button({ keys: ['Space'], pad: ['A', 'RT'], mouse: 0, touch: act('Grab, steal or rescue', 'Steal') }),
+      zoom: button({ keys: ['KeyZ'], pad: ['RB'], touch: act('Zoom in', 'Zoom') }),
     },
     { surface },
   );

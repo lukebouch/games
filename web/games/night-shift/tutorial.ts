@@ -41,6 +41,7 @@ const REPLAY = 'If the guard walks right past, watch for yourself in the replay 
 function controls(s: Settings): Tutorial['controls'] {
   const rows: Tutorial['controls'] = [
     ['Move', '[W] [A] [S] [D] or arrows.'],
+    ['Change view', 'Press [Z] or [RB], or tap Zoom, to follow your character. Press again for the whole museum.'],
     ['Raccoon: steal or rescue', 'Stand still and hold [Space].'],
     ['Raccoon: pose, hop down', `Press [E] next to an empty plinth. Press [E] again to hop down. ${REPLAY}`],
   ];

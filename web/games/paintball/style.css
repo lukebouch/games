@@ -1278,6 +1278,13 @@ body:has(.pb-end:not([hidden])) :is(.pb-touch, .pb-gear) {
   & .pb-view {
     left: 56px;
   }
+  & .pb-chart {
+    left: 104px;
+  }
+  & .pb-chart.on {
+    background: #ffcf3f;
+    color: #20283a;
+  }
   & .pb-touch svg {
     display: block;
     width: 24px;
@@ -1658,9 +1665,40 @@ body:has(.pb-end:not([hidden])) :is(.pb-touch, .pb-gear) {
   width: 100%;
   height: 100%;
 }
-/* No keys to turn it off or change it with, and no room beside the thumbs yet. */
-[data-game='paintball'].touch:not(.pad) .pb-map {
-  display: none;
+/* On phones the map takes the space used by the sticks. Its own layer catches touches until Close. */
+[data-game='paintball'].touch:not(.pad) {
+  @container (max-width:540px) {
+    & .pb-gear.pb-chart {
+      left: 56px;
+      right: auto;
+    }
+    /* Two controls to the left, one to the right. The score and the instruction use the space between. */
+    & :is(.pb-top, .pb-status) {
+      left: calc(50% + 24px);
+    }
+    & .pb-status {
+      box-sizing: border-box;
+      max-width: calc(100% - 164px);
+      text-align: center;
+      white-space: normal;
+      font-size: clamp(10px, 3.1cqw, 13px);
+      padding: 0.1em 0.3em;
+      line-height: 1.05;
+      overflow-wrap: anywhere;
+    }
+  }
+  & .pb-map {
+    padding: 52px 6px 6px;
+    background: #161c29f5;
+    pointer-events: auto;
+    touch-action: none;
+  }
+  &:has(.pb-map:not([hidden])) {
+    & .pb-touch,
+    & .pb-hud > :not(.pb-map, .pb-top, .pb-board) {
+      display: none;
+    }
+  }
 }
 /* An admin's pages of the menu. They have the whole width, and scroll without the tabs. */
 .pb-paged {

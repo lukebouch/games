@@ -190,6 +190,22 @@ for (const mode of ['Splat Battle', 'Capture the Flag'])
             .toBe(false);
       }
     }
+    const map = g.page.locator('.pb-map canvas');
+    for (const [width, height] of [
+      [320, 568],
+      [667, 240],
+    ]) {
+      await g.page.setViewportSize({ width, height });
+      await g.page.getByLabel('Open the map').tap();
+      await expect(map).toBeVisible();
+      await expect(g.page.locator('.pb-touch.fire')).toBeHidden();
+      await expect(g.page.locator('.pb-touch.look')).toBeHidden();
+      await map.tap();
+      await g.page.getByLabel('Close the map').tap();
+      await expect(map).toBeHidden();
+      await expect(g.page.locator('.pb-touch.fire')).toBeVisible();
+    }
+    await g.page.setViewportSize({ width: 390, height: 780 });
     const orders = g.page.locator('.pb-touch.orders');
     await expect(orders).toBeVisible();
     const button = (await orders.boundingBox())!;

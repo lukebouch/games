@@ -28,6 +28,7 @@ type Seat = {
   team: number;
   score: number;
   rally?: rules.Rally;
+  assisted?: number;
   /** Seconds on this approach. Starts over after a retry but the lap clock runs on. */
   leg: number;
   inbox: Controls;
@@ -414,6 +415,7 @@ export class HungOutToDryMatch implements GameMatch<rules.View, rules.Own, rules
         }
       } else {
         seat.late = 0;
+        if (seat.rally && !seat.out) seat.assisted = 1 + Math.floor(seat.score / course.GATES.length);
         seat.controls = seat.out
           ? physics.IDLE
           : this.racing
@@ -767,6 +769,7 @@ export class HungOutToDryMatch implements GameMatch<rules.View, rules.Own, rules
   viewFor(id: number): rules.Own {
     const seat = this.seats.find(id);
     return {
+      ...(seat?.assisted && { assisted: seat.assisted }),
       ack: seat?.inbox.ack ?? 0,
       me: seat && !seat.out ? tidy(seat.inbox.known(seat.b), 10000) : null,
       pins: this.racing ? 0 : (seat?.pins ?? 0),

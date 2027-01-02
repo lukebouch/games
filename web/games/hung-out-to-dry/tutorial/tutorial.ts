@@ -128,7 +128,7 @@ export const tutorial = ({ mode, minutes, robots }: rules.Settings): Tutorial =>
           steps: [
             {
               title: 'Follow the gold marker',
-              text: 'Fly through the middle of the hoop. The pale outline shows the gate after it, so you can plan your turn.',
+              text: 'Fly through the middle of the hoop. The pale outline shows the next gate. Each gate tells you how far ahead of or behind your best lap on this device you are. Laps flown with robot help don’t count toward that best.',
               picture: pictures.gate,
             },
             {

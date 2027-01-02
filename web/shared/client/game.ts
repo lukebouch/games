@@ -140,6 +140,8 @@ export type ClientGame = {
 /** What the lobby needs of a game before anyone picks it. */
 export type Manifest = {
   info: GameInfo;
+  /** The lobby shows the first three of these that apply. Defaults to the settings in order. */
+  highlights?: readonly string[];
   art: string;
   load: () => Promise<ClientGame>;
   /** Who made it, shown on its cover, if not us. The lobby folds these away under "Games by others". */

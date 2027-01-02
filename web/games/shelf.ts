@@ -2,7 +2,6 @@
 export const SHELF = [
   'paintball',
   'splashdown',
-  'last-wizard-standing',
   'putter-cove',
   'moving-day',
   'boom-party',
@@ -15,6 +14,7 @@ export const SHELF = [
   'doodle-dash',
   'tanks-rebirth',
   'button-bonk',
+  'last-wizard-standing',
 ];
 /** Games kept in the code, and tested, but off the shelf: nobody can pick them. */
 export const OFF: string[] = [];

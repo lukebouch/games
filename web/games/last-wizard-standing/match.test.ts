@@ -4,6 +4,7 @@ import { G, type SimClass } from './engine.ts';
 import { lastWizardStanding } from './match.ts';
 import { CLOSING, MAPS, OPENING, SEATED, type View } from './rules.ts';
 import './play/code/mirror.js';
+import { coverageOf, type Seen } from './coverage.ts';
 import { feed, opening } from './feed.ts';
 import { testMatch } from '../../kit/testing/match.ts';
 
@@ -153,4 +154,30 @@ test('the battle a browser is fed is the one on the server', () => {
   }
   assert.ok(happened > 50 && heard > happened * 0.9, `${heard} of ${happened}`);
   assert.ok(copy.sim.shots.length <= m.sim.shots.length + 12);
+});
+test('a TV is told who has wizards left, who holds a Wellspring and who won', () => {
+  const { t, m, go } = setup(1);
+  go();
+  const peoples = G.FOLK.map(({ name }, i) => ({ name, one: name.toLowerCase(), ui: `#${i}` }));
+  const show = (v: Partial<View> = {}) =>
+    coverageOf({ ...t.view(), ...v }, m.sim.players as unknown as Seen[], peoples);
+  const [a, b] = m.sim.kinds.map(k => peoples[k]);
+  for (const p of m.sim.players) p.alive = true;
+  assert.equal(show().title, `Wizards left: ${a.name} 3, ${b.name} 3`);
+  assert.equal(show().rows.length, SEATED);
+
+  const [gone, back] = m.sim.players;
+  gone.alive = back.alive = false;
+  Object.assign(back, { limbo: true });
+  m.sim.players[3].alive = false;
+  const { title, rows } = show();
+  const row = (id: number) => rows.find(r => r.id === id)!;
+  assert.equal(title, `Wizards left: ${a.name} 2, ${b.name} 3`);
+  assert.deepEqual([row(0).out, row(1).out, row(3).out], [true, false, false]);
+  assert.match(row(1).stat, /Down$/);
+  assert.match(row(3).stat, /^Warrior .* Down$/);
+  assert.deepEqual([row(0).color, row(6).color], [a.ui, b.ui]);
+
+  assert.equal(show({ held: { team: 1, left: 41.2 } }).title, `${b.name} hold the ${a.one} Wellspring · 0:42`);
+  assert.equal(show({ won: [1, 'zone'] }).title, `The ${b.name} win!`);
 });

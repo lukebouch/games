@@ -1,6 +1,7 @@
 // The game on screen: a page of its own, in a frame that fills the stage, as it brings its own fonts, page parts and
 // version of three.js. This starts it, feeds it the match, and passes on what its player does.
 import page from './play/page.html?raw';
+import { coverageOf, type People, type Seen } from './coverage.ts';
 import { feed, opening } from './feed.ts';
 import type { Ahead, Input, MapId, Own, Settings, View } from './rules.ts';
 import { reportError } from '../../shared/client/report.ts';
@@ -54,6 +55,8 @@ type Mirror = {
   live: boolean;
   fresh: boolean;
   waiting: unknown[];
+  /** The fighters as last heard of, by seat. */
+  readonly P: ReadonlyMap<number, Seen>;
   update(m: object): void;
   go(tick: number): void;
 };
@@ -61,6 +64,7 @@ type GameWindow = Window & {
   Mirror: (new (m: object, send: (packed: string) => void) => Mirror) & { seq: number };
   ASSETS: (name: string) => string;
   Online: object;
+  TEAM: People[];
 };
 
 /** Keys that the page around the game listens for, and the game doesn't. */
@@ -194,6 +198,7 @@ export function open(ctx: Context<Settings, Input>): Screen<View, Own> {
       latest = { view, own };
       if (!match) return enter();
       match.update(feeder.next(view, own, watching));
+      ctx.broadcast?.(coverageOf(view, [...match.P.values()], win!.TEAM));
       if (view.phase !== 'opening' && !match.live) {
         match.go(view.tick);
         if (game!.mode === 'play' || game!.mode === 'watch') game!.say('Fight!');
